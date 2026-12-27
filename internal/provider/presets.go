@@ -1096,10 +1096,7 @@ func (p *Provider) moveEndpoints() {
 // Preset finds a preset by id, or by an id it carried before
 // (presetAliases), or a partner listed now or before (partners.go).
 func Preset(id string) *PresetDef {
-	if pr := builtinPreset(id); pr != nil {
-		return pr
-	}
-	return partnerPreset(id)
+	return builtinPreset(id)
 }
 
 // PresetSearches is whether p, a key+URL provider, searches the web by

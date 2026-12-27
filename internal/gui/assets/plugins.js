@@ -214,7 +214,6 @@
   // when it comes, never waited on
   let npmTries = 0;
   let npmAnswered = false; // npm was asked once: no downloads then means none to rank by
-  let countsGone = false; // plugincounts.js didn't load: no magpie counts to wait for
   let weekPicks;
   // w(ait): what npm said some time ago was given while npm is asked
   // again (the answer marked stale), and its newer answer, a version
@@ -251,7 +250,6 @@
 
   async function load() {
     backAt = performance.now();
-    window.pmPartners?.again();
     if (!mine && !listings) draw();
     const mineIn = loadMine().then(() => { draw(); window.renderPluginDot?.(); });
     const listed = loadListings().then(draw);
@@ -266,7 +264,6 @@
       loadBuiltins(),
       providers ? null : loadProviders().then(drawBody, () => {}),
     ];
-    import("./plugincounts.js").then(() => window.pmCounts.load(drawBody), () => { countsGone = true; drawBody(); });
     if (!weekPicks) {
       import("./pluginweek.js").then(({ picks }) => {
         weekPicks = picks;
@@ -276,7 +273,6 @@
         drawBody();
       });
     }
-    import("./pluginpartners.js").then(drawBody, () => {});
     import("./pluginglide.js").catch(() => {});
     await Promise.all(parts);
     askGit();
@@ -703,7 +699,6 @@
       meta.append(o);
     }
     if (l.github) meta.append(stars(l.github.stars));
-    window.pmCounts?.chips(meta, l.package);
     if (l.npm?.weekly) {
       const d = el("span", "pm-dl");
       d.append(glyph(DOWN, 11, 1.5), el("span", "", t("{n}/week", { n: count(l.npm.weekly) })));
@@ -797,14 +792,11 @@
   let kindPick = "", srcPick = "", onlyNew = false, sortPick = "hot";
   const srcOf = (l) => l.github ? "gh" : l.community ? "ours" : "third";
   const hotOf = (l) => l.npm?.weekly || 0;
-  // who uses it and who likes it in magpie, last week (plugincounts.js)
-  const usersOf = (l) => window.pmCounts?.users(l.package) || 0;
-  const likesOf = (l) => window.pmCounts?.likes(l.package) || 0;
   const nameOrder = (a, b) => a.name.localeCompare(b.name, intlLang());
   // Most popular: by who uses it in magpie, then npm's downloads; stars
   // only order what neither knows
-  const byHot = (a, b) => usersOf(b) - usersOf(a) || hotOf(b) - hotOf(a) || (b.github?.stars || 0) - (a.github?.stars || 0) || nameOrder(a, b);
-  const ranked = (list, how = sortPick) => [...list].sort(how === "name" ? nameOrder : how === "liked" && window.pmCounts ? (a, b) => pmCounts.order(a, b, byHot) : byHot);
+  const byHot = (a, b) => hotOf(b) - hotOf(a) || (b.github?.stars || 0) - (a.github?.stars || 0) || nameOrder(a, b);
+  const ranked = (list, how = sortPick) => [...list].sort(how === "name" ? nameOrder : byHot);
 
   // every plugin the market can show: the list's, and the repositories
   // tagged on GitHub it doesn't list already

@@ -10,7 +10,7 @@ import (
 
 	"github.com/yetone/magpie/internal/library"
 	"github.com/yetone/magpie/internal/libshare"
-	"github.com/yetone/magpie/internal/stats"
+	"github.com/yetone/magpie/internal/installid"
 )
 
 // Sharing the Library's rules and sets of instructions on usemagpie.ai
@@ -85,7 +85,7 @@ func libShareRoutes(mux *http.ServeMux) {
 			}
 			writeJSON(rw, p)
 		case "like":
-			install, err := stats.InstallID()
+			install, err := installid.InstallID()
 			if err != nil {
 				fail(rw, err)
 				return

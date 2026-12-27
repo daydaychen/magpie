@@ -3,34 +3,18 @@
 // - a plugin's update waits for the reader (someone else's plugin, or one
 //   pinned; the community's update by themselves): Installed under Plugins
 //   reads "1 update" in its count's place (navSubs, pluginUpdates);
-// - a plugin partner Discover hasn't shown yet, whose plugin the reader
-//   doesn't have (yetone: 插件有新的赞助商上线的时候…在侧边栏有一个小点):
-//   Discover under Plugins gets the dot too, and the page's own Discover
-//   tab where there is no sidebar (app.css). Discover showing them ends it
-//   (pluginpartners.js, provider.NoticePartners).
-// One dot, its title naming both.
+// One dot, its title naming the updates.
 
-let fresh = [];
 let ups = "";
 const navBtn = () => mode === "window" && document.querySelector('#nav button[data-view="plugins"]');
-const said = () => (fresh.length ? t("New in Partners: {names}", { names: fresh.map((pa) => pa.name).join(", ") }) : "");
 
-// draw the dot from what is known; app.js calls it when /api/providers
-// comes, pluginpartners.js when Discover has shown the partners
+// draw the dot from what is known; app.js calls it when /api/providers comes
 window.pluginPartnerDot = () => {
-  const was = fresh.map((pa) => pa.id).join();
-  fresh = ((providers || providersEarly?.got)?.pluginPartners || []).filter((pa) => pa.new && partnerShown(pa));
   const b = navBtn();
   if (b) {
-    const title = [ups, said()].filter(Boolean).join("\n");
-    b.classList.toggle("has-dot", !!title);
-    if (title) b.title = title;
+    b.classList.toggle("has-dot", !!ups);
+    if (ups) b.title = ups;
     else b.removeAttribute("title");
-  }
-  document.getElementById("view-plugins")?.classList.toggle("partner-new", fresh.length > 0);
-  if (fresh.map((pa) => pa.id).join() !== was) {
-    navSubsAt = "";
-    navSubs();
   }
 };
 

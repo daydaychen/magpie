@@ -8,7 +8,7 @@ import (
 
 	"github.com/yetone/magpie/internal/groupshare"
 	"github.com/yetone/magpie/internal/provider"
-	"github.com/yetone/magpie/internal/stats"
+	"github.com/yetone/magpie/internal/installid"
 )
 
 // Sharing a routing group on usemagpie.ai (internal/groupshare): the
@@ -151,7 +151,7 @@ func groupShareAction(rw http.ResponseWriter, r *http.Request, action, gid, text
 		}
 		writeJSON(rw, g)
 	case "like":
-		install, err := stats.InstallID()
+		install, err := installid.InstallID()
 		if err != nil {
 			fail(rw, err)
 			return true
