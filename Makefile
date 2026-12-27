@@ -41,7 +41,7 @@ ifeq ($(shell go env GOOS),android)
   TAGS = nogui
 endif
 
-.PHONY: assets-pack conpty-pair build-release build cli install test test-ui app icons release release-cli release-windows release-linux clean dev dev-once
+.PHONY: assets-pack conpty-pair build-release build cli install test test-ui clean
 
 # A release build embeds the UI's files as one zip instead of the tree
 # (internal/gui/assets_packed.go): a Windows or Linux download is the raw
@@ -92,101 +92,5 @@ test-ui:
 	@test -n "$(UI_TESTS)" || { echo "no GUI tests found under internal/gui/tests" >&2; exit 1; }
 	node --test --test-concurrency=$(UI_TEST_CONCURRENCY) --test-timeout=$(UI_TEST_TIMEOUT) --test-force-exit $(UI_TESTS)
 
-# macOS bundle: menu bar app with no Dock icon (LSUIElement).
-app: build-release
-	@rm -rf magpie.app
-	@mkdir -p magpie.app/Contents/MacOS magpie.app/Contents/Resources
-	@cp magpie magpie.app/Contents/MacOS/magpie
-	@cp build/darwin/magpie.icns magpie.app/Contents/Resources/magpie.icns
-	@cp build/darwin/Assets.car magpie.app/Contents/Resources/Assets.car
-	@cp THIRD_PARTY_NOTICES magpie.app/Contents/Resources/THIRD_PARTY_NOTICES
-	@sed 's/@VERSION@/$(VERSION)/' build/darwin/Info.plist > magpie.app/Contents/Info.plist
-	@echo "  magpie.app"
-
-icons:
-	@go run build/icon/gen.go tray internal/gui/tray.png
-	@go run build/icon/gen.go tray-flap internal/gui/trayflap
-	@go run build/icon/gen.go tray-linux internal/gui/traylinux
-	@# Windows draws an app's icon to the edges of its square: the exe's
-	@# icon group (build/windows/winres.json) and the tray's .ico
-	@for s in 16 20 24 32 40 48 64 128 256; do \
-		go run build/icon/gen.go win $$s build/windows/icon-$$s.png; \
-	done
-	@go run build/icon/gen.go win-ico internal/gui/icon-windows.ico
-	@go run build/icon/gen.go app 1024 internal/gui/icon-1024.png
-	@go run build/icon/gen.go app 256 internal/gui/icon-256.png
-	@rm -rf build/darwin/magpie.iconset && mkdir -p build/darwin/magpie.iconset
-	@for s in 16 32 128 256 512; do \
-		go run build/icon/gen.go app $$s build/darwin/magpie.iconset/icon_$${s}x$${s}.png; \
-		go run build/icon/gen.go app $$((s*2)) build/darwin/magpie.iconset/icon_$${s}x$${s}@2x.png; \
-	done
-	@iconutil -c icns build/darwin/magpie.iconset -o build/darwin/magpie.icns && rm -rf build/darwin/magpie.iconset
-	@# macOS 26 draws the Dock icon from AppIcon.icon (Xcode 26's actool) in every icon
-	@# style: light, dark, and clear or tinted, where the bird's luminance takes the tint;
-	@# the compiled Assets.car is kept in the tree so a release needn't have it
-	@go run build/icon/gen.go glyph 1024 build/darwin/AppIcon.icon/Assets/magpie.png
-	@rm -rf build/darwin/actool && mkdir -p build/darwin/actool
-	@xcrun actool build/darwin/AppIcon.icon --compile build/darwin/actool --platform macosx \
-		--minimum-deployment-target 11.0 --app-icon AppIcon --output-partial-info-plist build/darwin/actool/partial.plist >/dev/null
-	@mv build/darwin/actool/Assets.car build/darwin/Assets.car && rm -rf build/darwin/actool
-
-release: clean build-release
-	@mkdir -p dist
-	@cp magpie dist/magpie-$(shell go env GOOS)-$(shell go env GOARCH)
-	@$(MAKE) --no-print-directory release-cli
-
-release-cli: assets-pack conpty-pair
-	@mkdir -p dist
-	@$(OVERLAY) for t in $(TARGETS); do \
-		os=$${t%/*}; arch=$${t#*/}; ext=""; [ $$os = windows ] && ext=.exe; \
-		echo "  $$os/$$arch (cli)"; \
-		CGO_ENABLED=0 GOOS=$$os GOARCH=$$arch go build $$F -tags "nogui packedassets conptypair $(LEAN)" -trimpath -ldflags="$(LDFLAGS)" -o dist/magpie-cli-$$os-$$arch$$ext . || exit 1; \
-	done
-
-# The desktop app for Windows: the system WebView2 needs no cgo, so both
-# arches cross-compile. Linked as a GUI program (no console window), with
-# the icon, version and a DPI-aware manifest from build/windows. It carries
-# magpie.com, the console program a terminal runs for `magpie` and waits
-# for, which it writes beside itself (internal/update/com.go, #3737).
-# The launcher is built without the commit stamped in (-buildvcs=false):
-# magpie.com is written again whenever its bytes differ, and with the
-# commit in them every release wrote a new one though the launcher was the
-# same (TestLauncherSameAtEveryCommit).
-WINVER = $(shell echo $(VERSION) | sed -E 's/^v//; s/[^0-9.].*//')
-release-windows: assets-pack conpty-pair
-	@mkdir -p dist
-	@go run github.com/tc-hib/go-winres@v0.3.3 make --in build/windows/winres.json --arch amd64,arm64 --out rsrc \
-		--file-version "$(or $(WINVER),0.0.0)" --product-version "$(or $(WINVER),0.0.0)"
-	@for arch in amd64 arm64; do \
-		echo "  windows/$$arch (app)"; \
-		CGO_ENABLED=0 GOOS=windows GOARCH=$$arch go build -trimpath -buildvcs=false -ldflags="-s -w" -o internal/update/launcher-$$arch.com ./internal/update/launcher || exit 1; \
-		CGO_ENABLED=0 GOOS=windows GOARCH=$$arch go build -tags production,comlauncher,packedassets,conptypair,$(LEAN) -trimpath -ldflags="$(LDFLAGS) -H windowsgui" -o dist/magpie-windows-$$arch.exe . || exit 1; \
-	done; rm -f rsrc_windows_*.syso internal/update/launcher-*.com
-
-# The desktop app for Linux links GTK 3 and WebKitGTK 4.1 through cgo, so it
-# is built natively, one arch per machine.
-release-linux: assets-pack
-	@mkdir -p dist
-	@echo "  linux/$(shell go env GOARCH) (app)"
-	@go build -tags "$(TAGS) packedassets $(LEAN)" -trimpath -ldflags="$(LDFLAGS)" -o dist/magpie-linux-$(shell go env GOARCH) .
-
 clean:
 	rm -rf magpie magpie.exe magpie.app dist .overlay internal/gui/assets.zip rsrc_windows_*.syso internal/update/launcher-*.com internal/conptypair/amd64 internal/conptypair/arm64
-
-# Development: the UI is served from internal/gui/assets and the window
-# reloads itself when a file there is saved. With fswatch installed, the
-# windows stay up and a Go change rebuilds and restarts only the backend
-# behind them (build/dev.sh); without it, dev-once runs the app as one
-# process. Uses its own ports so a running magpie keeps serving the agents.
-DEV_ADDR ?= 127.0.0.1:3426
-DEV_UI ?= 127.0.0.1:3427
-DEV_BACKEND ?= 127.0.0.1:3428
-DEV_CONTROL ?= 127.0.0.1:3429
-dev:
-	@if command -v fswatch >/dev/null; then \
-	  MAGPIE_ADDR=$(DEV_ADDR) MAGPIE_DEV_UI=$(DEV_UI) MAGPIE_DEV_BACKEND=$(DEV_BACKEND) MAGPIE_DEV_CONTROL=$(DEV_CONTROL) build/dev.sh; \
-	else $(MAKE) --no-print-directory dev-once; fi
-
-dev-once:
-	@go build -tags dev -o magpie-dev . && echo "  magpie-dev · UI from internal/gui/assets, reload on save · gateway $(DEV_ADDR)"
-	@MAGPIE_ADDR=$(DEV_ADDR) MAGPIE_DEV_UI=$(DEV_UI) ./magpie-dev app
