@@ -107,7 +107,7 @@ var PanelSlots = []string{"agents", "usage", "settings", "provider"}
 
 // Replaceable are the built-in pages a plugin's page can take the place
 // of: the pages that are built-in plugins of their own.
-var Replaceable = []string{"sessions", "library", "routing", "usage"}
+var Replaceable = []string{"library", "routing", "usage"}
 
 // titles are a page's or a panel's titles by language, without the empty
 // ones, or nil: magpie.page.titles {"zh": "…"}. title stays a string
