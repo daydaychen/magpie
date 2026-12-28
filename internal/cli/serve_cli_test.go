@@ -4,7 +4,6 @@ import (
 	"os"
 	"strings"
 	"testing"
-
 )
 
 // The serve banner says the gateway takes any key from this machine alone,

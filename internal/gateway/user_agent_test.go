@@ -17,8 +17,8 @@ import (
 // keeps the User-Agent each path was asked with, and answers each as its
 // API does.
 type uaVendor struct {
-	mu     sync.Mutex
-	got    map[string]string
+	mu  sync.Mutex
+	got map[string]string
 }
 
 func (v *uaVendor) ServeHTTP(w http.ResponseWriter, r *http.Request) {

@@ -386,4 +386,3 @@ type keyReading struct {
 	at      time.Time
 	seq     uint64 // quotaReading's, begun as it was asked
 }
-

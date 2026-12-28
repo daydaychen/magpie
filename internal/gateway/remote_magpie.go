@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"os"
 	"strings"
-
 )
 
 // caller is who a request is recorded as: its agent, and the session it

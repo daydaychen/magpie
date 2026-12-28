@@ -142,7 +142,6 @@ func listedFast(p Provider, model string) bool {
 	return OwnFast(p, model)
 }
 
-
 // OwnFast reports whether model has a fast mode only as the user's own
 // provider may serve it (#1615): a GPT model on a provider they added by
 // its address, on an OpenAI API, which magpie can't tell serves priority

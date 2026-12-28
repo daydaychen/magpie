@@ -214,7 +214,6 @@ func seedKeptBalances(t *testing.T) {
 
 }
 
-
 // #2333: a window's whole is reckoned from every call routed through the
 // account, so a held key told the card isn't told it, while this machine's
 // owner (no scope) is; the caller's windows are left as they are.

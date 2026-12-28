@@ -311,7 +311,6 @@ func (s *Server) Addr() string {
 	return s.ln.Addr().String()
 }
 
-
 // predecessorWait is how long a Claude turn waits for the predecessor's
 // saved sessions; a var so tests can shorten it. Well inside Claude Code's
 // own ten minutes for a reply.

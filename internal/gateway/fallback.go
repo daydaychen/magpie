@@ -278,7 +278,6 @@ func (c candidate) who() string {
 	return c.restKey()
 }
 
-
 // vendor is who as the vendor a conversation is with knows it: the key or
 // account, and behind a remote magpie the provider there (remoteUpstream).
 // What a vendor keeps of a conversation — its cache, the reasoning and

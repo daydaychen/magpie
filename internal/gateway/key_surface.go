@@ -31,7 +31,7 @@ var keyModelRoutes = map[string]bool{
 	"GET /v1/magpie/quotas": true, "GET /v1/magpie/quotas/history": true, "GET " + AccountsPath: true,
 	mgmtAuthFilesPattern: true, mgmtAPICallPattern: true, mgmtPattern: true,
 	"POST " + AgentConfigPath: true,
-	"GET /v1/magpie/route": true, "GET " + StatuslinePath: true, "POST " + StatuslinePath: true,
+	"GET /v1/magpie/route":    true, "GET " + StatuslinePath: true, "POST " + StatuslinePath: true,
 	"GET /v1/magpie/trace": true, "GET " + routeSnapshotPath: true, "GET " + routeEventsPath: true,
 	"GET " + ChatPagePath + "/models":                     true,
 	"POST " + ChatPagePath + "/anthropic/v1/messages":     true,

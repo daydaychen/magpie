@@ -203,4 +203,3 @@ type busyCounters struct {
 	// each session's output speed, for the Sessions page (session_speed.go)
 	curves curveMeter
 }
-

@@ -1,13 +1,11 @@
 package gateway
 
 import (
-	"github.com/yetone/magpie/internal/testenv"
-	"strconv"
-	"runtime"
 	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/yetone/magpie/internal/testenv"
 	"io"
 	"net"
 	"net/http"
@@ -16,6 +14,8 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -478,7 +478,7 @@ type turnWriter struct {
 }
 
 // from internal/gateway/claude_rewritten_test.go
-func user(s string) string      { return fmt.Sprintf(`{"role":"user","content":%q}`, s) }
+func user(s string) string { return fmt.Sprintf(`{"role":"user","content":%q}`, s) }
 
 // from internal/gateway/cap_near_test.go
 func waitFor(t *testing.T, what string, ok func() bool) {
@@ -650,4 +650,3 @@ type syncLog struct {
 	mu sync.Mutex
 	b  bytes.Buffer
 }
-

@@ -224,4 +224,3 @@ func afterNextGC(fn func()) {
 	type tick struct{ _ *byte } // a pointer keeps it off the tiny allocator
 	runtime.SetFinalizer(&tick{}, func(*tick) { go fn() })
 }
-

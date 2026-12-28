@@ -2,7 +2,6 @@ package gui
 
 import (
 	"net/http"
-
 )
 
 // writeStateJSON writes s to rw as writeJSON does, and returns keepState's

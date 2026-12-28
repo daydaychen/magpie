@@ -398,7 +398,6 @@ type Provider struct {
 	// gateway's ark_flex.go).
 	Flex bool `json:"flex,omitempty"`
 
-
 	// PromptAsWritten, on Antigravity's subscription, has the system prompt
 	// go to Google exactly as the agent wrote it. By default the few lines
 	// Google answers with a 429 "Resource has been exhausted" whatever

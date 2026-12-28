@@ -4,7 +4,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
 )
 
 // young02036 on Discord: a gateway key gets a cap on its requests in

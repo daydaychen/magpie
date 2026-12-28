@@ -6,7 +6,6 @@ import (
 	"net/http/httptest"
 	"slices"
 	"testing"
-
 )
 
 func TestDrawerObjectsAdvertiseImageOutputModalities(t *testing.T) {

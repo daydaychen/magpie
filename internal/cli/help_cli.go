@@ -2,7 +2,6 @@ package cli
 
 import (
 	"strings"
-
 )
 
 // helpAsked is whether args ask for help rather than for the command to

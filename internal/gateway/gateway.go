@@ -806,12 +806,12 @@ func New() *Server {
 		// (netproxy.HTTP1, which provider/codex_http1.go sets); a vendor's
 		// redirect is followed to its own origin only, so its key goes
 		// nowhere else (provider.KeepsCredentials)
-		client:        &http.Client{Transport: rpmTransport{upstreamTransport()}, CheckRedirect: provider.KeepsCredentials},
-		unfit:         make(map[string]bool),
-		unfitUntil:    make(map[string]time.Time),
-		voidRooms:     make(map[string]int),
-		debug:         os.Getenv("MAGPIE_DEBUG") != "",
-		sightFile:     sightsPath(),
+		client:     &http.Client{Transport: rpmTransport{upstreamTransport()}, CheckRedirect: provider.KeepsCredentials},
+		unfit:      make(map[string]bool),
+		unfitUntil: make(map[string]time.Time),
+		voidRooms:  make(map[string]int),
+		debug:      os.Getenv("MAGPIE_DEBUG") != "",
+		sightFile:  sightsPath(),
 	}
 	s.loadSights()
 	return s
@@ -1863,7 +1863,6 @@ func retrievalObjects(r *http.Request, kind string) []map[string]any {
 	}
 	return out
 }
-
 
 // catalogFor is the catalog as the agent asking is shown it.
 func catalogFor(r *http.Request) []provider.Entry {

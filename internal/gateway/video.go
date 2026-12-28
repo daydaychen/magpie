@@ -1320,12 +1320,12 @@ func (s *Server) videosCreate(w http.ResponseWriter, r *http.Request) {
 // videoStart is how starting a video on one model went: the key or
 // account it went out on, and where and how its answer is read.
 type videoStart struct {
-	p              provider.Provider
-	answer         []byte
-	field          string // the answer's field naming the vendor's video
+	p      provider.Provider
+	answer []byte
+	field  string // the answer's field naming the vendor's video
 	custom bool
-	asked          bool // a vendor was asked: what it answered is recorded
-	unfit          bool // the model makes no videos: none was asked
+	asked  bool // a vendor was asked: what it answered is recorded
+	unfit  bool // the model makes no videos: none was asked
 	// onKey: started on one of keys on plans of their own, which its id
 	// names (keyMark) to be asked after on, at that plan's endpoint
 	onKey bool

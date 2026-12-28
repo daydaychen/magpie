@@ -157,6 +157,7 @@ func relayFailing(w http.ResponseWriter, r *http.Request, from provider.Protocol
 	_, _ = w.Write(renderUsage(from, res, req, usage))
 	return 200, col.err
 }
+
 // unansweredWhy is the error of a reply that ended with neither its stop
 // nor an error: nothing said, or its words cut short.
 func unansweredWhy(said string) string {

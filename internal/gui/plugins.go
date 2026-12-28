@@ -1048,7 +1048,6 @@ type pluginAgentJSON struct {
 	Notice  string `json:"notice,omitempty"`
 }
 
-
 // taggedWhyKind is what kind of failure keeps GitHub's list from being
 // whole: "slow" when GitHub didn't answer in time, "limited" when it
 // turned magpie away for its rate limit, "" for anything else (the page

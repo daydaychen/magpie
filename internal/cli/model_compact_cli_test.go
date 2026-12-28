@@ -68,7 +68,6 @@ func TestModelCompactAgentCmd(t *testing.T) {
 	}
 }
 
-
 // magpie model compact-pct claude 65 has Claude Code compact at 65% of its
 // window (moooyo on Discord) and no other agent; default takes it away; an
 // agent with no knob for it, a percent out of range or a word is refused,
