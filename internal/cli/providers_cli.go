@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
 	"maps"
 	"math"
 	"net"
@@ -2071,16 +2070,8 @@ func serve() error {
 			fmt.Println(amber.Render("!"), x.Agent+":", x.Why)
 		}
 	}
-	// an update put in where this runs from is restarted into
-	// (serve_follow.go)
 	ctx, stop := context.WithCancel(context.Background())
 	defer stop()
-	follow := newServeFollow(s, stop)
-	if follow != nil {
-		gateway.SetRestarter(follow.answer)
-		gateway.SetForceRestarter(follow.answerNow)
-		go follow.run(ctx)
-	}
 	// and the skills and prompts of a Remote magpie whose Library is
 	// used here, as the app's KeepLinked reads them (frankittee)
 	// memory kept as the app's backend keeps it: conversations read and
@@ -2098,13 +2089,6 @@ func serve() error {
 	err := s.ListenAndServe(ctx)
 	close(drained)
 	finish()
-	if exe := follow.restartTo(); exe != "" {
-		// the plugin hosts end, waited for, first, as magpie web's
-		// reexec does (#3285)
-		plugin.EndHosts()
-		log.Printf("magpie serve: restarting into %s", exe)
-		return serveReexec(exe, os.Args[1:], os.Environ())
-	}
 	return err
 }
 

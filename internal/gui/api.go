@@ -49,98 +49,16 @@ import (
 	"github.com/yetone/magpie/internal/sessions"
 	"github.com/yetone/magpie/internal/settings"
 	"github.com/yetone/magpie/internal/settingsapi"
-	"github.com/yetone/magpie/internal/update"
 	"github.com/yetone/magpie/internal/usage"
 )
 
-// cliBehind is the terminal's magpie command when it's a copied file rather
-// than the installer's link — a copy can't follow updates (#531's lesson) —
-// told once, and only until the user dismisses it for this version. The
-// check is a bare Lstat: telling a *stale* copy from a current one would
-// mean running the old binary, and `magpie version` isn't read-only — it
-// migrates the user's settings first, with the old build's migrations. Only
-// `magpie update`, which the user started, reads versions (update.StaleCLI).
-// "" when the command is the link or absent, this isn't the Mac, or the
-// advice was dismissed for this version.
-func cliBehind() string {
-	cliBehindOnce.Do(func() {
-		cli := update.CopiedCLI()
-		if cli == "" {
-			return
-		}
-		if cliQuiet() {
-			return
-		}
-		cliBehindMu.Lock()
-		cliBehindVal = tilde(cli)
-		cliBehindMu.Unlock()
-	})
-	cliBehindMu.Lock()
-	defer cliBehindMu.Unlock()
-	return cliBehindVal
-}
-
-// cliQuiet is whether the advice was dismissed for this version; the
-// dismiss is kept per version, so the next app update asks once more.
-// cliQuietFile holds the version it was dismissed at.
-const cliQuietFile = "cli-behind-quiet"
-
-func cliQuiet() bool {
-	b, err := os.ReadFile(filepath.Join(settings.Dir(), cliQuietFile))
-	return err == nil && strings.TrimSpace(string(b)) == Version
-}
-
-// setCLIQuiet dismisses the advice until the next version.
-func setCLIQuiet() error {
-	if err := os.MkdirAll(settings.Dir(), 0o755); err != nil {
-		return err
-	}
-	return os.WriteFile(filepath.Join(settings.Dir(), cliQuietFile), []byte(Version+"\n"), 0o644)
-}
-
-// cliBehindRoutes serves the advice's "Hide until the next version".
-func cliBehindRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("POST /api/cli-behind/quiet", func(rw http.ResponseWriter, r *http.Request) {
-		if err := setCLIQuiet(); err != nil {
-			fail(rw, err)
-			return
-		}
-		cliBehindMu.Lock()
-		cliBehindVal = "" // kept away until the next version; the Once already ran
-		cliBehindMu.Unlock()
-		rw.WriteHeader(http.StatusNoContent)
-	})
-	// Settings' Command line: what `magpie` runs in each shell, and this
-	// app's put there when asked (update.AddCLI); shell names the one whose
-	// profile gets ~/.local/bin
-	mux.HandleFunc("GET /api/cli", func(rw http.ResponseWriter, r *http.Request) {
-		writeJSON(rw, update.ReadCLI())
-	})
-	// Settings › About's Open-source licenses: the notices this binary
-	// carries (notices.Text, THIRD_PARTY_NOTICES)
+// noticesRoute serves Settings › About's Open-source licenses: the notices
+// this binary carries (notices.Text, THIRD_PARTY_NOTICES).
+func noticesRoute(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/notices", func(rw http.ResponseWriter, r *http.Request) {
 		writeJSON(rw, map[string]string{"text": notices.Text})
 	})
-	mux.HandleFunc("POST /api/cli", func(rw http.ResponseWriter, r *http.Request) {
-		var in struct {
-			Shell string `json:"shell"`
-		}
-		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-			fail(rw, err)
-			return
-		}
-		v, err := update.AddCLI(in.Shell)
-		if err != nil {
-			fail(rw, err)
-			return
-		}
-		writeJSON(rw, v)
-	})
 }
-
-var cliBehindOnce = new(sync.Once) // a var so tests can ask again
-var cliBehindMu sync.Mutex         // the dismiss handler writes cliBehindVal while state() reads it on other goroutines
-var cliBehindVal string
 
 // Version is the build's version string, shown in Settings.
 var Version = "dev"
@@ -188,11 +106,6 @@ type stateJSON struct {
 	Clients []clientJSON `json:"clients"` // who a request may come from, by id
 	Catalog string       `json:"catalog"`
 	Notice  string       `json:"notice,omitempty"` // advice after a change, e.g. "restart Codex"
-	// CLIBehind is the terminal's magpie command, told to the user when
-	// it's a copied file rather than the installer's link: a copy can't
-	// follow updates (#531's lesson). "" when it's the link or absent, or
-	// the advice was dismissed for this version.
-	CLIBehind string `json:"cliBehind,omitempty"`
 	// ConfigBlocked is the folder this user can't write that keeps magpie
 	// from saving its files (a ~/.config sudo left root's), which the
 	// window offers to make theirs again; "" when magpie can save
@@ -527,14 +440,6 @@ type settingsJSON struct {
 	// never either, nor the robot's signing secret (yingxianyu on X)
 	DingTalkSet   bool `json:"dingtalkSet,omitempty"`
 	ServerChanSet bool `json:"serverChanSet,omitempty"`
-	// the update webhook a container calls to be updated (update.Hook):
-	// its host alone, never its path, query or token; UpdateHookEnv, it
-	// is MAGPIE_UPDATE_HOOK's; UpdateHookShow, magpie runs in a container,
-	// where Settings › About offers it
-	UpdateHookHost     string `json:"updateHookHost,omitempty"`
-	UpdateHookTokenSet bool   `json:"updateHookTokenSet,omitempty"`
-	UpdateHookEnv      bool   `json:"updateHookEnv,omitempty"`
-	UpdateHookShow     bool   `json:"updateHookShow,omitempty"`
 	// where other machines reach the gateway while it is shared
 	LANURLs []string `json:"lanURLs,omitempty"`
 	// LANURLs are a container's own addresses, not the host's: the page
@@ -781,11 +686,6 @@ func settingsState() settingsJSON {
 	s.PushoverToken, s.PushoverUser = "", ""
 	s.DingTalkSet, s.DingTalkWebhook, s.DingTalkSecret = strings.TrimSpace(s.DingTalkWebhook) != "", "", ""
 	s.ServerChanSet, s.ServerChanKey = strings.TrimSpace(s.ServerChanKey) != "", ""
-	if h := update.HookOf(s.Settings); h.On() {
-		s.UpdateHookHost, s.UpdateHookTokenSet, s.UpdateHookEnv = h.Host(), h.Token != "", h.Env
-	}
-	s.UpdateHook, s.UpdateHookToken = "", ""
-	s.UpdateHookShow = inContainer()
 	// the GitHub token, masked, and where the library's requests take one
 	// from: Settings, or the environment variable named
 	own := strings.TrimSpace(s.GitHubToken)
@@ -1332,9 +1232,7 @@ func Handler(w Windows, gw *gateway.Server) http.Handler {
 	httpsRoutes(mux, w)
 	uninstallRoutes(mux, w)
 	archiveRoutes(mux)
-	updateRoutes(mux, w)
-	whatsNewRoutes(mux)
-	cliBehindRoutes(mux)
+	noticesRoute(mux)
 	configRepairRoutes(mux, !isWeb(w))
 	gatewayFixRoutes(mux)
 	gatewayPauseRoutes(mux)
@@ -1387,19 +1285,6 @@ func Handler(w Windows, gw *gateway.Server) http.Handler {
 		// the tray menu follows the page's language (#301)
 		if in.Lang != cur.Lang && onLang != nil {
 			onLang()
-		}
-		// an update check that failed, without the proxy set just now, is
-		// tried again through it, not in six hours (#294), and marked so
-		// before this answers: the page stops asking on the old error
-		if strings.TrimSpace(in.Proxy) != strings.TrimSpace(cur.Proxy) && updates.json().State == "error" && updates.beginAsked() {
-			go updates.run()
-		}
-		// another update channel: the feed is asked again on it, so the
-		// version row and the header's Update follow (a download from
-		// every version is dropped on Stable, run), unless automatic
-		// updates are off and nothing was found
-		if in.UpdateChannel != cur.UpdateChannel && (!in.NoAutoUpdate || updates.json().Latest != "") && updates.beginAsked() {
-			go updates.run()
 		}
 		writeJSON(rw, settingsState())
 	})
@@ -1525,29 +1410,6 @@ func Handler(w Windows, gw *gateway.Server) http.Handler {
 			return
 		}
 		provider.ForgetAccounts()
-		writeJSON(rw, settingsState())
-	})
-	// the version the header's Update pill is hidden for, until a newer one
-	// is out: set from the pill, cleared ("") from Settings
-	mux.HandleFunc("POST /api/settings/update-skip", func(rw http.ResponseWriter, r *http.Request) {
-		var in struct {
-			Version string `json:"version"`
-		}
-		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-			fail(rw, err)
-			return
-		}
-		s := settings.Load()
-		s.UpdateSkip = strings.TrimSpace(in.Version)
-		if s.UpdateSkip != "" {
-			updates.quietAgain() // a dismissal holds for the quiet, not only the next release
-		} else {
-			updates.unhush() // Show again
-		}
-		if err := settings.Save(s); err != nil {
-			fail(rw, err)
-			return
-		}
 		writeJSON(rw, settingsState())
 	})
 	// whether the agents' lists name a model with its provider's after it or
@@ -2763,38 +2625,6 @@ func Handler(w Windows, gw *gateway.Server) http.Handler {
 		}
 		writeJSON(rw, settingsState())
 	})
-	// the update webhook a container calls to be updated (update.Hook;
-	// Sunwuyuan on Discord), and its token: written and never read back by
-	// the page, as the alert channels' are. A field left out stays; ""
-	// takes it away, and the address taken away takes its token too.
-	mux.HandleFunc("POST /api/settings/update-hook", func(rw http.ResponseWriter, r *http.Request) {
-		var in struct {
-			Hook  *string `json:"hook"`
-			Token *string `json:"token"`
-		}
-		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-			fail(rw, err)
-			return
-		}
-		s := settings.Load()
-		if in.Hook != nil {
-			if s.UpdateHook = strings.TrimSpace(*in.Hook); s.UpdateHook == "" {
-				s.UpdateHookToken = ""
-			}
-		}
-		if in.Token != nil {
-			s.UpdateHookToken = *in.Token
-		}
-		if err := settings.CheckUpdateHook(s.UpdateHook, s.UpdateHookToken); err != nil {
-			fail(rw, err)
-			return
-		}
-		if err := settings.Save(s); err != nil {
-			fail(rw, err)
-			return
-		}
-		writeJSON(rw, settingsState())
-	})
 	// a message to the saved Telegram chat, Discord webhook, Pushover user,
 	// DingTalk robot or ServerChan SendKey, to see that it arrives
 	mux.HandleFunc("POST /api/alert-channels/test", func(rw http.ResponseWriter, r *http.Request) {
@@ -2829,32 +2659,6 @@ func Handler(w Windows, gw *gateway.Server) http.Handler {
 			return
 		}
 		writeJSON(rw, map[string]bool{"ok": true})
-	})
-	// the GitHub download mirror updates come through (#893), the same
-	// setting `magpie update mirror` sets: a full https:// prefix, or ""
-	// for GitHub itself. The feed and its checksums are never the mirror's.
-	mux.HandleFunc("POST /api/settings/update-mirror", func(rw http.ResponseWriter, r *http.Request) {
-		var in struct {
-			Mirror string `json:"mirror"`
-		}
-		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-			fail(rw, err)
-			return
-		}
-		m := strings.TrimSpace(in.Mirror)
-		if m != "" {
-			if err := update.CheckMirrorURL(m); err != nil {
-				fail(rw, err)
-				return
-			}
-		}
-		s := settings.Load()
-		s.UpdateMirror = m
-		if err := settings.Save(s); err != nil {
-			fail(rw, err)
-			return
-		}
-		writeJSON(rw, settingsState())
 	})
 	// a web search API added, given a new key or address, switched on or
 	// off, or taken away; or the APIs put in a new order (#2286); or those
@@ -3097,7 +2901,7 @@ func held(h http.Handler) http.Handler {
 			// 5x the CPU.
 			defer tightenGC()()
 		}
-		if r.Method != http.MethodGet && r.Method != http.MethodHead && r.URL.Path != "/api/update/using" && r.URL.Path != "/api/page-away" && r.URL.Path != "/api/egress/check" && r.URL.Path != "/api/page" {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead && r.URL.Path != "/api/page-away" && r.URL.Path != "/api/egress/check" && r.URL.Path != "/api/page" {
 			// anything that may have written drops what was held, once it
 			// has answered with it (a page's word of input writes nothing,
 			// nor does a way-out lookup, which Claude's editor makes as it
@@ -3130,7 +2934,6 @@ func stateSettings(s settings.Settings) settings.Settings {
 	s.TelegramToken, s.DiscordWebhook = "", ""
 	s.PushoverToken, s.PushoverUser = "", ""
 	s.DingTalkWebhook, s.DingTalkSecret, s.ServerChanKey = "", "", ""
-	s.UpdateHook, s.UpdateHookToken = "", ""
 	return s
 }
 
@@ -3150,7 +2953,6 @@ func state() stateJSON {
 	s.Unlisted = unlistedModels()
 	s.KeptToAgent = keptModels()
 	s.Fetching = provider.PluginListsComing()
-	s.CLIBehind = cliBehind()
 	s.ConfigBlocked = configBlocked()
 	s.Gateway = gateway.URL()
 	if served.Load() == nil {

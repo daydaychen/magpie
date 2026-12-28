@@ -221,8 +221,6 @@ func TestSettingsSaveKeepsWhatItDoesNotSend(t *testing.T) {
 		CodexCreditsFirst:       []string{"three@example.com"},
 		CodexWarmAtOf:           map[string]string{"me@example.com": "09:00"},
 		TextSize:                125,
-		UpdateSkip:              "0.1.500",
-		UpdateMirror:            "https://mirror.example/",
 		Window:                  []int{900, 700},
 		WindowMaximised:         true,
 		WindowAt:                []int{-1440, 120},
@@ -251,7 +249,6 @@ func TestSettingsSaveKeepsWhatItDoesNotSend(t *testing.T) {
 	was.RequestArchiveLocal, was.RequestArchiveLocalMB = true, 256
 	was.ProxyCustom = "http://me:secret@proxy.example:8080"
 	was.PluginProxyCustom = "http://me:secret@plugins.example:8080"
-	was.UpdateProxyCustom = "http://me:secret@updates.example:8080"
 	was.PanelShortcut = "Ctrl+Alt+K"
 	was.Proxies = []settings.NamedProxy{{ID: "p1", Name: "Office", URL: "http://proxy.example:8080"}} // their own routes, /api/proxies/*
 	was.ProxyNames = map[string]string{"p1": "Office"}
@@ -295,8 +292,6 @@ func TestSettingsSaveKeepsWhatItDoesNotSend(t *testing.T) {
 	was.PushoverToken, was.PushoverUser = "aKeptPushoverTokenForTests0001", "uKeptPushoverUserKeyForTest001"
 	was.DingTalkWebhook, was.DingTalkSecret, was.ServerChanKey = "https://oapi.dingtalk.com/robot/send?access_token=kept", "SECkept", "SCT1TkeptSendKey"
 	was.TelegramAPI = "https://tg.example.com/bot-api"
-	// and the update webhook a container calls, its own (settings/update-hook)
-	was.UpdateHook, was.UpdateHookToken = "http://watchtower:8080/v1/update?key=kept", "kept-watchtower-token"
 	// the Routing groups page's defaults for every group (groups/defaults)
 	was.GroupSink, was.GroupFirstToken, was.GroupPatience = true, 30, 120
 	was.ConciseOutput = true  // Settings › Models › Replies' Concise output, drawn by the gateway settings plugin, sent by its own row alone
@@ -338,36 +333,6 @@ func TestSettingsSaveKeepsWhatItDoesNotSend(t *testing.T) {
 		if !reflect.DeepEqual(wv.Field(i).Interface(), nv.Field(i).Interface()) {
 			t.Errorf("%s: %v after a save of the Settings page, was %v", typ.Field(i).Name, nv.Field(i).Interface(), wv.Field(i).Interface())
 		}
-	}
-}
-
-// The Update pill hidden for one version stays hidden for it through a save
-// of the Settings page, which doesn't send it, and comes back once cleared.
-func TestUpdateSkip(t *testing.T) {
-	h := t.TempDir()
-	t.Setenv("HOME", h)
-	t.Setenv("USERPROFILE", h)
-	t.Setenv("XDG_CONFIG_HOME", filepath.Join(h, ".config"))
-	t.Setenv("XDG_CACHE_HOME", filepath.Join(h, ".cache"))
-	post := func(path, body string) {
-		t.Helper()
-		rec := httptest.NewRecorder()
-		Handler(nil, nil).ServeHTTP(rec, httptest.NewRequest("POST", path, strings.NewReader(body)))
-		if rec.Code != http.StatusOK {
-			t.Fatalf("%s: %d %s", path, rec.Code, rec.Body)
-		}
-	}
-	post("/api/settings/update-skip", `{"version":"0.1.501"}`)
-	if s := settings.Load(); s.UpdateSkip != "0.1.501" {
-		t.Fatalf("skip %q", s.UpdateSkip)
-	}
-	post("/api/settings", `{"theme":"dark","noUpdatePill":true}`)
-	if s := settings.Load(); s.UpdateSkip != "0.1.501" || !s.NoUpdatePill || s.Theme != "dark" {
-		t.Fatalf("after a save: skip %q pill off %v theme %q", s.UpdateSkip, s.NoUpdatePill, s.Theme)
-	}
-	post("/api/settings/update-skip", `{"version":""}`)
-	if s := settings.Load(); s.UpdateSkip != "" || !s.NoUpdatePill {
-		t.Fatalf("cleared: skip %q pill off %v", s.UpdateSkip, s.NoUpdatePill)
 	}
 }
 

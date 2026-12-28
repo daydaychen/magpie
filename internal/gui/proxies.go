@@ -121,9 +121,6 @@ func savedProxies() []savedProxyJSON {
 		if strings.TrimSpace(cur.PluginProxy) == ref {
 			row.Uses = append(row.Uses, proxyUseJSON{Where: "plugins"})
 		}
-		if strings.TrimSpace(cur.UpdateProxy) == ref {
-			row.Uses = append(row.Uses, proxyUseJSON{Where: "updates"})
-		}
 		for _, u := range provider.ProxyUses(p.ID) {
 			row.Uses = append(row.Uses, proxyUseJSON{Provider: u.Provider, Account: u.Account, Shown: u.Shown, Model: u.Model})
 		}

@@ -14,7 +14,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
 )
 
 // helpHome points the home and every config, cache and data folder into
@@ -144,7 +143,7 @@ func runCommands(t *testing.T) []string {
 			return false
 		})
 	}
-	if len(cmds) < 40 {
+	if len(cmds) < 30 {
 		t.Fatalf("read %d commands from run's switch: %v", len(cmds), cmds)
 	}
 	return append(cmds, "healthcheck", "heap", "cpu", "goroutines", "mtls", "https", "lan")

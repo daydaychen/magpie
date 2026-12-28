@@ -163,20 +163,6 @@ const usage = `magpie — one place to pick every agent's model
   magpie sync                     refresh the model catalog and vendor model lists
   magpie settings [list|get <key>|set <key> <value>|reset <key>] [--json]
                                   every setting the window's Settings page saves, read and set as it saves them (magpie settings help)
-  magpie update [check] [--proxy <url>] [--mirror <prefix>] [--addr host:port] [--force]
-                                  install the newest release (check: only say if there is one); the running
-                                  magpie is restarted into it, found by --addr, MAGPIE_ADDR or the address it
-                                  wrote down (a service started with MAGPIE_ADDR needs none of them); a restart waits at most 10
-                                  minutes for requests in flight, --force restarts at once; --proxy: an
-                                  http(s):// or socks5:// proxy for it; --mirror: a GitHub download mirror put
-                                  before the github.com URL (none unless given; still checked against usemagpie.ai's SHA-256)
-  magpie update mirror [<prefix>|off]  the mirror every update, the app's own too, is downloaded through
-  magpie update channel [stable|daily|every]  which versions updates offer: stable (one a week), daily (one
-                                  a day that passed its tests), an urgent one at once on both, or every
-                                  version as it comes out (the default)
-  magpie update auto [on|off] [download|notify] [30m|1h|6h|24h]
-                                  whether the app looks for updates by itself, how often (6h), and whether
-                                  it downloads one at once or only says it is out (notify: for metered networks)
   magpie licenses                 the third-party notices of what magpie is built with
 `
 
@@ -265,7 +251,6 @@ func exit(code int) {
 	applog.Ended(fmt.Sprintf("exit code %d", code)) // the app's run, when this is one
 	endProcess(code)
 }
-
 
 // servesPages is whether magpie run with args serves plugins' pages,
 // and so runs the services they talk to (plugin.ServePages): the app,
@@ -498,8 +483,6 @@ func run(args []string) error {
 		return quotaCmd(args)
 	case "status":
 		return statusCmd(args[1:])
-	case "update":
-		return updateCmd(args)
 	case "uninstall":
 		return uninstallCmd(args[1:])
 	case "plugin", "plugins":

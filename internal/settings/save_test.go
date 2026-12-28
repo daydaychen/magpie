@@ -45,7 +45,7 @@ func TestSaveKeepsCorruptSettings(t *testing.T) {
 				if loaded {
 					s = Load()
 				}
-				s.NoAutoUpdate = true
+				s.Theme = "dark"
 				if err := Save(s); err == nil {
 					t.Error("corrupt settings were accepted")
 				} else if !strings.Contains(err.Error(), Path()) || strings.Contains(err.Error(), token) {
@@ -81,11 +81,11 @@ func TestSaveRecoversEmptySettings(t *testing.T) {
 				t.Fatal(err)
 			}
 			s := Load()
-			s.Theme, s.NoAutoUpdate = "light", true
+			s.Theme = "light"
 			if err := Save(s); err != nil {
 				t.Fatal(err)
 			}
-			if got := Load(); got.Theme != "light" || !got.NoAutoUpdate {
+			if got := Load(); got.Theme != "light" {
 				t.Fatal("the preference change was not saved to the empty file")
 			}
 		})
@@ -106,12 +106,12 @@ func TestSettingsBOM(t *testing.T) {
 	if s.Theme != "dark" || s.Proxy != "direct" || s.Lang != "zh" || s.GitHubToken != token {
 		t.Error("loading a BOM file lost existing fields")
 	}
-	s.NoAutoUpdate = true
+	s.Lang = "zh"
 	if err := Save(s); err != nil {
 		t.Fatal(err)
 	}
 	got := Load()
-	if !got.NoAutoUpdate || got.Theme != "dark" || got.Proxy != "direct" || got.Lang != "zh" || got.GitHubToken != token {
+	if got.Lang != "zh" || got.Theme != "dark" || got.Proxy != "direct" || got.GitHubToken != token {
 		t.Fatal("editing a BOM file lost existing fields")
 	}
 }

@@ -178,20 +178,6 @@ func TestHealthcheckRefusesWhatItDoesNotKnow(t *testing.T) {
 	}
 }
 
-// `magpie update` asked the address it knew and said "magpie isn't running"
-// while the service served on another one: its restart now goes where the
-// running magpie says it listens.
-func TestUpdateRestartsTheGatewayItFindsWithoutMagpieAddr(t *testing.T) {
-	addr := fakeServing(t, 4242)
-	writeListening(t, addr, 4242)
-	if got := restartRunning(gateway.ClientURL(), "v9.9.10"); !strings.Contains(got, "restarts into v9.9.10") {
-		t.Errorf("update found no running magpie: %q", got)
-	}
-	if got := restartRunning(gateway.URL(), "v9.9.10"); !strings.Contains(got, "isn't running") {
-		t.Errorf("the address Settings has is not where the fake serves: %q", got)
-	}
-}
-
 // magpie status says the role, pid and address of the magpie that serves
 // (a watchdog can't tell magpie.exe tray from magpie.exe mcp image by name).
 func TestStatusJSON(t *testing.T) {

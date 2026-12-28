@@ -25,18 +25,14 @@ func (q quitSays) Quit() { q.quit <- struct{}{} }
 // restarts the app.
 func TestRestartStartsMagpieAgain(t *testing.T) {
 	sandboxHome(t)
-	oldBundle, oldExe, oldRelaunch, oldHands := bundleOf, executable, relaunchBinary, handsOver
+	oldBundle, oldExe, oldRelaunch := bundleOf, executable, relaunchBinary
 	t.Cleanup(func() {
-		bundleOf, executable, relaunchBinary, handsOver = oldBundle, oldExe, oldRelaunch, oldHands
+		bundleOf, executable, relaunchBinary = oldBundle, oldExe, oldRelaunch
 		webReexec.Store(false)
 		restartArranged.Store(false)
 	})
 	bundleOf = func() string { return "" }
 	executable = func() (string, error) { return "/opt/magpie/magpie", nil }
-	handsOver = func() bool { return false } // Windows': opened once this one has exited
-	if s := updates.json().State; s == "ready" {
-		t.Fatalf("an update is staged in the test: %q", s)
-	}
 	type relaunch struct {
 		exe, aside, view string
 		window           bool
@@ -110,13 +106,5 @@ func TestRestartStartsMagpieAgain(t *testing.T) {
 	case <-quit:
 	case <-time.After(2 * time.Second):
 		t.Fatal("magpie web didn't end for its re-exec")
-	}
-}
-
-// TestUpdateSaysItsRun: a page that restarted magpie with no update
-// reloads once another run answers; /api/update says which run it is.
-func TestUpdateSaysItsRun(t *testing.T) {
-	if j := updates.json(); j.Run == 0 || j.Run != runStarted {
-		t.Fatalf("run %d, want %d", j.Run, runStarted)
 	}
 }

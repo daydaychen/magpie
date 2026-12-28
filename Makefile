@@ -29,20 +29,7 @@ ifeq ($(shell uname -s),Darwin)
   export CGO_LDFLAGS = -mmacosx-version-min=12.0
 endif
 
-.PHONY: assets-pack conpty-pair build-release build cli install test test-ui clean
-
-# A release build embeds the UI's files as one zip instead of the tree
-# (internal/gui/assets_packed.go): a Windows or Linux download is the raw
-# binary, and the scripts, styles and svgs are a quarter of their size packed.
-# The zip is not kept in git; every release target makes it first.
-assets-pack:
-	@go run ./build/assetpack internal/gui/assets internal/gui/assets.zip
-
-# The ConPTY a Windows release carries for Windows before 11 24H2
-# (internal/conptypair, #5205): Microsoft's, from nuget.org, checked against its pinned hashes and
-# embedded with -tags conptypair.
-conpty-pair:
-	@go run ./build/conpty
+.PHONY: build cli test test-ui clean
 
 # Every build but the test runs takes Go's runtime with the macOS page
 # release of build/darwin/footprint-overlay.sh: with Go's own, heap Go
@@ -55,12 +42,6 @@ build:
 
 cli:
 	$(OVERLAY) CGO_ENABLED=0 go build $$F -tags "$(LEAN)" -trimpath -ldflags="$(LDFLAGS)" -o magpie .
-
-build-release: assets-pack
-	$(OVERLAY) go build $$F -tags "$(TAGS) packedassets $(LEAN)" -trimpath -ldflags="$(LDFLAGS)" -o magpie .
-
-install:
-	go install -tags "$(TAGS) $(LEAN)" -trimpath -ldflags="$(LDFLAGS)" .
 
 test:
 	go vet ./... && go test ./...
@@ -81,4 +62,4 @@ test-ui:
 	node --test --test-concurrency=$(UI_TEST_CONCURRENCY) --test-timeout=$(UI_TEST_TIMEOUT) --test-force-exit $(UI_TESTS)
 
 clean:
-	rm -rf magpie magpie.exe magpie.app dist .overlay internal/gui/assets.zip rsrc_windows_*.syso internal/update/launcher-*.com internal/conptypair/amd64 internal/conptypair/arm64
+	rm -rf magpie magpie.exe magpie.app dist .overlay internal/gui/assets.zip rsrc_windows_*.syso

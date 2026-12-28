@@ -10,9 +10,7 @@ import (
 	"github.com/yetone/magpie/internal/proc"
 )
 
-// alive reports whether pid is still running. A relaunched magpie is that
-// process's child, so its exit shows as a new parent even before the
-// process table lets go of it.
+// alive reports whether pid is still running.
 func alive(pid int) bool {
 	if os.Getppid() != pid {
 		return syscall.Kill(pid, 0) == nil
@@ -29,13 +27,8 @@ func detach(cmd *exec.Cmd) {
 	cmd.SysProcAttr.Setsid = true
 }
 
-// Reexec runs exe in this process's place with args and env: the same
-// process, in the same terminal or under the same service manager, now
-// running the new version (magpie web's restart to update).
+// Reexec runs exe in this process's place with args and env.
 func Reexec(exe string, args, env []string) error {
 	proc.EndProbes() // the new version doesn't know them, nor waits on them
 	return syscall.Exec(exe, append([]string{exe}, args...), env)
 }
-
-// trialStart: nothing here refuses a build that downloaded whole.
-func trialStart(string) error { return nil }

@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
+	"time"
 )
 
 // keptMux is the Context tab's routes.
@@ -26,4 +28,22 @@ func getJSON(t *testing.T, mux *http.ServeMux, url string, v any) {
 	if err := json.Unmarshal(rec.Body.Bytes(), v); err != nil {
 		t.Fatal(err)
 	}
+}
+
+type quitCount struct {
+	Windows
+	quits atomic.Int32
+}
+
+func (q *quitCount) Quit()           { q.quits.Add(1) }
+func (q *quitCount) MainShown() bool { return false }
+
+func eventually(t *testing.T, what string, ok func() bool) {
+	t.Helper()
+	for deadline := time.Now().Add(3 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+		if ok() {
+			return
+		}
+	}
+	t.Fatal(what)
 }

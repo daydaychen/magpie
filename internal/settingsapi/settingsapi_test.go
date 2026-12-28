@@ -241,8 +241,6 @@ func TestRefusedValueWritesNothing(t *testing.T) {
 		"vision":         `"nobody/nothing"`,
 		"searcher":       `"nobody/nothing"`,
 		"usageAlert":     `101`,
-		"updateChannel":  `"nightly"`,
-		"updateSource":   `"cloudflare"`,
 	} {
 		cur := settings.Load()
 		body, err := Body(cur, key, json.RawMessage(value))

@@ -245,38 +245,6 @@ type Settings struct {
 	PluginProxy string `json:"pluginProxy,omitempty"`
 	// PluginProxyCustom is PluginProxy's ProxyCustom.
 	PluginProxyCustom string `json:"pluginProxyCustom,omitempty"`
-	// UpdateProxy is the proxy magpie's own update goes through: the
-	// update feed, the release notes and the release's file (moonlityu on
-	// X: models direct, updates through a proxy). "" follows Proxy, as
-	// updates always did; "direct" uses none; anything else is the proxy,
-	// as Proxy takes it. A proxy given to one `magpie update --proxy` run
-	// comes first. This computer's own (KeepOwn), as Proxy is.
-	UpdateProxy string `json:"updateProxy,omitempty"`
-	// UpdateProxyCustom is UpdateProxy's ProxyCustom.
-	UpdateProxyCustom string `json:"updateProxyCustom,omitempty"`
-	// UpdateSource is where magpie's update is read and downloaded from
-	// (RootSir and Sakugar_ on X: usemagpie.ai's download is slow, or
-	// github.com is the one that works). "" is automatic: usemagpie.ai,
-	// then GitHub when it can't be reached; UpdateSourceSite never goes to
-	// GitHub; UpdateSourceGitHub never to usemagpie.ai, on every channel
-	// (Stable's and Daily's pick read from the copy GitHub keeps, coldin04
-	// on X). The release is held to its signature whichever source gave
-	// it. This computer's own (KeepOwn).
-	UpdateSource string `json:"updateSource,omitempty"`
-	// UpdateHook is an address magpie POSTs to in a container, where it
-	// can't replace itself, to have the container updated to a newer
-	// version: Watchtower's /v1/update, a Portainer or Dokploy redeploy
-	// webhook, or a script of the user's own that pulls the image and
-	// recreates the container (Sunwuyuan on Discord). The body is
-	// {"version", "current", "image"} (update.CallHook), with
-	// UpdateHookToken as a Bearer token when one is set. Both are secrets
-	// (a redeploy webhook's path is its key): the Settings page is told
-	// only the address's host and that a token is set, neither is logged,
-	// and both are this computer's own (KeepOwn), never in a backup or a
-	// sync. MAGPIE_UPDATE_HOOK and MAGPIE_UPDATE_HOOK_TOKEN stand in for
-	// them when the address is unset (update.UpdateHook).
-	UpdateHook      string `json:"updateHook,omitempty"`
-	UpdateHookToken string `json:"updateHookToken,omitempty"`
 	// Proxies are the proxies kept by name (NamedProxy); a proxy choice
 	// "@"+id anywhere (Proxy, PluginProxy, a provider's, a key's, an
 	// account's) uses one. This computer's own (KeepOwn).
@@ -714,51 +682,6 @@ type Settings struct {
 	// Telemetry row (agent/telemetry_all.go; OipsAnthony on X). Set only
 	// by its route, which writes the agents' files as it changes.
 	AgentTelemetryOff bool `json:"agentTelemetryOff,omitempty"`
-	// NoUpdatePill keeps the header's Update pill away when a newer magpie
-	// is out; UpdateSkip is the one version it was hidden for, and a newer
-	// one brings it back. Either way magpie still downloads the version and
-	// puts it in as it quits, and Settings' version row still offers it.
-	NoUpdatePill bool   `json:"noUpdatePill,omitempty"`
-	UpdateSkip   string `json:"updateSkip,omitempty"`
-	// NoWhatsNew keeps the release notes from opening by themselves after
-	// an update (Alex on Discord); Settings' What's new row still opens
-	// them.
-	NoWhatsNew bool `json:"noWhatsNew,omitempty"`
-	// NoAutoUpdate stops magpie asking for a newer version by itself, and
-	// so downloading one (#472): only Settings' Check, or magpie update,
-	// asks then. UpdateEvery is how often it asks otherwise, in minutes:
-	// one of UpdateEveries, 0 for every six hours.
-	NoAutoUpdate bool `json:"noAutoUpdate,omitempty"`
-	UpdateEvery  int  `json:"updateEvery,omitempty"`
-	// NoAutoDownload has a check, by the clock or Settings' Check, only
-	// say a newer version is out (with its notes and size) rather than
-	// download it (#2296): a metered network or a proxy billed by traffic
-	// downloads it only on a click (Download update, the header's Update,
-	// magpie update). Off, as by default, a newer version is downloaded
-	// as soon as it is found.
-	NoAutoDownload bool `json:"noAutoDownload,omitempty"`
-	// AutoRestart has the app restart into an update it downloaded by
-	// itself, once the gateway it serves has nothing in flight, rather than
-	// waiting for a click or for quitting (#2096). Off by default: a
-	// restart ends the window and whatever an agent sends next waits for
-	// the gateway to be back. Nothing happens with NoAutoUpdate on.
-	AutoRestart bool `json:"autoRestart,omitempty"`
-	// UpdateMirror is a GitHub download mirror an update's file is fetched
-	// through, its prefix put before the release's github.com URL
-	// (https://mirror.example/https://github.com/…): "" for none, which is
-	// the default — magpie names no mirror of its own. The file is still
-	// checked against the SHA-256 the update feed at usemagpie.ai gives,
-	// never one from the mirror. magpie update mirror sets it.
-	UpdateMirror string `json:"updateMirror,omitempty"`
-	// UpdateChannel is which versions an update is offered: "" every
-	// version as it comes out, the default; UpdateStable ("stable") one a
-	// week, the newest that had been out three days as the week began, or
-	// an urgent one (a security hole, a ban risk, lost data) at once, from
-	// the update feed's ?channel=stable (ssharpcc on X); UpdateDaily
-	// ("daily") one a day, the newest that passed its tests, or an urgent
-	// one at once, from ?channel=daily (fishmagic80 on X). Settings' Update
-	// channel and magpie update channel set it.
-	UpdateChannel string `json:"updateChannel,omitempty"`
 	// Vision is the model that describes an image to a model that can't see
 	// it: a model's id (provider/model, group/<id>), "off" to turn such an
 	// image away, or empty for one magpie picks (see gateway.seer).
@@ -1741,20 +1664,6 @@ func CheckModelPrice(key string, m ModelPrice) error {
 // provider it came through, its id lower-cased after it.
 const AnyProvider = "*/"
 
-// UpdateStable is UpdateChannel's Stable: a version a week, an urgent one
-// at once.
-const UpdateStable = "stable"
-
-// UpdateDaily is UpdateChannel's Daily: a version a day, the newest that
-// passed its tests and has all its files, an urgent one at once.
-const UpdateDaily = "daily"
-
-// The values of Settings.UpdateSource; "" is automatic.
-const (
-	UpdateSourceSite   = "site"
-	UpdateSourceGitHub = "github"
-)
-
 // What a reply's model name says (ReplyModel): the model asked for is "".
 const (
 	ReplyAsked  = "asked" // read as ""
@@ -2027,13 +1936,8 @@ var (
 	Warmups = []string{"", "week", "all"}
 	// TrayEvery are TrayUsageEvery's values, in minutes.
 	TrayEvery = []int{1, 3, 5, 10, 30}
-	// UpdateChannels are UpdateChannel's values: every version, Daily,
-	// Stable.
-	UpdateChannels = []string{"", UpdateDaily, UpdateStable}
 	// ImageResolutions are ImageResolution's values; "" is the model's own
 	ImageResolutions = []string{"", "1K", "2K", "4K"}
-	// UpdateEveries are UpdateEvery's values, in minutes.
-	UpdateEveries = []int{30, 60, 360, 1440}
 	// TextSizes are TextSize's values, in percent. None is under 100: the
 	// webviews' zoom on Windows and Linux (Wails' SetZoom) goes no lower.
 	// 115 and 120 are the steps between 110 and 125 (WeltAn_X on X: 110
@@ -2294,9 +2198,6 @@ func (s *Settings) KeepOwn(cur Settings) {
 	s.DockNever, s.DockSettled = cur.DockNever, cur.DockSettled
 	s.ProxyCustom, s.Proxies, s.ProxyNames = cur.ProxyCustom, cur.Proxies, cur.ProxyNames
 	s.PluginProxy, s.PluginProxyCustom = cur.PluginProxy, cur.PluginProxyCustom
-	s.UpdateProxy, s.UpdateProxyCustom = cur.UpdateProxy, cur.UpdateProxyCustom
-	s.UpdateSource = cur.UpdateSource
-	s.UpdateHook, s.UpdateHookToken = cur.UpdateHook, cur.UpdateHookToken // this container's
 	s.WindowMaximised, s.KeepAwake, s.KeepAwakeDisplay = cur.WindowMaximised, cur.KeepAwake, cur.KeepAwakeDisplay
 	s.WindowAt, s.OnTop = cur.WindowAt, cur.OnTop
 	s.TrayUsages, s.TrayUsage, s.TrayUsageEvery, s.TrayNoLogos, s.TrayNoBird, s.TrayPace, s.TrayNoCost = cur.TrayUsages, cur.TrayUsage, cur.TrayUsageEvery, cur.TrayNoLogos, cur.TrayNoBird, cur.TrayPace, cur.TrayNoCost
@@ -2957,24 +2858,6 @@ func SetMCPTelemetry(on bool) error {
 	return save(s, true)
 }
 
-// TakeStable puts UpdateChannel on Stable when no channel is set, from
-// what the file holds now: a fresh install of the Stable version (the
-// site's Stable download) stays on Stable. A channel already set is the
-// user's, and is kept. It says whether it changed the channel. A settings
-// file that can't be read is left as it is, with the error.
-func TakeStable() (bool, error) {
-	defer lockFile()()
-	s, err := loadChecked()
-	if err != nil {
-		return false, err
-	}
-	if s.UpdateChannel != "" {
-		return false, nil
-	}
-	s.UpdateChannel = UpdateStable
-	return true, save(s, false)
-}
-
 // EditCheckinOff changes CheckinOff alone, as edit returns it from what the
 // file holds now, so a save elsewhere from an older snapshot isn't undone.
 // A settings file that can't be read is left as it is, with the error.
@@ -3232,17 +3115,6 @@ func saveOwn(s Settings, recording, reads bool) error {
 	if !slices.Contains(TrayEvery, s.TrayUsageEvery) {
 		return fmt.Errorf("the menu bar's usage is refreshed every %v minutes, not %d", TrayEvery, s.TrayUsageEvery)
 	}
-	if !slices.Contains(UpdateEveries, s.UpdateEvery) {
-		return fmt.Errorf("magpie checks for updates every %v minutes, not %d", UpdateEveries, s.UpdateEvery)
-	}
-	if !slices.Contains(UpdateChannels, s.UpdateChannel) {
-		return fmt.Errorf("the update channel is %q, %q or empty (every version), not %q", UpdateStable, UpdateDaily, s.UpdateChannel)
-	}
-	if m := s.UpdateMirror; m != "" {
-		if u, err := url.Parse(m); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
-			return fmt.Errorf("an update mirror is an http(s) address put before the github.com URL, like https://mirror.example/, not %q", m)
-		}
-	}
 	if s.ImageTimeout < 0 || s.ImageTimeout > ImageTimeoutMost {
 		return fmt.Errorf("image generation is given from 1 to %d minutes, or 0 for %d, not %d", ImageTimeoutMost, ImageTimeoutDefault, s.ImageTimeout)
 	}
@@ -3299,9 +3171,6 @@ func saveOwn(s Settings, recording, reads bool) error {
 	if err := CheckDiscord(s.DiscordWebhook); err != nil {
 		return err
 	}
-	if err := CheckUpdateHook(s.UpdateHook, s.UpdateHookToken); err != nil {
-		return err
-	}
 	if err := CheckPushover(s.PushoverToken, s.PushoverUser); err != nil {
 		return err
 	}
@@ -3347,18 +3216,6 @@ func saveOwn(s Settings, recording, reads bool) error {
 	}
 	if s.PluginProxy != "" && s.PluginProxy != "direct" && !IsProxyRef(s.PluginProxy) {
 		s.PluginProxyCustom = s.PluginProxy
-	}
-	s.UpdateProxy = strings.TrimSpace(s.UpdateProxy)
-	if err := CheckProxyIn(s.UpdateProxy, s.Proxies); err != nil {
-		return fmt.Errorf("updates: %w", err)
-	}
-	if s.UpdateProxy != "" && s.UpdateProxy != "direct" && !IsProxyRef(s.UpdateProxy) {
-		s.UpdateProxyCustom = s.UpdateProxy
-	}
-	switch s.UpdateSource {
-	case "", UpdateSourceSite, UpdateSourceGitHub:
-	default:
-		return fmt.Errorf("the update source must be site or github, not %q", s.UpdateSource)
 	}
 	s.Vision = strings.TrimSpace(s.Vision)
 	if s.Vision != "" && s.Vision != "off" && !strings.Contains(s.Vision, "/") {
@@ -3628,9 +3485,6 @@ func (s Settings) normal() Settings {
 	if s.TrayUsageEvery == 0 {
 		s.TrayUsageEvery = 3
 	}
-	if s.UpdateEvery == 0 {
-		s.UpdateEvery = 360
-	}
 	if s.TextSize == 0 {
 		s.TextSize = DefaultTextSize()
 	}
@@ -3682,7 +3536,6 @@ func (s Settings) normal() Settings {
 	s.TelegramToken, s.TelegramChat = strings.TrimSpace(s.TelegramToken), strings.TrimSpace(s.TelegramChat)
 	s.TelegramAPI = NormalTelegramAPI(s.TelegramAPI)
 	s.DiscordWebhook = strings.TrimSpace(s.DiscordWebhook)
-	s.UpdateHook, s.UpdateHookToken = strings.TrimSpace(s.UpdateHook), strings.TrimSpace(s.UpdateHookToken)
 	s.PushoverToken, s.PushoverUser = strings.TrimSpace(s.PushoverToken), strings.TrimSpace(s.PushoverUser)
 	s.DingTalkWebhook, s.DingTalkSecret = strings.TrimSpace(s.DingTalkWebhook), strings.TrimSpace(s.DingTalkSecret)
 	s.ServerChanKey = strings.TrimSpace(s.ServerChanKey)

@@ -37,7 +37,7 @@ var Keys = []string{
 	// usage and alerts
 	"currency", "totalCurrency", "trayCurrency", "chineseUnits", "inUncached", "cardHide", "dayStart", "timeZone", "usageAlert", "balanceAlert", "resetReminder", "turnDoneAlert", "maskAlert",
 	// network
-	"proxy", "pluginProxy", "updateProxy", "updateSource",
+	"proxy", "pluginProxy",
 	// privacy
 	"redact", "redactPersonal", "redactKinds", "redactWords", "redactWordsAnyCase", "redactWordsWhole", "redactShape",
 	"hideRequestText", "noStats", "noUsageStats", "otel", "gatewayKeepDays", "gatewayKeepMB",
@@ -51,8 +51,6 @@ var Keys = []string{
 	// where every provider's requests go on to after its own fallbacks
 	"groupSink", "groupFirstToken", "groupPatience", "fallback",
 	"searcher", "searcherThen", "searcherEffort", "searchFirst",
-	// updates
-	"noUpdatePill", "noWhatsNew", "noAutoUpdate", "updateEvery", "noAutoDownload", "autoRestart", "updateChannel",
 }
 
 // Choices are the values a setting with a closed set takes, for
@@ -71,9 +69,6 @@ var Choices = map[string][]string{
 	"claudeWarmup":    {"off", "week", "all"},
 	"trayUsageEvery":  ints(settings.TrayEvery),
 	"dayStart":        {"0", "1", "2", "3", "4", "5", "6"},
-	"updateChannel":   {settings.UpdateStable, settings.UpdateDaily},
-	"updateSource":    {settings.UpdateSourceSite, settings.UpdateSourceGitHub},
-	"updateEvery":     ints(settings.UpdateEveries),
 	"searchFirst":     {settings.SearchFirstModel, settings.SearchFirstAPI},
 	"replyModel":      settings.ReplyModels,
 	"imageResolution": {"1K", "2K", "4K"},
@@ -195,14 +190,6 @@ func Merge(body []byte, cur settings.Settings, web bool) (settings.Settings, err
 	if _, sent := fields["retryAfterCap"]; !sent {
 		in.RetryAfterCap = cur.RetryAfterCap
 	}
-	// nor whether updates download by themselves (#2296)
-	if _, sent := fields["noAutoDownload"]; !sent {
-		in.NoAutoDownload = cur.NoAutoDownload
-	}
-	// nor whether the release notes open by themselves after an update
-	if _, sent := fields["noWhatsNew"]; !sent {
-		in.NoWhatsNew = cur.NoWhatsNew
-	}
 	// nor whether replies ask for a shorter final answer, drawn by the
 	// gateway's settings script (#8530)
 	if _, sent := fields["conciseOutput"]; !sent {
@@ -211,10 +198,6 @@ func Merge(body []byte, cur settings.Settings, web bool) (settings.Settings, err
 	// nor the time zone, saved by its own row (JackyFill on X)
 	if _, sent := fields["timeZone"]; !sent {
 		in.TimeZone = cur.TimeZone
-	}
-	// nor the update channel (ssharpcc on X)
-	if _, sent := fields["updateChannel"]; !sent {
-		in.UpdateChannel = cur.UpdateChannel
 	}
 	// nor whether the masked words match in any case
 	if _, sent := fields["redactWordsAnyCase"]; !sent {
@@ -389,8 +372,6 @@ func Merge(body []byte, cur settings.Settings, web bool) (settings.Settings, err
 	in.TelegramAPI = cur.TelegramAPI
 	in.PushoverToken, in.PushoverUser = cur.PushoverToken, cur.PushoverUser
 	in.DingTalkWebhook, in.DingTalkSecret, in.ServerChanKey = cur.DingTalkWebhook, cur.DingTalkSecret, cur.ServerChanKey
-	// and the update webhook its own (update-hook)
-	in.UpdateHook, in.UpdateHookToken = cur.UpdateHook, cur.UpdateHookToken
 
 	in.Port = cur.Port                           // set on its own (port), which moves the gateway
 	in.CORSOrigins = cur.CORSOrigins             // set on its own (cors)
@@ -405,7 +386,6 @@ func Merge(body []byte, cur settings.Settings, web bool) (settings.Settings, err
 	in.GitHubToken = cur.GitHubToken             // set on its own (github-token), never sent to the page
 	in.ProxyCustom = cur.ProxyCustom             // set by settings.Save from the proxy, never by the page
 	in.PluginProxyCustom = cur.PluginProxyCustom // and plugin downloads' from theirs
-	in.UpdateProxyCustom = cur.UpdateProxyCustom // and updates'
 	in.ProxyNames = cur.ProxyNames
 	in.Proxies = cur.Proxies                           // set on its own (proxies), the password never sent to the page
 	in.RequestArchive = cur.RequestArchive             // the Gateway page's, set on its own
@@ -536,10 +516,6 @@ func Merge(body []byte, cur settings.Settings, web bool) (settings.Settings, err
 	// as read (settings.DockSettled), so a save from the page doesn't
 	// read its With window as an older file's Hide
 	in.DockSettled = cur.DockSettled
-	// the version the Update pill was hidden for, set from the pill
-	in.UpdateSkip = cur.UpdateSkip
-	// the GitHub mirror updates come through, set by magpie update mirror
-	in.UpdateMirror = cur.UpdateMirror
 	// gateway mode, set on its own (gateway-mode)
 	in.GatewayMode = cur.GatewayMode
 	in.NoAccountDiscovery = cur.NoAccountDiscovery // set on its own (account-discovery, or the CLI)
