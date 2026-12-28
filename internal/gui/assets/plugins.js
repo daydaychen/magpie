@@ -788,10 +788,12 @@
   const SHORT = { pv: "Subscriptions", mw: "Middleware", ag: "Agents", tl: "Tools", pg: "Pages" };
   const SHELF_N = { pv: 6 };
   const SOURCES = [["", "All sources"], ["ours", "magpie community"], ["third", "Other authors"], ["gh", "Unofficial, on GitHub"]];
-  const SORTS = [["hot", "Most popular"], ["liked", "Most liked"], ["name", "Name"]];
+  const SORTS = [["hot", "Most popular"], ["name", "Name"]];
   let kindPick = "", srcPick = "", onlyNew = false, sortPick = "hot";
   const srcOf = (l) => l.github ? "gh" : l.community ? "ours" : "third";
   const hotOf = (l) => l.npm?.weekly || 0;
+  const usersOf = () => 0;
+  const likesOf = () => 0;
   const nameOrder = (a, b) => a.name.localeCompare(b.name, intlLang());
   // Most popular: by who uses it in magpie, then npm's downloads; stars
   // only order what neither knows
@@ -879,7 +881,7 @@
   function recSection(all) {
     // GitHub's list too: a repository there can lead Most used or Most
     // liked, so the ranks don't move once drawn
-    const p = npmAnswered && tagged && window.pmCounts?.answered
+    const p = npmAnswered && tagged
       ? weekPicks?.(all, { usersOf, likesOf, hotOf, byHot, entryOf }) : undefined;
     if (p === null) return null;
     const sec = el("section", "pm-sec pm-recs");
