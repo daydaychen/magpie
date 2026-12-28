@@ -679,8 +679,6 @@ type Server struct {
 	// refusedThinking is the thinking blocks each provider and account
 	// refused as signed for another conversation (thinking_bound.go)
 	refusedThinking map[string]bool
-	subscription    *subscriptionBridge
-	sessionsSaved   chan struct{} // closed after the predecessor has persisted its Claude sessions
 	// imageStore is the image MCP server's jobs and images (image_mcp.go)
 	imageStore imageMCPStore
 	// browser is the Magpie Browser extensions connected (browser.go)
@@ -812,8 +810,6 @@ func New() *Server {
 		unfit:         make(map[string]bool),
 		unfitUntil:    make(map[string]time.Time),
 		voidRooms:     make(map[string]int),
-		subscription:  newSubscriptionBridge(),
-		sessionsSaved: make(chan struct{}),
 		debug:         os.Getenv("MAGPIE_DEBUG") != "",
 		sightFile:     sightsPath(),
 	}
@@ -1097,7 +1093,6 @@ func (s *Server) ListenAndServe(ctx context.Context) error {
 		bg.Go("provider.KeepCodexAppOnItsProvider", func() { provider.KeepCodexAppOnItsProvider(ctx, s.CodexBusy) })
 		// and, when settings say to, starts its accounts' next windows as the last reset
 		bg.Go("provider.KeepCodexWindowsWarm", func() { provider.KeepCodexWindowsWarm(ctx) })
-		bg.Go("provider.KeepClaudeWindowsWarm", func() { provider.KeepClaudeWindowsWarm(ctx, warmClaude) })
 		// and signs agy in to its next account when the one it is on runs
 		// low, when the user turned that on (#1908)
 		bg.Go("provider.KeepAgyOnAnAccountWithRoom", func() { provider.KeepAgyOnAnAccountWithRoom(ctx) })
@@ -1196,8 +1191,6 @@ func (s *Server) ListenAndServe(ctx context.Context) error {
 		if !s.waitSightSaves(c) {
 			log.Printf("gateway: ending before image descriptions could all be saved; the next start may describe them again")
 		}
-		s.subscription.abortAll()
-		close(s.sessionsSaved)
 		provider.FlushServed() // what answered last, kept for the next start and the CLI
 		flushSticks()          // who answered which conversation, for the next start or the magpie handed over to
 		redact.FlushSent()     // how each text sent was masked, so the next start sends it the same
@@ -1337,9 +1330,6 @@ func (s *Server) routes() *routeMux {
 	mux.HandleFunc("POST "+ChatPagePath+"/v1/tools/tts", s.chatTTS)
 	mux.HandleFunc("GET "+CAPath, s.caFile)
 	mux.HandleFunc("GET "+keyPageData, s.keyInfo)
-	// the Claude Code processes the Claude subscription runs, for magpie
-	// claude-code runs (loopback only)
-	mux.HandleFunc("GET "+ClaudeRunsPath, s.claudeRuns)
 	// a heap profile of this process, for magpie heap (loopback only)
 	mux.HandleFunc("GET "+HeapPath, s.heapProfile)
 	// a CPU profile of this process over some seconds, for magpie cpu
@@ -1397,7 +1387,6 @@ func (s *Server) routes() *routeMux {
 	for _, m := range nativeMethods {
 		mux.HandleFunc(m+" "+NativePath+"{provider}/{path...}", s.native)
 	}
-	mux.HandleFunc("POST "+claudeMCPPath+"{token}", s.subscription.mcpCall)
 	mux.HandleFunc(SearchMCPPath, s.searchMCP)
 	mux.HandleFunc(VisionMCPPath, s.visionMCP)
 	mux.HandleFunc(MemoryMCPPath, s.memoryMCP)
@@ -2342,9 +2331,6 @@ func (s *Server) countTokens(w http.ResponseWriter, r *http.Request) {
 		id = sid
 	}
 	pick := desktopSubagentPick(r, agentOf(r), named, id, body)
-	if pick == nil {
-		pick, _ = claudeSubagentPick(r, agentOf(r), named, id, body)
-	}
 	if pick.Moved() {
 		id = pick.To
 		stood = true
@@ -3108,17 +3094,6 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 	if subagent == nil {
 		desktopPick = desktopSubagentPick(r, agent, call.Model, asked, body)
 		subagent = desktopPick
-	}
-	// Claude Code's Explore and Plan, which inherit the lead's model past
-	// the subagent model set (#7176), on that model and its effort
-	if subagent == nil {
-		var effort string
-		claudePick, effort = claudeSubagentPick(r, agent, call.Model, asked, body)
-		subagent = claudePick
-		if claudePick.Moved() {
-			// the lead's model's effort stays with the lead
-			askedEffort = effort
-		}
 	}
 	// Antigravity CLI's subagents and swarm workers, which name only agy's
 	// own Gemini models, on the model set for them (songlairui on X)
@@ -5070,11 +5045,6 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 				ctx, freshNext = netproxy.Fresh(ctx), false
 			}
 			hw.stop, hw.name = stop, c.p.Name
-			if sentBy(c.p) == "claude" {
-				// the entry point its Claude Code run takes, for the
-				// try's row (Try.Entry)
-				ctx, entryOf = withEntry(ctx)
-			}
 			if autoPicks(c) {
 				// the reply names the pick it went as last (#256: it
 				// named one Copilot refused)
@@ -6029,12 +5999,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 		// rests — it answers as soon as the switch is off. Another member,
 		// its other models among them, is asked
 		zdr := !hw.passing && !hw.refused && hw.code() >= 400 && hw.header.Get(zdrHeader) != ""
-		// no room on this computer for another Claude Code process
-		// (#2956): no account's fault, and each Claude account would wait
-		// for the same room, so none rests, none is asked next, nor this
-		// one again after a moment. Another provider left is asked
-		noRoom := hw.failed() && claudeNoRoom(hw.code(), hw.errBody())
-		if protected || zdr || noRoom {
+		if protected || zdr {
 			if other == nil {
 				other = &Try{Status: call.Status, Error: call.Error, errType: call.Usage.ErrType}
 			}
@@ -6044,9 +6009,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 				left = notMates(cands[i+1:], c)
 			}
 			if len(left) > 0 {
-				if !noRoom {
-					try.Fail = failShape
-				}
+				try.Fail = failShape
 				s.trace.update(tr, func(t *Route) { t.Tries[len(t.Tries)-1] = try })
 				skipped = append(skipped, c.label()+": "+call.Error)
 				cands = append(cands[:i+1:i+1], left...)
@@ -6056,7 +6019,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 			last = true
 		}
 		// nor is it asked again after a moment
-		protected = protected || zdr || noRoom
+		protected = protected || zdr
 		if !hw.passing && !hw.refused && hw.failed() && regionRefused(hw.code(), wordsOf(hw.errBody())) {
 			// the vendor refused the model for where the request came from
 			// (regionWords). Once, it may be the edge a kept-alive
@@ -6962,20 +6925,11 @@ func (s *Server) attempt(w http.ResponseWriter, r *http.Request, from provider.P
 	r = r.WithContext(p.Via(provider.WithModel(r.Context(), p.ID, model)))
 	// the reply says who answered it (#822)
 	noteMember(w, r, p, model)
-	// A Claude Code subscription must run through the genuine binary. Direct
-	// OAuth HTTP requests are content-classified as third-party traffic when
-	// they carry another agent's harness (Pi, OpenCode, and others).
+	// A Claude subscription account is served by Claude Code, which this
+	// fork does not run: such an account serves no request.
 	if p.Account != nil && p.Account.Agent == "claude" {
-		call.To = provider.Anthropic
-		// the user asked for no Claude request to leave while its way out
-		// is in a region Anthropic doesn't list (egress.Hold): it goes no
-		// further, and as a request that never left, nobody rests for it
-		// and the next member is asked
-		if err := egress.Hold(r.Context(), claudeProxy(r.Context())); err != nil {
-			msg := nameOnce(p, err.Error())
-			return writeError(w, from, http.StatusBadGateway, msg), msg
-		}
-		return s.serveClaudeSubscription(w, r, from, p, model, body, &call.Usage)
+		msg := nameOnce(p, "Claude subscription accounts aren't served by this fork: use an API key provider for Claude")
+		return writeError(w, from, http.StatusBadRequest, msg), msg
 	}
 	// Copilot's Auto (all a Student plan may pick) is asked which model it
 	// picks, as Copilot's clients do, and the request goes to that model on

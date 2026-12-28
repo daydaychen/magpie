@@ -651,15 +651,6 @@ type Settings struct {
 	// is stuck in a loop of the same few lines (#1359). Off, as by
 	// default, the gateway ends such a reply with an error.
 	NoLoopGuard bool `json:"noLoopGuard,omitempty"`
-	// ClaudeLeanPrompt starts a Claude subscription's Claude Code run with
-	// the caller's own instructions as its system prompt
-	// (--system-prompt-file), in place of Claude Code's (about 1.1K tokens
-	// a request on Sonnet 5.5), and not in its first message. Still the
-	// real Claude Code, its billing line and identity line kept; off, as by
-	// default, the run is the shape every Claude Code run has. A client
-	// Claude Code's run is lean either way when its instructions are laid
-	// out as Claude Code's own prompt (gateway's sendsClaudeCodePrompt).
-	ClaudeLeanPrompt bool `json:"claudeLeanPrompt,omitempty"`
 	// ClaudeNoExtraUsage keeps magpie from sending a Claude subscription
 	// account a request once a plan window that stops it is used up,
 	// where Anthropic would go on on the account's extra usage (usage
@@ -683,25 +674,6 @@ type Settings struct {
 	// and held while ClaudeRegionHold is on. Empty, as by default,
 	// Anthropic's Supported Regions Policy decides (egress.Supported).
 	ClaudeWaysOut []string `json:"claudeWaysOut,omitempty"`
-	// ClaudePrintMode runs a Claude subscription's Claude Code as `claude
-	// -p` always. Off, as by default, a model request runs in Claude
-	// Code's interactive mode, as a person runs it, and never as -p: the
-	// plan counts a -p request at about twice an interactive one, and a -p
-	// run starts without the interactive mode's cache. A request it can't
-	// take (safeguards, a JSON schema, …), or one it doesn't start for,
-	// fails saying why. Reading the plan's allowance (/usage, no model
-	// request) is -p either way. (An "Interactive only" claudeTUIOnly,
-	// v0.1.2448, is what Off is now, and is no longer read.)
-	ClaudePrintMode bool `json:"claudePrintMode,omitempty"`
-	// ClaudeRunsMost is how many Claude Code processes a Claude
-	// subscription may have running at once: conversations' runs, those
-	// waiting for a next turn or on tool results, and one-off tests and
-	// allowance reads alike. 0, as by default, has magpie size it from
-	// this machine's memory on Linux (its cgroup's limit, else MemTotal),
-	// and leaves it unbounded elsewhere: each Claude Code holds about
-	// 100 MiB of its own, and a 512 MiB service was OOM-killed (#2956).
-	// It is this machine's, not taken from another's settings.
-	ClaudeRunsMost int `json:"claudeRunsMost,omitempty"`
 	// RefusalRetries is how many more times a request the vendor's safety
 	// filter refused, with nothing said, is asked of another account or
 	// routing group member (#248), unset for every one left. 0 hands the
@@ -2346,7 +2318,6 @@ func (s *Settings) KeepOwn(cur Settings) {
 	s.RedactModelOff, s.RedactModelAuto = cur.RedactModelOff, cur.RedactModelAuto
 	s.RedactModelDir = cur.RedactModelDir       // a folder of this computer's
 	s.RedactModelDevice = cur.RedactModelDevice // a GPU of this computer's
-	s.ClaudeRunsMost = cur.ClaudeRunsMost
 	s.RequestArchiveLocal, s.RequestArchiveLocalMB = cur.RequestArchiveLocal, cur.RequestArchiveLocalMB
 	s.AgentsHere = cur.AgentsHere
 	// the agents' telemetry is in this computer's files, turned off by

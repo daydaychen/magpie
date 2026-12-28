@@ -84,7 +84,6 @@ func handoverSandbox(t *testing.T, up string) *gateway.Server {
 		handoverHost.Store(false)
 		startExe, helloWait, ackWait = oldExe, oldHello, oldAck
 		startBeside, relaunchBinary = oldStart, oldRelaunch
-		gateway.ForwardCallbacks("")
 	})
 	gw := serveGateway()
 	if gw == nil {

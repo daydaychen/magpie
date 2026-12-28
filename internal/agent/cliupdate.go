@@ -31,7 +31,6 @@ import (
 	"github.com/yetone/magpie/internal/claudecode"
 	"github.com/yetone/magpie/internal/desktopdir"
 	"github.com/yetone/magpie/internal/edit"
-	"github.com/yetone/magpie/internal/gateway"
 	"github.com/yetone/magpie/internal/lazyre"
 	"github.com/yetone/magpie/internal/netproxy"
 	"github.com/yetone/magpie/internal/plugin"
@@ -1130,10 +1129,6 @@ func updateEnv(u *updater) []string {
 // session on it; a var so tests can see it asked.
 var letGoBeforeUpdate = func(ctx context.Context, id string) {
 	switch id {
-	case "claude":
-		if n := gateway.LetGoIdleClaudeCode(); n > 0 {
-			log.Printf("claude: ended %d Claude Code runs waiting for their next turn, to update it", n)
-		}
 	case "codex":
 		if stopped, err := provider.StopIdleCodexDaemon(ctx); err != nil {
 			log.Println("codex: before its update:", err)

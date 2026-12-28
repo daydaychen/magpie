@@ -4,9 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
-	"net"
 	"os"
-	"path/filepath"
 	"runtime"
 	"sync"
 	"sync/atomic"
@@ -206,29 +204,16 @@ func (ho *handover) run() {
 	// new one sends a conversation's earlier turns as they went
 	gateway.FlushSticks()
 	redact.FlushSent()
-	// the tool calls of this one's Claude Code runs, which their helper
-	// sends to the port the new one will serve, come back here
-	cbSock := filepath.Join(ho.offer.Dir(), "cb")
-	cbLn, err := net.Listen("unix", cbSock)
-	if err == nil {
-		go ho.gw.ServeCallbacks(cbLn)
-	} else {
-		log.Println("update: no socket for the bridge's tool calls:", err)
-		cbSock = ""
-	}
 	f, err := ho.gw.ListenerFile()
 	if err == nil {
 		releaseInstance() // for the new one to take as it starts
-		err = c.Give(f, handoff.Meta{Addr: ho.gw.Addr(), Callbacks: cbSock, PID: os.Getpid()})
+		err = c.Give(f, handoff.Meta{Addr: ho.gw.Addr(), PID: os.Getpid()})
 		f.Close()
 		if err == nil {
 			err = c.AwaitAck(ackWait)
 		}
 	}
 	if err != nil {
-		if cbLn != nil {
-			cbLn.Close()
-		}
 		retakeInstance()
 		if !ho.fail(err) {
 			ho.stay()
@@ -250,9 +235,6 @@ func (ho *handover) run() {
 	ho.gw.HandOff()
 	endBackend()
 	serving.Wait()
-	if cbLn != nil {
-		cbLn.Close()
-	}
 	ho.offer.Close()
 	quit()
 }
@@ -329,7 +311,6 @@ func takeOver(exe string) int {
 			}
 		})
 	})
-	gateway.ForwardCallbacks(t.Meta.Callbacks)
 	log.Printf("update: took the gateway on %s over from pid %d", t.Meta.Addr, t.Meta.PID)
 	return t.Meta.PID
 }

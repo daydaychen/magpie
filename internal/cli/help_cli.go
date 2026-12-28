@@ -89,8 +89,6 @@ func helpFor(args []string) string {
 		return toolUsage
 	case "visible":
 		return visibleUsage
-	case "claude-code":
-		return claudeCodeUsage
 	case "settings":
 		return settingsUsage
 	case "list":

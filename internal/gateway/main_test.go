@@ -37,8 +37,6 @@ func TestMain(m *testing.M) {
 	serveMiddleware()
 	searchOn = gwtool.Serve(gwtool.WebSearch)
 	limitsOn = gwbudget.Limit(budget.Limiter{})
-	// the test binary is no magpie: it runs no claude-tui-helper
-	claudeTUIRuns = false
 	// a test never reaches the network: a request from a LAN address
 	// (RemoteAddr 192.168.…) asks no DNS or computer for its name
 	clientNames.look = func(context.Context, netip.Addr) string { return "" }
@@ -134,7 +132,6 @@ func isolatedTests(m *testing.M) (int, error) {
 		p, _ := claudecode.Downloaded()
 		return p
 	}
-	claudeFind = findClaude
 	restoreClaude := provider.ClaudeExecutableForTest(findClaude)
 	defer restoreClaude()
 	proc.Forget()
