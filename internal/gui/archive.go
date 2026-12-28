@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/yetone/magpie/internal/davsync"
 	"github.com/yetone/magpie/internal/gateway"
 	"github.com/yetone/magpie/internal/settings"
 )
@@ -20,11 +19,6 @@ import (
 // a test's.
 type archiveStore interface {
 	Open(ctx context.Context, name string) (io.ReadCloser, int64, error)
-}
-
-var archiveBucket = func() (archiveStore, bool) {
-	b, ok := davsync.SyncBucket()
-	return b, ok
 }
 
 // localArchive is the archive on this computer, kept while sync has no S3
@@ -85,18 +79,7 @@ func openArchive(r *http.Request) (io.ReadCloser, int64, string, error) {
 		}
 		return body, size, date + "-" + id, nil
 	}
-	b, ok := archiveBucket()
-	if !ok {
-		return nil, 0, "", errors.New("Not in the archive on this computer: it is saved just after the call, the oldest are removed past the archive's size, or the save failed (magpie's log says why)")
-	}
-	body, size, err := b.Open(r.Context(), name)
-	if errors.Is(err, davsync.ErrNoObject) {
-		return nil, 0, "", errors.New("Not in the archive yet: it is uploaded just after the call, or the upload failed (magpie's log says why)")
-	}
-	if err != nil {
-		return nil, 0, "", err
-	}
-	return body, size, date + "-" + id, nil
+	return nil, 0, "", errors.New("Not in the archive on this computer: it is saved just after the call, the oldest are removed past the archive's size, or the save failed (magpie's log says why)")
 }
 
 // archiveRoutes are the request archive: its switch on the Usage page, a
@@ -113,11 +96,7 @@ func archiveRoutes(mux *http.ServeMux) {
 			return
 		}
 		s := settings.Load()
-		if _, ok := davsync.SyncBucket(); ok {
-			s.RequestArchive = in.On
-		} else {
-			s.RequestArchiveLocal = in.On
-		}
+		s.RequestArchiveLocal = in.On
 		if err := settings.Save(s); err != nil {
 			fail(rw, err)
 			return
@@ -230,11 +209,7 @@ type archiveJSON struct {
 func archiveState() archiveJSON {
 	s := settings.Load()
 	var a archiveJSON
-	if b, ok := davsync.SyncBucket(); ok {
-		a.On, a.Bucket, a.Cap = s.RequestArchive, b.Where(), gateway.BucketArchiveCap()
-	} else {
-		a.On, a.Folder, a.Cap = s.RequestArchiveLocal, tilde(gateway.LocalArchive().Dir), gateway.LocalArchiveCap()
-	}
+	a.On, a.Folder, a.Cap = s.RequestArchiveLocal, tilde(gateway.LocalArchive().Dir), gateway.LocalArchiveCap()
 	if a.On {
 		a.Error, _ = gateway.ArchiveError()
 	}

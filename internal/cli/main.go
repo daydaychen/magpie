@@ -18,18 +18,15 @@ import (
 	"github.com/yetone/magpie/internal/androiddns"
 	"github.com/yetone/magpie/internal/appdir"
 	"github.com/yetone/magpie/internal/applog"
-	"github.com/yetone/magpie/internal/backup"
 	"github.com/yetone/magpie/internal/browsermcp"
 	"github.com/yetone/magpie/internal/catalog"
 	"github.com/yetone/magpie/internal/ccswitchlink"
 	"github.com/yetone/magpie/internal/claudecode"
 	"github.com/yetone/magpie/internal/claudetui"
 	"github.com/yetone/magpie/internal/codexrelay"
-	"github.com/yetone/magpie/internal/davsync"
 	"github.com/yetone/magpie/internal/fasttools"
 	"github.com/yetone/magpie/internal/gateway"
 	"github.com/yetone/magpie/internal/imagemcp"
-	"github.com/yetone/magpie/internal/library"
 	"github.com/yetone/magpie/internal/netproxy"
 	"github.com/yetone/magpie/internal/notices"
 	"github.com/yetone/magpie/internal/plugin"
@@ -39,11 +36,8 @@ import (
 	"github.com/yetone/magpie/internal/provider"
 	"github.com/yetone/magpie/internal/sessions"
 	"github.com/yetone/magpie/internal/settings"
-	"github.com/yetone/magpie/internal/tuitools"
 	// the settings MCP server's tools (gateway.SettingsMCP)
 	_ "github.com/yetone/magpie/internal/settingsmcp"
-	"github.com/yetone/magpie/internal/tui"
-	"github.com/yetone/magpie/internal/tuihelper"
 	"github.com/yetone/magpie/internal/update"
 )
 
@@ -53,8 +47,6 @@ var version = "dev"
 
 const usage = `magpie — one place to pick every agent's model
 
-  magpie tui [--gateway]          the same thing, in the terminal (serves the gateway while open when no magpie does)
-                                  --gateway: gateway mode, no Agents page (on by itself in a container or with no agents here)
   magpie web [--addr host:port] [--lan] [--no-open] [--gateway] [--tls-cert <file> --tls-key <file>]
                                   the app's window in a browser, with the gateway (no desktop needed: WSL, a server over SSH)
                                   a new key each run, signed in until the next; MAGPIE_WEB_KEY (16+ letters, digits, - . _ ~) keeps one, signed in for 400 days
@@ -248,27 +240,7 @@ func Main(v string) {
 		// and writes no file of magpie's
 		os.Exit(coderun.Main())
 	}
-	if len(os.Args) > 1 && os.Args[1] == tuihelper.Command {
-		// internal: a plugin's terminal for an agent's interactive mode. It
-		// runs before magpie reads its environment: the plugin starts it
-		// with the agent's HOME (an account's own), where magpie has no
-		// folders and makes none
-		if err := tuihelper.Run(os.Args[2:]); err != nil {
-			fmt.Fprintln(os.Stderr, "magpie:", err)
-			os.Exit(1)
-		}
-		os.Exit(0)
-	}
-	if len(os.Args) > 1 && os.Args[1] == tuitools.Command {
-		// internal: the tool server an agent a plugin drives starts (the
-		// MCP server tui-helper names). Like the helper, it runs with the
-		// agent's HOME, where magpie makes nothing
-		if err := tuitools.RunMCP(os.Args[2:]); err != nil {
-			fmt.Fprintln(os.Stderr, "magpie:", err)
-			os.Exit(1)
-		}
-		os.Exit(0)
-	}
+
 	// before anything reads or writes a file: no home, or a relative one,
 	// would put the agents' configs and magpie's keys under the working
 	// folder. What needs no file still answers (magpie version in a
@@ -335,67 +307,35 @@ func exit(code int) {
 	endProcess(code)
 }
 
-// runTUI runs the TUI, which quits on Ctrl+C and SIGTERM itself once it
-// has started; it asks CLIs first, and a signal then ends those.
-func runTUI() error {
-	// the terminal closing (SIGHUP) drains the gateway it serves first
-	defer stopGatewayOnSignal(tuiStop)()
-	return tuiRun(ownSignals)
-}
 
-// tuiCmd: magpie tui [--gateway], --gateway being gateway mode
-// (tui.Gateway) unless Settings say otherwise, as magpie web's.
-func tuiCmd(args []string) error {
-	for _, a := range args {
-		if a != "--gateway" {
-			return fmt.Errorf("magpie tui: unknown %q · magpie tui [--gateway]", a)
-		}
-		tui.Gateway.Store(true)
-	}
-	return runTUI()
-}
+// servesPages is whether magpie run with args serves plugins' pages,
+// and so runs the services they talk to (plugin.ServePages): the app,
+// tray, web, serve and the TUI do; a command that does its work and
+// ends doesn't.
 
-// tuiRun is tui.Run; a var so tests can stand in for it.
-var tuiRun = tui.Run
-
-// tuiStop is tui.StopGateway; a var so tests can stand in for it.
-var tuiStop = tui.StopGateway
-
-// syncAgentsOnChange sets what a catalog change (a provider or group
-// saved, a vendor's list fetched anew) does: the model lists agents keep
-// in files of their own are brought up to date behind the save, which
-// answers without waiting for every agent's files to be written (on
-// Windows, half a second for each one another program holds open).
+// syncAgentsOnChange sets what a catalog change does: the model lists agents keep
+// in files of their own are brought up to date behind the save.
 func syncAgentsOnChange() { catalog.Changed = agent.SyncCatalogSoon }
 
 // startUp brings the files magpie and its agents keep up to what this
 // magpie reads, before a command that may read them; a var so a test can
 // tell it ran.
 var startUp = func() {
-	// started by an update, the magpie it replaces goes first: the moves
-	// below write the files it may still be writing
 	update.AwaitPredecessor()
 	makeDirs()
 	settings.Migrate()
-	// every built-in plugin starts on (plugins.yml), on a new install too
 	if _, err := pluginrt.Settle(); err != nil {
 		fmt.Fprintf(os.Stderr, "magpie: plugins.yml: %v\n", err)
 	}
 	if _, err := pluginrt.Refresh(); err != nil {
 		fmt.Fprintf(os.Stderr, "magpie: plugins.yml: %v\n", err)
 	}
-	// a vendor's keys saved a provider each ("NVIDIA #001"…) are one
-	// provider with those keys, before anything lists them
 	if _, err := provider.FoldCopies(); err != nil {
 		fmt.Fprintf(os.Stderr, "magpie: providers.json: %v\n", err)
 	}
-	// what was picked by a provider's id before it was renamed or folded
-	// names it by the one it has now (#8934)
 	if err := provider.HealRenamed(); err != nil {
 		fmt.Fprintf(os.Stderr, "magpie: renamed providers: %v\n", err)
 	}
-	// the providers and settings read once for every agent's fields, which
-	// the moves below look at (a write among them reads them again)
 	release := provider.Hold()
 	agent.RenameLegacy()
 	agent.MoveCursorEfforts()
@@ -404,10 +344,6 @@ var startUp = func() {
 	release()
 }
 
-// servesPages is whether magpie run with args serves plugins' pages,
-// and so runs the services they talk to (plugin.ServePages): the app,
-// tray, web, serve and the TUI do; a command that does its work and
-// ends doesn't.
 func servesPages(args []string) bool {
 	if len(args) == 0 {
 		return true
@@ -436,19 +372,10 @@ func run(args []string) error {
 		catalog.Changed = was
 		plugin.ListInBackground(listed)
 	}()
-	// claude-magpie (claude_launch_cli.go): every argument after run is
-	// claude's, --help too
-	if ok, err := claudeLaunchCmd(args); ok {
-		return err
-	}
 	// what a shell's agy, or another agent's function, runs
 	// (start_cli.go): every argument after run is the agent's, --help
 	// too, and nothing is moved or started first
 	if ok, err := startCmd(args); ok {
-		return err
-	}
-	// Claude Magpie.app (claude_desktop_launch_cli.go), --help too
-	if ok, err := claudeDesktopLaunchCmd(args); ok {
 		return err
 	}
 	// before anything is read, moved or started: --help on any command
@@ -550,17 +477,12 @@ func run(args []string) error {
 			if len(args) > 1 && args[1] == "sessions" {
 				return browsermcp.RunSessions(args[2:])
 			}
-			if len(args) > 1 && args[1] == "artifacts" {
-				return browsermcp.RunArtifacts(args[2:])
-			}
 			if len(args) > 1 && args[1] == "settings" {
 				return browsermcp.RunSettings(args[2:])
 			}
 			return imagemcp.Run(args[1:])
 		case "fast-tools": // what Antigravity's fast-tools plugin starts: its MCP server and SessionStart hook
 			return fasttools.Run(args[1:])
-		case "claude-mcp-helper": // internal: stdio MCP subprocess spawned by Claude Code
-			return tuitools.RunMCP(args[1:])
 		case claudetui.Command: // internal: Claude Code's interactive mode for the bridge
 			// it ends its Claude Code and removes its files on SIGINT,
 			// SIGTERM and SIGHUP itself: magpie dying of the signal first
@@ -622,9 +544,6 @@ func run(args []string) error {
 	// a Codex that reaches magpie for account failover alone is handed
 	// only its own models (#1385)
 	gateway.CodexOwnOnly = agent.CodexOwnOnly
-	// a Claude Code or Claude Desktop whose user turned its tool search
-	// off is given the router's tools on demand (#7349)
-	gateway.HubSearchOff = agent.HubSearchOff
 	// what magpie writes into an agent's TOML, YAML or dotenv config says
 	// so in a comment, for whoever reads it once magpie is gone
 	agent.MarkWritten()
@@ -639,10 +558,6 @@ func run(args []string) error {
 	// written again when the backend's list changes
 	agent.CodexDesktopList = gateway.CodexDesktopCatalog
 	gateway.CodexDesktopChanged = agent.SyncCatalogSoon
-	// the setup kept the same on every computer, by whichever serves
-	gateway.WhileServing = append(gateway.WhileServing, davsync.Run)
-	// and the setup backed up into a folder here by itself (jwaitq)
-	gateway.WhileServing = append(gateway.WhileServing, backup.RunAuto)
 	// and dsh's patch lists, which dsh reads live: a route left behind by
 	// something else writing the file fails every session there until
 	// magpie writes its own list again
@@ -672,22 +587,9 @@ func run(args []string) error {
 	// server's, a container's), at Claude Code's newest release: its runs
 	// turn its own updater off
 	gateway.WhileServing = append(gateway.WhileServing, claudecode.KeepCurrent)
-	// and the library's skills from GitHub and git repositories, fetched
-	// again by themselves when that is switched on (0xYaCo on X)
-	gateway.WhileServing = append(gateway.WhileServing, library.KeepSkillsCurrent)
-	// and the request archive, when it is on, goes to the bucket sync is to
-	gateway.ArchiveBucket = func() (gateway.Putter, bool) {
-		if b, ok := davsync.SyncBucket(); ok {
-			return b, true
-		}
-		return nil, false
-	}
-	// and kept there under its size, a bucket grown before that brought
-	// under it once the gateway starts
-	gateway.WhileServing = append(gateway.WhileServing, gateway.KeepBucketArchiveBounded)
 	if len(args) == 0 {
-		gateway.Serves = "tui"
-		return runTUI()
+		fmt.Print(usage)
+		return nil
 	}
 	// a magpie:// link the system handed over (Windows, Linux)
 	if strings.HasPrefix(strings.ToLower(args[0]), "magpie:") {
@@ -696,12 +598,10 @@ func run(args []string) error {
 	// how this process was started, for the Routing page of another magpie on
 	// this computer to name the one that serves the gateway (#2606)
 	switch args[0] {
-	case "tui", "web", "serve":
+	case "web", "serve":
 		gateway.Serves = args[0]
 	}
 	switch args[0] {
-	case "tui":
-		return tuiCmd(args[1:])
 	case "web":
 		return webCmd(args[1:])
 	case "daemon":
@@ -767,32 +667,16 @@ func run(args []string) error {
 		return usageCmd(args)
 	case "sessions":
 		return sessionsCmd(args)
-	case "artifacts", "artifact":
-		return artifactsCmd(args)
 	case "quota", "quotas":
 		return quotaCmd(args)
 	case "status":
 		return statusCmd(args[1:])
 	case "update":
 		return updateCmd(args)
-	case "library", "lib":
-		return libraryCmd(args)
-	case "backup":
-		return backupCmd(args[1:])
-	case "restore":
-		return restoreCmd(args[1:])
 	case "uninstall":
 		return uninstallCmd(args[1:])
-	case "webdav", "dav":
-		return webdavCmd(args[1:])
 	case "plugin", "plugins":
 		return pluginCmd(args)
-	case "s3":
-		return s3Cmd(args[1:])
-	case "github":
-		return githubCmd(args[1:])
-	case "azure":
-		return azureCmd(args[1:])
 	case "claude-code":
 		return claudeCodeCmd(args[1:])
 	case "settings":
@@ -1202,9 +1086,6 @@ func profiles(args []string) error {
 			return err
 		}
 		fmt.Println(green.Render("✓"), "saved profile", bold.Render(args[1]))
-		if p.Library != nil {
-			fmt.Println(" ", muted.Render("with the "+p.Library.Summary()))
-		}
 		return nil
 	case "use":
 		if len(args) < 2 {

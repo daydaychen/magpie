@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -22,7 +21,6 @@ import (
 	"github.com/yetone/magpie/internal/catalog"
 	"github.com/yetone/magpie/internal/egress"
 	"github.com/yetone/magpie/internal/gateway"
-	"github.com/yetone/magpie/internal/library"
 	"github.com/yetone/magpie/internal/plugin"
 	"github.com/yetone/magpie/internal/provider"
 	"github.com/yetone/magpie/internal/settings"
@@ -1924,7 +1922,6 @@ func providersState() providersJSON {
 	uses := agentUses(agents, findGroup)
 	desktop := desktopNumbers(uses)
 	have := map[string]bool{}
-	var remoteMCP map[string]bool // read once, at the first Remote magpie
 	var connects map[string]bool  // the same
 	all := provider.All()
 	// both lists made once at their size: each grown by append was 6 MB of
@@ -1937,12 +1934,6 @@ func providersState() providersJSON {
 		have[p.ID], have[p.Preset] = true, true
 		info := providerInfoWith(p, provider.KeptListing(p), uses, desktop)
 		if p.IsRemoteMagpie() {
-			if remoteMCP == nil {
-				remoteMCP = library.RemoteMCPOn()
-			}
-			info.LibraryMCP = remoteMCP[p.ID]
-			info.LibraryShared = library.BorrowedOn()[p.ID]
-			info.LibraryNote = library.BorrowNote(p.ID)
 			if connects == nil {
 				connects = agent.ConnectsAgents()
 			}
@@ -2063,7 +2054,6 @@ const sponsorMail = "mailto:yetoneful@gmail.com?subject=Sponsoring%20magpie"
 var appLink = agent.OpenAppLink
 
 func providerRoutes(mux *http.ServeMux, w Windows) {
-	importAppsRoutes(mux)
 	pluginRoutes(mux, w)
 	traceRoutes(mux)
 	contextRoutesAPI(mux)
@@ -3332,34 +3322,11 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 					return
 				}
 			}
-			// a Remote magpie's router given a server or taken out, before
-			// its list below asks it
-			askHub := false
-			if req.LibraryMCP != nil {
-				if p, err := provider.Find(in.ID); err == nil && p.IsRemoteMagpie() && library.RemoteMCPOn()[in.ID] != *req.LibraryMCP {
-					if _, err := library.SetRemoteMCP(in.ID, *req.LibraryMCP); err != nil {
-						fail(rw, err)
-						return
-					}
-					askHub = *req.LibraryMCP
-				}
-			}
 			if req.ConnectAgents != nil {
 				if p, err := provider.Find(in.ID); err == nil && p.IsRemoteMagpie() && agent.ConnectsAgents()[in.ID] != *req.ConnectAgents {
 					agent.SetConnectAgents(in.ID, *req.ConnectAgents)
 					if *req.ConnectAgents {
 						go agent.FollowRemotePicks(context.Background())
-					}
-				}
-			}
-			if req.LibraryShared != nil {
-				if p, err := provider.Find(in.ID); err == nil && p.IsRemoteMagpie() && library.BorrowedOn()[in.ID] != *req.LibraryShared {
-					if _, err := library.SetBorrow(in.ID, *req.LibraryShared); err != nil {
-						fail(rw, err)
-						return
-					}
-					if *req.LibraryShared {
-						go remoteLibraryRead(in.ID)
 					}
 				}
 			}
@@ -3391,23 +3358,9 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 							q.Fetch(ctx)
 						}
 					}
-				} else if askHub {
-					provider.AskRemoteHub(ctx, in.ID)
 				}
 				wg.Wait()
 				cancel()
-				// a Remote magpie just added with a key that may use all
-				// of it, the user's own hub: its MCP servers, skills and
-				// prompts come with it, unless a switch was set by hand
-				// (starballl on X). After its list, which tells a magpie
-				// that is this one.
-				if req.New && p.IsRemoteMagpie() && (req.LibraryMCP == nil || req.LibraryShared == nil) {
-					ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
-					if _, shared := library.AddedRemote(ctx, in.ID, req.LibraryMCP == nil, req.LibraryShared == nil); shared {
-						go remoteLibraryRead(in.ID)
-					}
-					cancel()
-				}
 			}
 			// after the list is fetched: a limit has to name a model it has
 			if req.Outputs != nil {
@@ -4978,16 +4931,6 @@ func withdrawnLines() []withdrawnJSON {
 		out = append(out, withdrawnJSON{Withdrawal: w, Beside: insteadOn && w.ID == "antigravity" && provider.AgyHasEvery()})
 	}
 	return out
-}
-
-// remoteLibraryRead reads the Library of the Remote magpie id, its "Use
-// its skills and prompts" switch just turned on; a variable for the tests.
-var remoteLibraryRead = func(id string) {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*provider.RemoteLibraryWait)
-	defer cancel()
-	if _, err := library.UseRemoteLibrary(ctx, id); err != nil {
-		log.Printf("library: the Library of %s: %v", id, err)
-	}
 }
 
 // agentChoiceJSON is an account or key an agent may be set to use

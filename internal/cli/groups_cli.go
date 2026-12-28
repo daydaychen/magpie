@@ -859,10 +859,6 @@ func groupCmd(args []string) error {
 		return showGroup(g)
 	case "template", "templates", "tpl":
 		return templateCmd(rest)
-	case "share", "publish":
-		return groupShareCmd(rest)
-	case "import":
-		return groupImportCmd(rest)
 	case "rule", "rules":
 		return ruleCmd(rest)
 	case "show":

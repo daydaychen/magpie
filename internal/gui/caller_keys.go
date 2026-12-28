@@ -14,7 +14,6 @@ import (
 	"github.com/yetone/magpie/internal/budget"
 	"github.com/yetone/magpie/internal/catalog"
 	"github.com/yetone/magpie/internal/gateway"
-	"github.com/yetone/magpie/internal/library"
 	"github.com/yetone/magpie/internal/provider"
 	"github.com/yetone/magpie/internal/settings"
 )
@@ -277,13 +276,6 @@ func callerKeyRoutes(mux *http.ServeMux) {
 			m := keyMCPJSON{Name: o.Name, Title: o.Title, Tools: o.Tools, Own: true}
 			if m.Tools == nil {
 				m.Tools = []string{}
-			}
-			out = append(out, m)
-		}
-		for _, s := range library.KeyMCPServers() {
-			m := keyMCPJSON{Name: s.Name, Title: s.Title, Tools: []string{}}
-			for _, t := range s.Tools {
-				m.Tools = append(m.Tools, t.Name)
 			}
 			out = append(out, m)
 		}

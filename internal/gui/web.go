@@ -124,9 +124,6 @@ func StartWeb(addr, version string) (*Web, error) {
 	}
 	w := &Web{Addr: ln.Addr().String(), key: key, quit: make(chan struct{})}
 	host, port, _ := net.SplitHostPort(w.Addr)
-	// artifacts' links name the page's address when it has a public one
-	// (#7665)
-	gateway.SetArtifactsAt(ArtifactsAt())
 	if ip := net.ParseIP(host); ip == nil || ip.IsUnspecified() {
 		host = "127.0.0.1"
 	}
@@ -204,7 +201,6 @@ func (w *Web) Close() {
 		w.srv.Close()
 		close(pageDone)
 	}
-	gateway.SetArtifactsAt("")
 	// The gateway keeps idle Claude sessions as it ends. Wait for that
 	// before returning or replacing this process, or the next turn has
 	// to replay the whole conversation instead of resuming its session.
@@ -624,7 +620,7 @@ func closesWhenDraining(h http.Handler) http.Handler {
 // webHandler is what `magpie web` on port serves: the page and its API
 // behind the key, or box's sign-in, compressed for the browser.
 func webHandler(port, key, where string, box boxSignIn, page http.Handler) http.Handler {
-	return webCompressed(webArtifactPages(webGuard("magpie_web_"+port, key, where, box, webArtifactLinks(webOwnPage(page)))))
+	return webCompressed(webGuard("magpie_web_"+port, key, where, box, webOwnPage(page)))
 }
 
 // webOwnPage turns away a request for /api that another page sent with
@@ -790,7 +786,7 @@ func ownWeb(w Windows) bool { _, ok := w.(webHost); return ok }
 // (webArtifactLinks, #7665).
 func onePort(page http.Handler) http.Handler {
 	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
-		if !gateway.ClientPath(r.URL.Path) || strings.HasPrefix(r.URL.Path, gateway.ArtifactPagePath) && !gateway.ArtifactsOpenAway() {
+		if !gateway.ClientPath(r.URL.Path) {
 			page.ServeHTTP(rw, r)
 			return
 		}

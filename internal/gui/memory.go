@@ -5,7 +5,6 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/yetone/magpie/internal/library"
 	"github.com/yetone/magpie/internal/memory"
 )
 
@@ -35,10 +34,8 @@ func readMemory() (*memoryView, error) {
 	if err != nil {
 		return nil, err
 	}
-	on, agents, err := library.MemoryInInstructions()
-	if err != nil {
-		return nil, err
-	}
+	on := false
+	var agents []string
 	if ms == nil {
 		ms = []*memory.Memory{}
 	}
@@ -59,7 +56,7 @@ func readMemory() (*memoryView, error) {
 // and answers with the tab as it is now. A publish that fails is the
 // change kept and not yet given out, said beside it.
 func memoryChanged(rw http.ResponseWriter) {
-	_, perr := library.PublishMemory(false)
+	var perr error
 	v, err := readMemory()
 	if err != nil {
 		fail(rw, err)
@@ -180,20 +177,6 @@ func memoryRoutes(mux *http.ServeMux) {
 		}
 		memoryChanged(rw)
 	})
-	mux.HandleFunc("POST /api/memory/skill", func(rw http.ResponseWriter, r *http.Request) {
-		var in struct {
-			ID string `json:"id"`
-		}
-		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-			fail(rw, err)
-			return
-		}
-		if _, _, err := library.MemorySkill(in.ID); err != nil {
-			fail(rw, err)
-			return
-		}
-		memoryChanged(rw)
-	})
 	mux.HandleFunc("POST /api/memory/decline", func(rw http.ResponseWriter, r *http.Request) {
 		var in struct {
 			Key string `json:"key"`
@@ -205,35 +188,6 @@ func memoryRoutes(mux *http.ServeMux) {
 		if err := memory.Decline(in.Key); err != nil {
 			fail(rw, err)
 			return
-		}
-		memoryChanged(rw)
-	})
-	mux.HandleFunc("POST /api/memory/digest", func(rw http.ResponseWriter, r *http.Request) {
-		var in struct {
-			On      *bool `json:"on"`
-			OmitWhy *bool `json:"omitWhy"`
-		}
-		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-			fail(rw, err)
-			return
-		}
-		if in.On == nil && in.OmitWhy == nil {
-			fail(rw, errors.New("specify on or omitWhy"))
-			return
-		}
-		// whether the summary gives each memory's why (#7780): set, and
-		// the agents' instructions written again, before the switch
-		if in.OmitWhy != nil {
-			if _, err := library.SetMemoryDigestOmitWhy(*in.OmitWhy); err != nil {
-				fail(rw, err)
-				return
-			}
-		}
-		if in.On != nil {
-			if _, err := library.SetMemoryInInstructions(*in.On); err != nil {
-				fail(rw, err)
-				return
-			}
 		}
 		memoryChanged(rw)
 	})

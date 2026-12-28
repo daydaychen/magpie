@@ -30,7 +30,6 @@ import (
 	"github.com/yetone/magpie/internal/appdir"
 	"github.com/yetone/magpie/internal/claudecode"
 	"github.com/yetone/magpie/internal/daemon"
-	"github.com/yetone/magpie/internal/library"
 	"github.com/yetone/magpie/internal/pii"
 	"github.com/yetone/magpie/internal/proc"
 	"github.com/yetone/magpie/internal/provider"
@@ -198,9 +197,6 @@ func Folders() (remove []string, keep string) {
 		}
 	}
 	cfg := appdir.Config()
-	if libraryInUse() {
-		keep = library.Dir()
-	}
 	add(cfg)
 	add(appdir.Cache())
 	if c, err := appdir.SystemCache(); err == nil {
@@ -219,25 +215,6 @@ func Folders() (remove []string, keep string) {
 		}
 	}
 	return out, keep
-}
-
-// libraryInUse says whether the Library holds skills, servers or hooks:
-// an agent given one reads it from there, or has it from there, and it
-// is the user's, so it stays. Its hidden folders are magpie's work in
-// progress (a download, an install being put together), not the user's.
-func libraryInUse() bool {
-	es, err := os.ReadDir(library.Dir())
-	if err != nil {
-		return false
-	}
-	for _, e := range es {
-		if e.IsDir() && !strings.HasPrefix(e.Name(), ".") {
-			if sub, _ := os.ReadDir(filepath.Join(library.Dir(), e.Name())); len(sub) > 0 {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 // Data removes magpie's own files: settings, providers, sign-ins kept by

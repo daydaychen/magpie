@@ -17,4 +17,4 @@ func devListen(http.Handler)                      {}
 func devPage(h http.Handler) http.Handler         { return h }
 func devRole() string                             { return "" }
 func devBackend(func(Windows) http.Handler) error { return nil }
-func stash(link string) string                    { return stashImport(link) }
+func stash(link string) string                    { return link }

@@ -16,7 +16,6 @@ import (
 	"github.com/yetone/magpie/internal/gateway"
 	"github.com/yetone/magpie/internal/ghtoken"
 	"github.com/yetone/magpie/internal/lazyre"
-	"github.com/yetone/magpie/internal/library"
 	"github.com/yetone/magpie/internal/middleware"
 	"github.com/yetone/magpie/internal/plugin"
 	"github.com/yetone/magpie/internal/provider"
@@ -199,7 +198,7 @@ type pluginEntryJSON struct {
 	Tools []pluginToolJSON `json:"tools,omitempty"`
 	// ToolsServer is the Library's server of those tools, whose agents
 	// the row turns them off and on for (chengming0v0 on Discord)
-	ToolsServer *library.PluginServer `json:"toolsServer,omitempty"`
+	ToolsServer any `json:"toolsServer,omitempty"`
 }
 
 // pluginToolJSON is one tool a plugin gives, as its row lists it.
@@ -314,10 +313,6 @@ func pluginsState(ctx context.Context, w Windows) pluginsJSON {
 		}
 	}
 	toolNames := gateway.ToolNames(tools)
-	var servers map[string]library.PluginServer
-	if len(tools) > 0 {
-		servers = library.PluginServers()
-	}
 	// each plugin's subscriptions, by the names it gave last (plugin.Cached,
 	// which holds them without starting the host or asking anyone, and asks
 	// the plugins again in the background when a sign-in or the plugins
@@ -439,9 +434,6 @@ func pluginsState(ctx context.Context, w Windows) pluginsJSON {
 			}
 			for _, x := range pt.Tools {
 				j.Tools = append(j.Tools, pluginToolJSON{Name: x.Name, Description: x.Description, MCP: toolNames[e.Spec][x.Name]})
-			}
-			if sv, ok := servers[plugin.Name(e.Spec)]; ok && len(j.Tools) > 0 {
-				j.ToolsServer = &sv
 			}
 		}
 		j.Moved = provider.MovedOnto(e.Spec)

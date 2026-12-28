@@ -44,9 +44,7 @@ import (
 	"github.com/yetone/magpie/internal/ghtoken"
 	"github.com/yetone/magpie/internal/lastgood"
 	"github.com/yetone/magpie/internal/lazyre"
-	"github.com/yetone/magpie/internal/library"
 	"github.com/yetone/magpie/internal/masking"
-	"github.com/yetone/magpie/internal/mcpauth"
 	"github.com/yetone/magpie/internal/middleware"
 	"github.com/yetone/magpie/internal/netproxy"
 	"github.com/yetone/magpie/internal/notices"
@@ -1082,9 +1080,7 @@ func settingsState() settingsJSON {
 	// from: Settings, or the environment variable named
 	own := strings.TrimSpace(s.GitHubToken)
 	s.GitHubToken = ""
-	if tok, from := library.GitHubToken(); tok != "" {
-		s.GitHubTokenMask, s.GitHubTokenFrom = provider.Mask(tok), from
-	} else if _, refused := ghtoken.SettingsRefused(); refused && own != "" {
+	if _, refused := ghtoken.SettingsRefused(); refused && own != "" {
 		// a refused token set here is still the user's: shown as refused,
 		// not as if none were set, while requests go without one (#3926)
 		s.GitHubTokenMask, s.GitHubTokenFrom, s.GitHubTokenRefused = provider.Mask(own), "settings", true
@@ -1442,13 +1438,6 @@ func Handler(w Windows, gw *gateway.Server) http.Handler {
 		// and the text size, which the Mac's header measures against the
 		// traffic lights
 		boot := map[string]any{"lang": s.Lang, "theme": s.Theme, "textSize": s.TextSize, "web": isWeb(w)}
-		// A loopback browser can reach this Web page through a tunnel.
-		// Its explicitly configured base lets artifact links follow it.
-		if isWeb(w) {
-			if at := ArtifactsAt(); at != "" {
-				boot["artifactWebBase"] = at
-			}
-		}
 		// and the version that served the page: a browser's page reloads
 		// once another answers in its place (visamzh on X), as after its
 		// own restart to update (backAsNew)
@@ -1989,11 +1978,6 @@ func Handler(w Windows, gw *gateway.Server) http.Handler {
 			if ps, err = profile.Load(); err == nil {
 				applied, err = profile.Apply(ps[in.Name])
 			}
-			if applied.Library != nil {
-				lastProblems.Lock()
-				lastProblems.p = applied.Library.Problems
-				lastProblems.Unlock()
-			}
 		case "delete":
 			err = profile.Delete(in.Name)
 		case "rename":
@@ -2010,9 +1994,7 @@ func Handler(w Windows, gw *gateway.Server) http.Handler {
 		writeJSON(rw, struct {
 			stateJSON
 			Changed int `json:"changed"`
-			// Library is what bringing the profile's library setup back did
-			Library *library.Result `json:"library,omitempty"`
-		}{s, applied.Changed, applied.Library})
+		}{s, applied.Changed})
 	})
 	mux.HandleFunc("POST /api/sync", func(rw http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
@@ -2026,12 +2008,10 @@ func Handler(w Windows, gw *gateway.Server) http.Handler {
 	})
 	providerRoutes(mux, w)
 	providerGroupRoutes(mux)
-	importRoutes(mux)
 	usageRoutes(mux, w)
 	callerKeyRoutes(mux)
 	sessionRoutes(mux, w)
 	sessionManageRoutes(mux, w)
-	backupRoutes(mux, w)
 	dataFolderRoutes(mux, w)
 	restartRoutes(mux, w)
 	mtlsRoutes(mux, w)
@@ -2039,7 +2019,6 @@ func Handler(w Windows, gw *gateway.Server) http.Handler {
 	httpsRoutes(mux, w)
 	uninstallRoutes(mux, w)
 	archiveRoutes(mux)
-	libraryRoutes(mux, w)
 	updateRoutes(mux, w)
 	whatsNewRoutes(mux)
 	cliBehindRoutes(mux)
@@ -2053,7 +2032,6 @@ func Handler(w Windows, gw *gateway.Server) http.Handler {
 	}
 	privacyModelRoutes(mux, w)
 	maskingRoutes(mux)
-	artifactRoutes(mux)
 	builtinRoutes(mux)
 	mux.HandleFunc("GET /api/settings", func(rw http.ResponseWriter, r *http.Request) {
 		access.MigrateLegacyLANKeyBestEffort()
@@ -4223,7 +4201,6 @@ func state() stateJSON {
 		if !aj.Wired {
 			aj.SignIns = provider.AppSignIns(a.ID)
 		}
-		aj.Env = library.GivesEnv(a)
 		if a.Native != nil {
 			native := a.Native.Read()
 			aj.Native = &native
@@ -4234,10 +4211,6 @@ func state() stateJSON {
 	if ps, err := profile.Load(); err == nil {
 		for _, n := range profile.Names(ps) {
 			pj := profileJSON{Name: n, Summary: profile.Summary(ps[n]), Agents: profile.DetailsIn(ps[n], all), InUse: profile.InUse(ps[n], detected, now)}
-			if l := ps[n].Library; l != nil {
-				servers, skills := l.On()
-				pj.Library = &profileLibraryJSON{Servers: servers, Skills: skills, Instructions: l.GivesInstructions()}
-			}
 			s.Profiles = append(s.Profiles, pj)
 		}
 	}
@@ -4269,28 +4242,6 @@ func openSignIn(w Windows, st provider.SignInState, linkOnly bool) signInOpened 
 		failed = openError(w, st.URL)
 	}
 	return signInOpened{SignInState: st, OpenError: failed}
-}
-
-// mcpSignInOpened is signInOpened for a sign-in to an MCP server.
-type mcpSignInOpened struct {
-	mcpauth.State
-	OpenError string `json:"openError,omitempty"`
-	LinkOnly  bool   `json:"linkOnly,omitempty"`
-}
-
-// openMCPSignIn is openSignIn for a sign-in to an MCP server: kept to its
-// link when the user keeps sign-in pages to a browser of their own
-// (settings.SignInLinkOnly), as an account's is. It opened the page in the
-// default browser whatever the setting (hkxhkxhkx on X).
-func openMCPSignIn(w Windows, st mcpauth.State) mcpSignInOpened {
-	if settings.Shared().SignInLinkOnly {
-		return mcpSignInOpened{State: st, LinkOnly: true}
-	}
-	if u, err := url.Parse(st.URL); st.URL != "" && (err != nil || !mcpauth.WebURL(u)) {
-		// the server named it: only a web page is handed to the system
-		return mcpSignInOpened{State: st, OpenError: "not a web page"}
-	}
-	return mcpSignInOpened{State: st, OpenError: openError(w, st.URL)}
 }
 
 // openError opens url in the browser, and says why it didn't open: "" when
@@ -4564,16 +4515,6 @@ func fail(rw http.ResponseWriter, err error) {
 			out["detail"] = redactProxyErr(why.Err.Error())
 		}
 	}
-	// a remote MCP server whose sign-in magpie never got an answer from:
-	// the network, said in the reader's language with the way it went,
-	// not Go's words alone (CHENGJIAHEGOXIS on X)
-	var unreachable *mcpauth.UnreachableError
-	if errors.As(err, &unreachable) {
-		out["code"], out["host"], out["proxy"] = "unreachable", unreachable.Host, unreachable.Proxy
-		out["detail"] = redactProxyErr(unreachable.Err.Error())
-		out["error"] = redactProxyErr(out["error"])
-		out["said"] = unreachableSaid[unreachable.Proxy != ""]
-	}
 	// a switch of agy's sign-in refused while agy or the Antigravity app
 	// runs on it (#1908): what runs, said in the reader's language
 	var agyRunning *provider.AgyRunning
@@ -4615,22 +4556,6 @@ func fail(rw http.ResponseWriter, err error) {
 		if signedIn.Only {
 			out["code"] = "signed_in_only"
 		}
-	}
-	// a shared group usemagpie.ai took down, or no site to share on: an
-	// i18n.js key (said)
-	if code, said := groupGone(err); code != "" {
-		out["code"], out["said"] = code, said
-	}
-	if code, said := libGone(err); code != "" {
-		out["code"], out["said"] = code, said
-	}
-	// a skill's download that broke partway, or that the reader stopped
-	// (library/download.go), said in the reader's language
-	var partway *library.PartwayError
-	if errors.As(err, &partway) {
-		out["code"], out["said"], out["detail"] = "download_partway", library.PartwaySaid, partway.Err.Error()
-	} else if errors.Is(err, library.ErrCancelled) {
-		out["code"], out["said"] = "download_cancelled", "Download cancelled"
 	}
 	// a text that isn't a group to import (laincatx on X), said in the
 	// reader's language

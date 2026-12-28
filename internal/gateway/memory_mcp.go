@@ -83,7 +83,7 @@ func memoryReaches(r *http.Request) bool {
 	if local(r) {
 		return !fromBrowser(r)
 	}
-	return sharedWith(r) && access.Caller(r.Context()).Memory && !hubFromPage(r)
+	return sharedWith(r) && access.Caller(r.Context()).Memory
 }
 
 var memoryKinds = strings.Join(memory.Kinds, ", ")
@@ -111,7 +111,7 @@ func memoryMCPTools() []any {
 			// (hubAlwaysLoaded): Codex, Antigravity and agy show a deferred
 			// server's tools by name only, and their agents never searched
 			// memory, its "when starting work" unread (af3g453f on X)
-			"_meta": hubAlwaysLoadMeta(),
+			"_meta": map[string]any{},
 		},
 		map[string]any{
 			"name":  memorySaveTool,
@@ -287,13 +287,11 @@ type memoryCaller struct {
 // here: the project its `magpie mcp memory` found there, named in
 // MemoryProject*Header, is taken instead (#8880).
 func memoryCallerOf(r *http.Request, rawMeta json.RawMessage) memoryCaller {
-	var meta hubCallMeta
 	var extra struct {
 		Roots  *[]string `json:"magpie/roots"`
 		Client string    `json:"magpie/client"`
 	}
 	if len(rawMeta) > 0 {
-		json.Unmarshal(rawMeta, &meta)
 		json.Unmarshal(rawMeta, &extra)
 	}
 	// the client the hub or `magpie mcp memory` names first: their own
@@ -363,7 +361,7 @@ func memoryCallerOf(r *http.Request, rawMeta json.RawMessage) memoryCaller {
 	} else if d := strings.TrimSpace(r.Header.Get(MemoryCwdHeader)); d != "" {
 		dirs, from = []string{d}, "the folder the client runs in"
 	} else {
-		dirs, from = rootDirs(hubRoots(r, meta)), "the agent's roots or its Codex thread"
+		dirs, from = rootDirs(nil), "the agent's roots or its Codex thread"
 	}
 	for _, d := range dirs {
 		if p := memory.ProjectOf(d); p != nil {

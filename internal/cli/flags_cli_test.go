@@ -164,8 +164,6 @@ func TestKnownFlagNeverSavedAsValue(t *testing.T) {
 			return gatewayKeysTo(io.Discard, args[1:])
 		case "group":
 			return groupCmd(args)
-		case "library":
-			return libraryCmd(args)
 		case "search":
 			return searchCmd(args[1:])
 		case "settings":

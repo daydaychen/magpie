@@ -14,7 +14,6 @@ import (
 	"github.com/yetone/magpie/internal/appdir"
 	"github.com/yetone/magpie/internal/edit"
 	"github.com/yetone/magpie/internal/lastgood"
-	"github.com/yetone/magpie/internal/library"
 	"github.com/yetone/magpie/internal/provider"
 )
 
@@ -22,10 +21,8 @@ import (
 type Profile struct {
 	// Fields maps "agent.field" to a value.
 	Fields map[string]string
-	// Library is which agents got which servers and skills, and the
-	// instructions; nil for a profile saved while the library was empty,
-	// or before profiles kept it, which leaves the library as it is.
-	Library *library.Setup
+	// Library is kept from older profiles; the library is no longer carried.
+	Library json.RawMessage
 	// Models are the agents' model lists (#1368), by the id their lists are
 	// kept under (agent.ListsFor): which of magpie's models each shows and
 	// in what order. An agent not named, every one in a profile saved
@@ -47,7 +44,7 @@ func (p Profile) MarshalJSON() ([]byte, error) {
 	for k, v := range p.Fields {
 		m[k] = v
 	}
-	if p.Library != nil {
+	if len(p.Library) > 0 {
 		m[libraryKey] = p.Library
 	}
 	if p.Models != nil {
@@ -66,12 +63,8 @@ func (p *Profile) UnmarshalJSON(b []byte) error {
 	*p = Profile{Fields: map[string]string{}}
 	for k, raw := range m {
 		if k == libraryKey {
-			if string(raw) == "null" {
-				continue
-			}
-			p.Library = &library.Setup{}
-			if err := json.Unmarshal(raw, p.Library); err != nil {
-				return fmt.Errorf("%s: %w", k, err)
+			if string(raw) != "null" {
+				p.Library = append(json.RawMessage(nil), raw...)
 			}
 			continue
 		}
@@ -177,13 +170,6 @@ func ModelLists() map[string]provider.ModelList {
 // library's setup unless the library is empty.
 func Snapshot() (Profile, error) {
 	p := Profile{Fields: Fields(), Models: ModelLists()}
-	s, err := library.Snapshot()
-	if err != nil {
-		return p, err
-	}
-	if !s.Empty() {
-		p.Library = s
-	}
 	return p, nil
 }
 
@@ -246,9 +232,8 @@ func Rename(old, to string) error {
 // Applied is what applying a profile did.
 type Applied struct {
 	Changed int // agent fields changed, and model lists
-	// Library is what bringing the library's setup back wrote into the
-	// agents; nil for a profile that carries none.
-	Library *library.Result
+	// Library is kept from older profiles; the library is no longer carried.
+	Library json.RawMessage
 }
 
 // Apply puts back the agents' model lists p carries, writes every field in
@@ -268,10 +253,6 @@ func Apply(p Profile) (Applied, error) {
 	}
 	n, err := ApplyFields(p.Fields)
 	out.Changed += n
-	if err != nil || p.Library == nil {
-		return out, err
-	}
-	out.Library, err = library.Restore(p.Library)
 	return out, err
 }
 
@@ -389,12 +370,6 @@ func InUse(p Profile, agents []*agent.Agent, now map[string]map[string]string) b
 		}
 		compared = true
 	}
-	if p.Library != nil {
-		if !library.Holds(p.Library) {
-			return false
-		}
-		compared = true
-	}
 	return compared
 }
 
@@ -414,34 +389,8 @@ func Summary(p Profile) string {
 	return strings.Join(parts, " · ")
 }
 
-// LongSummary is Summary, and what the profile gives out from the library.
-func LongSummary(p Profile) string {
-	s := Summary(p)
-	if p.Library == nil {
-		return s
-	}
-	if s == "" {
-		return "+ " + p.Library.Summary()
-	}
-	return s + " · + " + p.Library.Summary()
-}
+// LongSummary is Summary.
+func LongSummary(p Profile) string { return Summary(p) }
 
-// Report is what applying a profile did to the library, a line each, for
-// the terminal: none for a profile without the library's setup.
-func Report(a Applied) []string {
-	r := a.Library
-	if r == nil {
-		return nil
-	}
-	var out []string
-	if len(r.Changed) > 0 {
-		out = append(out, "library written into "+strings.Join(r.Changed, ", "))
-	}
-	if len(r.Missing) > 0 {
-		out = append(out, "skipped, no longer in the library: "+strings.Join(r.Missing, ", "))
-	}
-	for _, p := range r.Problems {
-		out = append(out, p.Agent+" "+p.What+": "+p.Error)
-	}
-	return out
-}
+// Report is what applying a profile did to the library; none now.
+func Report(a Applied) []string { return nil }

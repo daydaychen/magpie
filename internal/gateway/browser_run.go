@@ -64,7 +64,7 @@ func (s *Server) browserRun(r *http.Request, acted map[string]any) map[string]an
 		sargs, _ = json.Marshal(v)
 	}
 	session := browserSession(r)
-	exe := hubCodeHelper
+	exe := ""
 	if exe == "" {
 		var err error
 		if exe, err = os.Executable(); err != nil {
