@@ -16,8 +16,6 @@
 // it is.
 // `magpie mcp sessions` is the sessions' (gateway.SessionsMCPPath): what
 // was said in every agent's sessions on this computer.
-// `magpie mcp settings` is the settings' (gateway.SettingsMCPPath): how
-// magpie is set up, and its models' and routing settings changed.
 // sent as memory's is, with the folder the agent started it in, which a
 // page's relative file_path is read from, and the agent's client name,
 // which its versions are recorded under.
@@ -38,7 +36,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/yetone/magpie/internal/agent"
 	"github.com/yetone/magpie/internal/gateway"
 	"github.com/yetone/magpie/internal/memory"
 )
@@ -86,20 +83,6 @@ func RunSessions(args []string) error {
 		return fmt.Errorf("magpie mcp sessions takes no arguments")
 	}
 	return serveSessions(os.Stdin, os.Stdout, gatewayBase())
-}
-
-// RunSettings serves the settings MCP server on stdin and stdout until
-// stdin ends.
-func RunSettings(args []string) error {
-	if len(args) > 0 {
-		return fmt.Errorf("magpie mcp settings takes no arguments")
-	}
-	return serveSettings(os.Stdin, os.Stdout, gatewayBase())
-}
-
-// serveSettings passes each line to the gateway's settings server.
-func serveSettings(in io.Reader, out io.Writer, base string) error {
-	return relay(in, &bridge{base: base, path: gateway.SettingsMCPPath, title: "Magpie Settings", client: &http.Client{Timeout: time.Minute}, out: out})
 }
 
 // serveSessions passes each line to the gateway's sessions server. A
@@ -338,7 +321,7 @@ func (s *bridge) pass(m message, body []byte) {
 	// loopback and made every stdio MCP call fail with 401 otherwise. Only
 	// this computer's own gateway gets the key: MAGPIE_GATEWAY naming
 	// another computer is never handed it (agent.ClientKeyAt)
-	r.Header.Set("Authorization", "Bearer "+agent.ClientKeyAt(s.base))
+	r.Header.Set("Authorization", "Bearer "+gateway.Token)
 	if s.session != "" {
 		r.Header.Set(gateway.BrowserSessionHeader, callerSession(body, s.session))
 	}

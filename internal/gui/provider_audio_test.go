@@ -39,7 +39,7 @@ func TestProviderInfoListsAudioModels(t *testing.T) {
 	if err := settings.Save(settings.Settings{ModelIDs: map[string]string{"relay/read-aloud": "voice-vendor"}, ModelNames: map[string]string{"relay/read-aloud": "My voice"}}); err != nil {
 		t.Fatal(err)
 	}
-	b, err := json.Marshal(providerInfo(p, nil))
+	b, err := json.Marshal(providerInfo(p))
 	if err != nil {
 		t.Fatal(err)
 	}

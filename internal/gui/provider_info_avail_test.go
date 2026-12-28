@@ -36,7 +36,7 @@ func TestProviderInfoReadsTheListOnce(t *testing.T) {
 	want := p.Listing()
 	reads = 0
 
-	got := providerInfo(p, nil)
+	got := providerInfo(p)
 
 	if reads != 1 {
 		t.Fatalf("the vendor's list read %d times, want once", reads)

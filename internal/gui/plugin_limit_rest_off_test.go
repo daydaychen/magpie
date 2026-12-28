@@ -57,7 +57,7 @@ func TestPluginProviderSaveLimitRestOff(t *testing.T) {
 		if !p.IsPlugin() {
 			t.Fatalf("%s is no longer the plugin's: %+v", id, p)
 		}
-		b, _ := json.Marshal(providerInfo(*p, nil))
+		b, _ := json.Marshal(providerInfo(*p))
 		var info map[string]any
 		json.Unmarshal(b, &info)
 		if info["takesLimitRestOff"] != true {

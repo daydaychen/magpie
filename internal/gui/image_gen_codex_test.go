@@ -67,7 +67,7 @@ func TestImageGenCodexOneEntry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if j := providerInfo(*p, nil); !j.DrawPicks || len(j.DrawIDs) != 1 {
+	if j := providerInfo(*p); !j.DrawPicks || len(j.DrawIDs) != 1 {
 		t.Fatalf("editor's drawIds %v, drawPicks %v", j.DrawIDs, j.DrawPicks)
 	} else if j.DrawNames[j.DrawIDs[0]] != "GPT Image" {
 		// StarBits on X read the chip's gpt-image-2 as an old model

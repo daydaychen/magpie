@@ -68,8 +68,6 @@ func helpFor(args []string) string {
 		return searchUsage
 	case "tool", "tools":
 		return toolUsage
-	case "visible":
-		return visibleUsage
 	case "settings":
 		return settingsUsage
 	case "list":

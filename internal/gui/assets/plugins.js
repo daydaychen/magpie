@@ -879,7 +879,7 @@
   function recSection(all) {
     // GitHub's list too: a repository there can lead Most used or Most
     // liked, so the ranks don't move once drawn
-    const p = npmAnswered && tagged && (countsGone || window.pmCounts?.answered)
+    const p = npmAnswered && tagged && window.pmCounts?.answered
       ? weekPicks?.(all, { usersOf, likesOf, hotOf, byHot, entryOf }) : undefined;
     if (p === null) return null;
     const sec = el("section", "pm-sec pm-recs");

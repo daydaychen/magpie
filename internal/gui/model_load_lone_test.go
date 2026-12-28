@@ -80,7 +80,7 @@ func acmeInfo(t *testing.T, note func()) map[string]modelJSON {
 	}
 	ms := []catalog.Model{{ID: "a", Tag: "listed"}, {ID: "b", Tag: "listed"}, {ID: "c", Tag: "listed"}}
 	out := map[string]modelJSON{}
-	for _, m := range providerInfoWith(*p, provider.Listing{Available: ms, Exposed: ms}, nil, nil).Models {
+	for _, m := range providerInfoWith(*p, provider.Listing{Available: ms, Exposed: ms}).Models {
 		out[m.ID] = m
 	}
 	for _, id := range []string{"a", "b", "c"} {

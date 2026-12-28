@@ -14,15 +14,11 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 
-	"github.com/yetone/magpie/internal/agent"
 	"github.com/yetone/magpie/internal/androiddns"
 	"github.com/yetone/magpie/internal/appdir"
 	"github.com/yetone/magpie/internal/applog"
 	"github.com/yetone/magpie/internal/browsermcp"
 	"github.com/yetone/magpie/internal/catalog"
-	"github.com/yetone/magpie/internal/ccswitchlink"
-	"github.com/yetone/magpie/internal/claudecode"
-	"github.com/yetone/magpie/internal/claudetui"
 	"github.com/yetone/magpie/internal/codexrelay"
 	"github.com/yetone/magpie/internal/gateway"
 	"github.com/yetone/magpie/internal/imagemcp"
@@ -34,8 +30,6 @@ import (
 	"github.com/yetone/magpie/internal/provider"
 	"github.com/yetone/magpie/internal/sessions"
 	"github.com/yetone/magpie/internal/settings"
-	// the settings MCP server's tools (gateway.SettingsMCP)
-	_ "github.com/yetone/magpie/internal/settingsmcp"
 	"github.com/yetone/magpie/internal/update"
 )
 
@@ -278,10 +272,6 @@ func exit(code int) {
 // tray, web, serve and the TUI do; a command that does its work and
 // ends doesn't.
 
-// syncAgentsOnChange sets what a catalog change does: the model lists agents keep
-// in files of their own are brought up to date behind the save.
-func syncAgentsOnChange() { catalog.Changed = agent.SyncCatalogSoon }
-
 // startUp brings the files magpie and its agents keep up to what this
 // magpie reads, before a command that may read them; a var so a test can
 // tell it ran.
@@ -302,10 +292,6 @@ var startUp = func() {
 		fmt.Fprintf(os.Stderr, "magpie: renamed providers: %v\n", err)
 	}
 	release := provider.Hold()
-	agent.RenameLegacy()
-	agent.MoveCursorEfforts()
-	agent.MoveAntigravityEfforts()
-	agent.MoveOffAccountIDs()
 	release()
 }
 
@@ -333,7 +319,6 @@ func run(args []string) error {
 	// behind as it exited, beside the running gateway's (#7146)
 	listed := plugin.ListInBackground(servesPages(args))
 	defer func() {
-		agent.SyncCatalogSettled()
 		catalog.Changed = was
 		plugin.ListInBackground(listed)
 	}()
@@ -361,12 +346,6 @@ func run(args []string) error {
 			fmt.Print(notices.Text)
 			return nil
 		}
-	}
-	// a ccswitch:// link an older magpie's claim on CC Switch's scheme
-	// handed over (Windows, Linux): CC Switch opens it and has its scheme
-	// back (ccswitchlink), and nothing here is read, moved or started
-	if len(args) > 0 && ccswitchlink.Is(args[0]) {
-		return ccswitchlink.Forward(args[0])
 	}
 	if len(args) > 0 && args[0] == "healthcheck" {
 		return healthcheck(args[1:]) // every few seconds in a container: nothing else
@@ -425,16 +404,7 @@ func run(args []string) error {
 			if len(args) > 1 && args[1] == "sessions" {
 				return browsermcp.RunSessions(args[2:])
 			}
-			if len(args) > 1 && args[1] == "settings" {
-				return browsermcp.RunSettings(args[2:])
-			}
 			return imagemcp.Run(args[1:])
-		case claudetui.Command: // internal: Claude Code's interactive mode for the bridge
-			// it ends its Claude Code and removes its files on SIGINT,
-			// SIGTERM and SIGHUP itself: magpie dying of the signal first
-			// left them behind
-			leaveSignals()
-			return claudetui.Run(args[1:])
 		case "statusline":
 			return statuslineCmd(args)
 		case "tools":
@@ -467,69 +437,6 @@ func run(args []string) error {
 		movePending()
 	}
 	startUp()
-	// a provider added, edited or removed, or a list fetched anew, reaches
-	// the model lists agents keep in files of their own, behind the save
-	// that changed it (agent.SyncCatalogSoon)
-	syncAgentsOnChange()
-	// a model Claude Code names that magpie doesn't serve goes to the one
-	// it is set to use for that tier
-	gateway.StandIn = agent.StandIn
-	// Claude Desktop's inferenceModels brought up to what the gateway
-	// serves as Desktop starts, and when its menu named a model magpie
-	// serves no more (fishstar on Discord)
-	gateway.DesktopListCheck = agent.SyncCatalogSoon
-	// a bare name an agent asks for goes to its own subscription, unless
-	// magpie set the agent to the group magpie found by that name
-	gateway.SetToGroup = agent.SetToGroup
-	// and its auto mode classifier, on a sonnet tier that follows a main
-	// model /model has moved, to the model it moved to
-	gateway.ClassifierStandIn = agent.ClassifierStandIn
-	// a Codex that reaches magpie for account failover alone is handed
-	// only its own models (#1385)
-	gateway.CodexOwnOnly = agent.CodexOwnOnly
-	// what magpie writes into an agent's TOML, YAML or dotenv config says
-	// so in a comment, for whoever reads it once magpie is gone
-	agent.MarkWritten()
-	// the Codex app's titles, descriptions and summaries, which it asks
-	// for on a model of its own, on the model of magpie's picked beside
-	// its ChatGPT sign-in rather than on that account (atom_Ray on X)
-	gateway.CodexSideModel = agent.CodexSideModel
-	gateway.CodexModelNow = agent.CodexModelNow
-	gateway.CodexSideSet = agent.CodexSideSet
-	// the list the Codex app reads from a file beside the ChatGPT sign-in,
-	// its picker showing magpie's models only so (laddieyao on Discord),
-	// written again when the backend's list changes
-	agent.CodexDesktopList = gateway.CodexDesktopCatalog
-	gateway.CodexDesktopChanged = agent.SyncCatalogSoon
-	// and dsh's patch lists, which dsh reads live: a route left behind by
-	// something else writing the file fails every session there until
-	// magpie writes its own list again
-	gateway.WhileServing = append(gateway.WhileServing, agent.KeepDshWired)
-	// and an account stopped for a while used again once its time is up,
-	// the agents on its models wired through magpie again
-	gateway.WhileServing = append(gateway.WhileServing, func(ctx context.Context) {
-		provider.KeepTimedOffWoken(ctx, agent.SyncCatalogSoon)
-	})
-	// and Cursor Private Inference's variables, which the Mac's launchd
-	// forgets at a restart, for the gateway's address now
-	gateway.WhileServing = append(gateway.WhileServing, agent.KeepCursorLocalEnv)
-	// and magpie's models in OpenMausBot's engine, which OpenMausBot
-	// writes back as it held them when an engine is changed in it
-	gateway.WhileServing = append(gateway.WhileServing, agent.KeepOpenMausBotListed)
-	// and Claude Science's daemon, which a restart of the computer ends,
-	// started on the gateway again while it is connected
-	gateway.WhileServing = append(gateway.WhileServing, agent.KeepClaudeScience)
-	// and Claude Magpie.app made again when an older magpie made it: it
-	// ran Desktop from the user's Claude.app, which then wouldn't open
-	// beside it (baranwang on X)
-	gateway.WhileServing = append(gateway.WhileServing, agent.KeepClaudeMagpieCurrent)
-	// and every agent's own telemetry off while Settings › Privacy says so,
-	// an agent found since too
-	gateway.WhileServing = append(gateway.WhileServing, agent.KeepTelemetryAllOff)
-	// and the Claude Code magpie downloaded for a machine with none (a
-	// server's, a container's), at Claude Code's newest release: its runs
-	// turn its own updater off
-	gateway.WhileServing = append(gateway.WhileServing, claudecode.KeepCurrent)
 	if len(args) == 0 {
 		fmt.Print(usage)
 		return nil
@@ -573,8 +480,6 @@ func run(args []string) error {
 		return models(args[1:])
 	case "model":
 		return modelCmd(args[1:])
-	case "visible":
-		return visibleCmd(args[1:])
 	case "search":
 		return searchCmd(args[1:])
 	case "groups":
@@ -603,6 +508,13 @@ func run(args []string) error {
 		return settingsCmd(args[1:])
 	}
 	return fmt.Errorf("unknown command %q\n\n%s", args[0], usage)
+}
+
+func orNone(xs []string) string {
+	if len(xs) == 0 {
+		return "none yet"
+	}
+	return strings.Join(xs, ", ")
 }
 
 func pad(s string, w int) string {

@@ -29,7 +29,6 @@ func TestArkFlexAt(t *testing.T) {
 		{"relay at /api/v3", Provider{ID: "x", Chat: "https://relay.example.com/api/v3"}, false},
 		{"DeepSeek", Provider{ID: "x", Chat: "https://api.deepseek.com/v1"}, false},
 		{"System One", Provider{ID: "x", Chat: "https://ark.cn-beijing.volces.com/api/v1"}, false},
-		{"remote magpie", Provider{ID: "x", Preset: "remote-magpie", Chat: "https://ark.cn-beijing.volces.com/api/v3"}, false},
 	} {
 		if got := c.p.ArkFlexAt(Chat); got != c.want {
 			t.Errorf("%s: %v, want %v", c.name, got, c.want)

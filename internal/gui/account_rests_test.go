@@ -43,7 +43,7 @@ func TestAccountRestsInProviderState(t *testing.T) {
 	defer func() { restsUnder = was }()
 
 	p := provider.Provider{ID: "workbuddy-ai", Name: "WorkBuddy AI", Account: &provider.Account{Agent: "workbuddy-ai", User: "Max.Lee@Example.com"}}
-	out := providerInfo(p, nil)
+	out := providerInfo(p)
 	b, err := json.Marshal(out)
 	if err != nil {
 		t.Fatal(err)
@@ -68,7 +68,7 @@ func TestAccountRestsInProviderState(t *testing.T) {
 
 	// a provider with keys, none resting: nothing, and not asked by "@"
 	asked = asked[:0]
-	k := providerInfo(provider.Provider{ID: "relay", Name: "Relay", Chat: "https://example.invalid/v1", Key: "k"}, nil)
+	k := providerInfo(provider.Provider{ID: "relay", Name: "Relay", Chat: "https://example.invalid/v1", Key: "k"})
 	if k.AccountRests != nil || strings.Contains(strings.Join(asked, ","), "relay@") {
 		t.Fatalf("a key provider: %+v, asked %v", k.AccountRests, asked)
 	}
@@ -102,7 +102,7 @@ func TestLimitNoticesInProviderState(t *testing.T) {
 		}
 	}
 	p := provider.Provider{ID: "workbuddy-ai", Name: "WorkBuddy AI", Account: &provider.Account{Agent: "workbuddy-ai", User: "Me@Example.com"}}
-	m := providerInfo(p, nil).AccountRests["me@example.com"]
+	m := providerInfo(p).AccountRests["me@example.com"]
 	if len(m) != 2 {
 		t.Fatalf("rests %+v, want the model's rest and the account's notice", m)
 	}
@@ -123,11 +123,11 @@ func TestLimitNoticesInProviderState(t *testing.T) {
 	limitNoticeOf = func(k string) (gateway.LimitNotice, bool) {
 		return gateway.LimitNotice{Key: k, Why: "quota", Status: 429, At: at}, k == key
 	}
-	if r := providerInfo(keyed, nil).KeyList[0].Rest; r == nil || !r.Notice || r.Why != "quota" || r.Key != key || !r.Until.IsZero() {
+	if r := providerInfo(keyed).KeyList[0].Rest; r == nil || !r.Notice || r.Why != "quota" || r.Key != key || !r.Until.IsZero() {
 		t.Fatalf("a key resting no more: %+v, want its notice", r)
 	}
 	resting = true
-	if r := providerInfo(keyed, nil).KeyList[0].Rest; r == nil || r.Notice || r.By != "cooldown" {
+	if r := providerInfo(keyed).KeyList[0].Rest; r == nil || r.Notice || r.By != "cooldown" {
 		t.Fatalf("a key resting: %+v, want its rest", r)
 	}
 }
@@ -166,7 +166,7 @@ func TestKeyModelRestsInProviderState(t *testing.T) {
 			{Key: key + "/glm-5.3", Why: "quota", Status: 429, At: at},
 		}
 	}
-	k := providerInfo(p, nil).KeyList[0]
+	k := providerInfo(p).KeyList[0]
 	if k.Rest != nil {
 		t.Fatalf("the key rests as a whole: %+v", k.Rest)
 	}
@@ -180,7 +180,7 @@ func TestKeyModelRestsInProviderState(t *testing.T) {
 		t.Fatalf("kimi-k3's: %+v, want its notice", n)
 	}
 	// and the page is sent them
-	b, _ := json.Marshal(providerInfo(p, nil).KeyList[0])
+	b, _ := json.Marshal(providerInfo(p).KeyList[0])
 	if !strings.Contains(string(b), `"rests":[`) {
 		t.Fatalf("not sent to the page: %s", b)
 	}

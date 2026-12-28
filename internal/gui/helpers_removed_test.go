@@ -26,7 +26,6 @@ func sandboxHome(t *testing.T) string {
 	}
 	t.Setenv("APPDATA", "")
 	t.Setenv("LOCALAPPDATA", "")
-	ownWas.Store(0)
 	return h
 }
 

@@ -23,7 +23,6 @@ window.appSignInMenu = function (a, b) {
       accountSwitched = { agent: a.id, user: l.user, at: performance.now() };
       status(t("{agent} is now signed in as {user}", { ...ag, user: l.user }));
     }
-    renderAgents();
   };
   openProtoMenu(b, opts, "u:" + (on?.uid || ""), (v) => {
     const l = ls.find((x) => "u:" + x.uid === v);

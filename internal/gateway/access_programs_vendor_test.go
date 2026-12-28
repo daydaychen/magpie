@@ -135,7 +135,6 @@ func TestAccessProgramsGoToOpenAIAlone(t *testing.T) {
 		{"openai, null", "/v1/responses", resp("oai/gpt-5.5", "null"), codex, "null"},
 		{"openai, chat built as responses", "/v1/chat/completions", chat("oai/gpt-5.5"), nil, programs},
 		{"relay as sent, from codex", "/v1/responses", resp("asis/gpt-5.5", programs), codex, programs},
-		{"another magpie", "/v1/responses", resp("other-magpie/codex/gpt-5.5", programs), codex, programs},
 		// no other API has the field
 		{"chat upstream", "/v1/responses", resp("chatonly/deepseek-chat", programs), codex, ""},
 		{"messages upstream", "/v1/responses", resp("msgonly/glm-5.3", programs), codex, ""},

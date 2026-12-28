@@ -49,26 +49,26 @@ func TestBuiltinSwitch(t *testing.T) {
 	if err := pluginrt.SetPreset(pluginrt.PresetEssentials); err != nil {
 		t.Fatal(err)
 	}
-	if rec := postBuiltin(h, `{"id":"library","on":true}`); rec.Code != http.StatusOK {
-		t.Fatalf("library on: %d %s", rec.Code, rec.Body)
+	if rec := postBuiltin(h, `{"id":"warmups","on":true}`); rec.Code != http.StatusOK {
+		t.Fatalf("warmups on: %d %s", rec.Code, rec.Body)
 	} else {
 		var out []builtinJSON
 		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
 			t.Fatal(err)
 		}
-		if len(out) != 14 {
+		if len(out) != 12 {
 			t.Fatalf("the built-ins: %+v", out)
 		}
 		for _, b := range out {
 			// the Gateway, Routing and Usage pages, the routing strategies,
 			// the gateway middleware, privacy masking, web search, key
 			// limits and plugin tools are essential: on in every preset
-			if b.On != (b.ID == "budget" || b.ID == "library" || b.ID == "gateway" || b.ID == "middleware" || b.ID == "redact" || b.ID == "rotation" || b.ID == "routing" || b.ID == "search" || b.ID == "tools" || b.ID == "usage") || b.On != (b.State == pluginrt.Active) {
-				t.Fatalf("after library on: %+v", out)
+			if b.On != (b.ID == "budget" || b.ID == "gateway" || b.ID == "middleware" || b.ID == "redact" || b.ID == "rotation" || b.ID == "routing" || b.ID == "search" || b.ID == "tools" || b.ID == "usage" || b.ID == "warmups") || b.On != (b.State == pluginrt.Active) {
+				t.Fatalf("after warmups on: %+v", out)
 			}
 		}
 	}
-	if !pluginrt.Running().Active("library") || pluginrt.Running().Active("sessions") {
+	if !pluginrt.Running().Active("warmups") || pluginrt.Running().Active("groups") {
 		t.Fatalf("the runtime: %+v", pluginrt.Running().Statuses())
 	}
 	if rec := postBuiltin(h, `{"id":"nope","on":true}`); rec.Code != http.StatusBadRequest {
@@ -106,7 +106,7 @@ func TestBuiltinBrokenFile(t *testing.T) {
 			t.Fatalf("not told broken: %+v", b)
 		}
 	}
-	if rec := postBuiltin(h, `{"id":"library","on":false}`); rec.Code != http.StatusBadRequest {
+	if rec := postBuiltin(h, `{"id":"warmups","on":false}`); rec.Code != http.StatusBadRequest {
 		t.Fatalf("switched over a broken file: %d", rec.Code)
 	}
 	if b, _ := os.ReadFile(pluginrt.Path()); string(b) != "plugins: [\n" {
@@ -130,9 +130,6 @@ func TestBootSaysBuiltinsOff(t *testing.T) {
 		t.Fatalf("an install as it starts: %s", b)
 	}
 	if err := pluginrt.SetPreset(pluginrt.PresetEssentials); err != nil {
-		t.Fatal(err)
-	}
-	if err := pluginrt.Set("library", true); err != nil {
 		t.Fatal(err)
 	}
 	if b := boot(); !strings.Contains(b, `"featuresOff":["groups","otel","warmups"]`) {
@@ -216,7 +213,6 @@ func TestBuiltinConfig(t *testing.T) {
 		`{"id":"gateway","config":{"other":1}}`,
 		`{"id":"gateway","on":true,"config":{"callsPage":10}}`,
 		`{"id":"gateway"}`,
-		`{"id":"library","config":{"callsPage":10}}`,
 	} {
 		if rec := postBuiltin(h, bad); rec.Code != http.StatusBadRequest {
 			t.Errorf("%s: %d %s", bad, rec.Code, rec.Body)
@@ -224,15 +220,6 @@ func TestBuiltinConfig(t *testing.T) {
 	}
 	if b := gw(); b.Config["callsPage"] != int64(50) {
 		t.Fatalf("a refused one written: %+v", b)
-	}
-	// the Library's tabs the reader hid (lantian_x on X), the page's alone
-	if rec := postBuiltin(h, `{"id":"library","config":{"hide":"hooks,env"}}`); rec.Code != http.StatusOK {
-		t.Fatalf("library hide: %d %s", rec.Code, rec.Body)
-	}
-	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest("GET", "/boot.js", nil))
-	if !strings.Contains(rec.Body.String(), `"pluginConfig":{"gateway":{"callsPage":50},"library":{"hide":"hooks,env"}}`) {
-		t.Fatalf("boot.js: %s", rec.Body)
 	}
 }
 
@@ -379,7 +366,6 @@ func TestBuiltinSaysWhereItsSettingsAre(t *testing.T) {
 		"search":   {"models #searchList", "", ""},
 		"otel":     {"otel #otelList", "", ""},
 		"gateway":  {"network #portList", "gateway", ""},
-		"library":  {"", "library", ""},
 		"groups":   {"", "", "groups"},
 		"budget":   {"", "", "gateway"},
 		"rotation": {"", "", "providers"},

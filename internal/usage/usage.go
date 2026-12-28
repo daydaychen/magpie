@@ -453,13 +453,61 @@ func Load(since time.Time) []Record {
 type Known struct {
 	ID    string
 	Name  string   // as people know it (Claude Code); "" for its id
+	Icon  string   // its icon's name, in the page's icons
 	Names []string // its id and aliases, which a record may already carry
 	UA    []string // what its User-Agent begins with
 }
 
-// Agents lists the agents magpie knows. Package agent sets it from each
-// agent's own description, so they are listed in one place only.
+// Agents lists the agents magpie knows. The GUI sets it to KnownClients.
 var Agents func() []Known
+
+// KnownClients are the clients and agents magpie knows by their requests:
+// their ids, the names people know them by, their aliases and what their
+// User-Agent begins with.
+var knownClients = []Known{
+	{ID: "claude", Icon: "claudecode-color", Name: "Claude Code", Names: []string{"claude", "cc", "claude-code"}, UA: []string{"claude-cli", "claude-code"}},
+	{ID: "codex", Icon: "codex-color", Name: "Codex", Names: []string{"codex"}, UA: []string{"codex", "acp-extension-codex"}},
+	{ID: "gemini", Icon: "geminicli-color", Name: "Gemini CLI", Names: []string{"gemini", "gemini-cli"}, UA: []string{"geminicli", "gemini-cli"}},
+	{ID: "agy", Icon: "antigravity-color", Name: "Antigravity CLI", Names: []string{"agy", "antigravity-cli"}, UA: []string{"agy", "antigravity-cli"}},
+	{ID: "antigravity", Icon: "antigravity-color", Name: "Antigravity", Names: []string{"antigravity", "antigravity-app", "agy-app"}, UA: []string{"antigravity"}},
+	{ID: "opencode", Icon: "opencode", Name: "OpenCode", Names: []string{"opencode", "oc"}, UA: []string{"opencode"}},
+	{ID: "copilot", Icon: "githubcopilot", Name: "Copilot CLI", Names: []string{"copilot", "gh-copilot"}, UA: []string{"copilot", "github-copilot"}},
+	{ID: "cursor", Icon: "cursor", Name: "Cursor CLI", Names: []string{"cursor", "cursor-agent"}, UA: []string{"cursor"}},
+	{ID: "kimi", Icon: "kimi", Name: "Kimi Code", Names: []string{"kimi", "kimi-code", "kimi-cli"}, UA: []string{"kimicli", "kimi-code-cli"}},
+	{ID: "kimi-code-desktop", Icon: "kimi-code-desktop", Name: "Kimi Code Desktop", Names: []string{"kimi-code-desktop"}, UA: []string{"kimi-code-desktop"}},
+	{ID: "omp", Icon: "omp", Name: "omp", Names: []string{"omp", "oh-my-pi"}, UA: []string{"oh-my-pi"}},
+	{ID: "crush", Icon: "crush", Name: "Crush", Names: []string{"crush"}, UA: []string{"crush"}},
+	{ID: "droid", Icon: "factory", Name: "Droid", Names: []string{"droid", "factory", "factory-droid"}, UA: []string{"factory-cli"}},
+	{ID: "grok", Icon: "grok", Name: "Grok Build", Names: []string{"grok"}, UA: []string{"grok"}},
+	{ID: "dsh", Icon: "deepseek-color", Name: "DeepSeek Harness", Names: []string{"dsh", "deepseek-harness"}, UA: []string{"deepseek-harness"}},
+	{ID: "pi", Icon: "pi", Name: "Pi", Names: []string{"pi"}, UA: []string{"pi"}},
+	{ID: "qwen", Icon: "qwen-color", Name: "Qwen Code", Names: []string{"qwen", "qwen-code", "qwen-cli"}, UA: []string{"qwencode"}},
+	{ID: "minimax-code", Icon: "minimax-color", Name: "MiniMax Code", Names: []string{"minimax-code", "mcode"}, UA: []string{"minimaxcode"}},
+	{ID: "mimocode", Icon: "mimocode", Name: "MiMo Code", Names: []string{"mimocode", "mimo"}, UA: []string{"mimocode"}},
+	{ID: "commandcode", Icon: "commandcode", Name: "Command Code", Names: []string{"commandcode", "command-code", "cmd"}, UA: []string{"command-code", "commandcode"}},
+	{ID: "zed", Icon: "zed", Name: "Zed", Names: []string{"zed"}, UA: []string{"zed"}},
+	{ID: "devin", Icon: "devin", Name: "Devin", Names: []string{"devin"}, UA: []string{"devin"}},
+	{ID: "factory", Icon: "factory", Name: "Factory", Names: []string{"factory"}},
+	{ID: "workbuddy", Icon: "workbuddy", Name: "WorkBuddy", Names: []string{"workbuddy"}, UA: []string{"workbuddy"}},
+	{ID: "workbuddy-ai", Icon: "workbuddy", Name: "WorkBuddy AI", Names: []string{"workbuddy-ai"}, UA: []string{"workbuddy-ai"}},
+	{ID: "magpie", Icon: "magpie", Name: "magpie", Names: []string{"magpie"}, UA: []string{"magpie"}},
+	{ID: "curl", Icon: "curl", Name: "curl", Names: []string{"curl"}, UA: []string{"curl"}},
+	{ID: "lobehub", Icon: "lobehub-color", Name: "LobeHub", Names: []string{"lobehub"}, UA: []string{"lobehub"}},
+	{ID: "flowdown", Icon: "flowdown-color", Name: "FlowDown", Names: []string{"flowdown"}, UA: []string{"flowdown"}},
+	{ID: "bob", Icon: "bob-color", Name: "Bob", Names: []string{"bob"}, UA: []string{"bob/"}},
+	{ID: "dimcode", Icon: "dim-color", Name: "DimCode", Names: []string{"dimcode"}, UA: []string{"dimagent", "dimcode"}},
+	{ID: "kettu", Icon: "kettu-color", Name: "Kettu", Names: []string{"kettu"}, UA: []string{"kettu"}},
+	{ID: "raft", Icon: "generic", Name: "Raft", Names: []string{"raft"}},
+	{ID: "amp", Icon: "amp-color", Name: "Amp", Names: []string{"amp"}},
+	{ID: "catpaw", Icon: "catpaw", Name: "CatPaw", Names: []string{"catpaw"}},
+	{ID: "infinitary", Icon: "infinitary-color", Name: "Infinitary", Names: []string{"infinitary"}},
+	{ID: "proval", Icon: "proval-color", Name: "Proval", Names: []string{"proval"}, UA: []string{"proval"}},
+	{ID: "memory", Icon: "memory", Name: "Memory", Names: []string{"memory"}},
+	{ID: "hindsight", Icon: "hindsight", Name: "Hindsight", Names: []string{"hindsight", "hindsight-agent"}, UA: []string{"hindsight"}},
+}
+
+// KnownClients is the list Agents may be set to.
+func KnownClients() []Known { return knownClients }
 
 // PluginAgents lists the agents plugins add, which come and go as
 // plugins do; package agent sets it.

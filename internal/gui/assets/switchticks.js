@@ -2,8 +2,7 @@
 // Antigravity CLI editor shows: Only switch {agent}'s sign-in, agy's
 // Switch automatically under it (#1908), and Restart the Codex app.
 // renderAccounts imports this when one of them applies, so it weighs
-// nothing on the core for everyone else; so does agy's switch with Only
-// switch off (switchEntry), for switchTurningOn.
+// nothing on the core for everyone else.
 
 // switchTicks(a, p, several): the rows to put under a's account list.
 window.switchTicks = function (a, p, several) {
@@ -76,13 +75,4 @@ window.agyPickSaid = function (k) {
     : k.plugin?.length ? "The Antigravity CLI plugin's agy (pid {plugin}) is still on agy's account. magpie signs agy in to {user} once it has ended, within ten minutes"
     : "The Antigravity app is running on agy's account. magpie signs agy in to {user} once it has quit", v);
   return k.app && k.quits && !k.stillOpen ? wait + " " + t("Then, once it is idle, the Antigravity app is quit and opened again on this account.") : wait;
-};
-
-// a pick from agy's switch with Only switch off: it turns on first, asked,
-// since magpie then serves no requests on these accounts
-window.switchTurningOn = async function (a, p, user, ag) {
-  if (!await confirmAction(t("Only switch {agent}'s sign-in", ag), t("Using an account signs agy and the Antigravity app in to it. Requests on these accounts don't go through magpie."), t("Turn on"))) return;
-  if (!await accountAction("provider/switchonly", { id: p.id, switchOnly: true }, "")) return;
-  const on = switchable(a);
-  if (on?.switchOnly) switchAccountTo(a, on, user);
 };

@@ -29,7 +29,7 @@ func TestProviderInfoListsImageModels(t *testing.T) {
 	if _, err := p.Fetch(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	j := providerInfo(p, nil)
+	j := providerInfo(p)
 	if got := strings.Join(j.DrawIDs, ","); got != "gpt-image-2,flux-kontext-pro" || j.Draws != 2 || j.DrawPicks {
 		t.Fatalf("drawIds %q draws %d, vendor picks %v", got, j.Draws, j.DrawPicks)
 	}

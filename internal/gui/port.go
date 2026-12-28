@@ -8,18 +8,16 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/yetone/magpie/internal/agent"
 	"github.com/yetone/magpie/internal/gateway"
 	"github.com/yetone/magpie/internal/proc"
 	"github.com/yetone/magpie/internal/settings"
 )
 
-// portJSON is what setting the gateway's port did: the port it is on, the
-// agents whose configs were moved with it, and what one couldn't be.
+// portJSON is what setting the gateway's port did: the port it is on, and
+// what went wrong.
 type portJSON struct {
-	Port  int      `json:"port"`
-	Moved []string `json:"moved,omitempty"`
-	Error string   `json:"error,omitempty"`
+	Port  int    `json:"port"`
+	Error string `json:"error,omitempty"`
 }
 
 // portFree says whether the gateway could listen at addr: nothing else
@@ -112,8 +110,6 @@ func setPort(p int) (portJSON, error) {
 	if err := portFree(net.JoinHostPort(host, strconv.Itoa(want))); err != nil {
 		return portJSON{}, errPortBlocked(want, err)
 	}
-	// the agents reaching the gateway where it is now, to move with it
-	on := agent.OnGateway()
 	cur.Port = p
 	if err := settings.Save(cur); err != nil {
 		return portJSON{}, err
@@ -129,11 +125,5 @@ func setPort(p int) (portJSON, error) {
 		// the port it was on was taken by something else: it serves now
 		serveGateway()
 	}
-	out := portJSON{Port: want}
-	moved, err := agent.Rewire(on)
-	out.Moved = moved
-	if err != nil {
-		out.Error = err.Error()
-	}
-	return out, nil
+	return portJSON{Port: want}, nil
 }

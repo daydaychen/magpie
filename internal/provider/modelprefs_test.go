@@ -908,39 +908,6 @@ func TestUpstreamNameAsInIgnoresANameOfOnlyWhitespace(t *testing.T) {
 	}
 }
 
-// The gateway decides where a request goes, and for an account it hands to
-// the agent's own backend the model it knows is what goes out — so a wire
-// name given for one of those accounts is accepted, never sent, and read at
-// the ledger as every call through it a swap. asksOwnBackend refuses them
-// where the name is given, and the two have to be the same set: an account
-// the gateway starts serving its own way is refused a name the day it
-// lands. So the set is read out of the dispatch itself rather than kept a
-// second time beside it, which is the copy that goes on saying what the
-// dispatch stopped saying.
-func TestAsksOwnBackendAgreesWithTheGatewayDispatch(t *testing.T) {
-	d := &dispatch{t: t, seen: map[string]bool{}}
-	dispatched := d.accountBackends(filepath.Join("..", "gateway"))
-	if len(dispatched) == 0 {
-		t.Fatal("no account is read as one the gateway asks through its own backend; its dispatch is not being read")
-	}
-	for _, agent := range dispatched {
-		if !(Provider{Account: &Account{Agent: agent}}).asksOwnBackend() {
-			t.Errorf("the gateway asks a %s account through its own backend, where the model id the agent knows is what goes out, and a wire name is accepted for one of its models", agent)
-		}
-	}
-	// and nothing beyond them: an account the gateway asks over a vendor's
-	// API does send the name, so refusing one there refuses a name that
-	// would have worked
-	for _, agent := range accountIDs {
-		if slices.Contains(dispatched, agent) {
-			continue
-		}
-		if (Provider{Account: &Account{Agent: agent}}).asksOwnBackend() {
-			t.Errorf("a %s account is asked over the vendor's own API, where a wire name is sent, and one is refused for its models", agent)
-		}
-	}
-}
-
 // dispatch reads an account dispatch out of the sources it is written in:
 // which package a name is a constant of, and which constants are on their
 // way to themselves. A module's own name is the prefix every import path in

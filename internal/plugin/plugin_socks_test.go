@@ -123,7 +123,15 @@ func TestPluginSOCKSProxy(t *testing.T) {
 	// transport fails: a 502 saying "socks connect", which the gateway
 	// takes for the proxy's failure
 	for _, url := range []string{"http://vendor.invalid/v1/chat/completions", "https://vendor.invalid/v1/chat/completions"} {
-		if code, b, err := fetch(deadSOCKS, url); err != nil || code != 502 || !strings.HasPrefix(b, "socks connect tcp 127.0.0.1:") {
+		code, b, err := fetch(deadSOCKS, url)
+		if err != nil {
+			// newer Go returns the transport's error itself
+			if !strings.Contains(err.Error(), "socks connect tcp 127.0.0.1:") {
+				t.Fatalf("%s through a SOCKS proxy that is down: %q, %v", url, b, err)
+			}
+			continue
+		}
+		if code != 502 || !strings.Contains(b, "socks connect tcp 127.0.0.1:") {
 			t.Fatalf("%s through a SOCKS proxy that is down: %d %q, %v", url, code, b, err)
 		}
 	}

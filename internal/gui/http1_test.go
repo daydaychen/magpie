@@ -33,7 +33,7 @@ func TestProviderSaveHTTP1(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if info := providerInfo(*p, nil); info.HTTP1 != p.HTTP1 {
+		if info := providerInfo(*p); info.HTTP1 != p.HTTP1 {
 			t.Fatalf("the editor is shown %v, saved %v", info.HTTP1, p.HTTP1)
 		}
 		return p.HTTP1

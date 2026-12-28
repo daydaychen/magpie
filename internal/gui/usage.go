@@ -2,7 +2,6 @@ package gui
 
 import (
 	"bytes"
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -14,7 +13,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/yetone/magpie/internal/agent"
 	"github.com/yetone/magpie/internal/edit"
 	"github.com/yetone/magpie/internal/gateway"
 	"github.com/yetone/magpie/internal/provider"
@@ -41,10 +39,15 @@ var (
 )
 
 func init() {
+	usage.Agents = usage.KnownClients
 	usageapi.Clients = func() []usageapi.Client {
 		var out []usageapi.Client
-		for _, a := range agent.Looks() {
-			out = append(out, usageapi.Client{ID: a.ID, Name: a.Name, Icon: a.Icon})
+		for _, a := range usage.Agents() {
+			name := a.Name
+			if name == "" {
+				name = a.ID
+			}
+			out = append(out, usageapi.Client{ID: a.ID, Name: name, Icon: a.Icon})
 		}
 		return out
 	}
@@ -90,13 +93,9 @@ type contentJSON struct {
 // what was said in each request (sessions.ContentAgents), as the pages
 // name them.
 func contentReaders() []string {
-	names := map[string]string{}
-	for _, a := range agent.Looks() {
-		names[a.ID] = a.Name
-	}
 	var out []string
 	for _, id := range sessions.ContentAgents() {
-		out = append(out, cmp.Or(names[id], id))
+		out = append(out, id)
 	}
 	return out
 }

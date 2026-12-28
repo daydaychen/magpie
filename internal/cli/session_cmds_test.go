@@ -27,7 +27,6 @@ func TestSessionCommandsSkipStartUp(t *testing.T) {
 	for _, args := range [][]string{
 		{"mcp", "image"},
 		{"mcp", "nope"},
-		{"claude-mcp-helper"},
 		{"statusline"},
 	} {
 		_ = run(args)

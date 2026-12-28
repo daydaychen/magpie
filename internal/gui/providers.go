@@ -17,7 +17,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/yetone/magpie/internal/agent"
 	"github.com/yetone/magpie/internal/catalog"
 	"github.com/yetone/magpie/internal/egress"
 	"github.com/yetone/magpie/internal/gateway"
@@ -511,7 +510,7 @@ type providerJSON struct {
 	AgyWait *provider.AgyWait `json:"agyWait,omitempty"`
 	// Self: a Remote magpie that turned out to be this magpie (sync
 	// brought it from the computer that uses this one), left out of
-	Self     bool `json:"self,omitempty"`
+	Self bool `json:"self,omitempty"`
 	// ThisDevice: kept on this computer, out of sync (provider.Provider.ThisDevice)
 	ThisDevice bool `json:"thisDevice,omitempty"`
 	// LibraryMCP: a Remote magpie whose router is a Library server, or
@@ -775,20 +774,6 @@ type accountJSON struct {
 	provider.AgySignIn
 }
 
-// agentNamed is agent.Find among the agents built once for the request
-// (provider.Held). Each account's row named its agent, and Find built all
-// of them again for it: with the owner's config 58 MB of the 1.4 GB a
-// magpie allocated over 20 window polls.
-func agentNamed(q string) (*agent.Agent, error) {
-	return agent.FindIn(heldAgents(), q)
-}
-
-// heldAgents is agent.All, built once while a request holds it: the
-// Providers page, the state and the drift each looked at a list of their
-// own beside the one accountLabel looks names up in, every agent built
-// again (~0.2 MB a poll with real accounts). Shared, so read only.
-func heldAgents() []*agent.Agent { return provider.Held("agent.All", agent.All) }
-
 // accountLabel is the name and logo an account is shown with: its agent's,
 // the subscription's for one no agent magpie configures, and a plugin's
 // provider's for a plugin's sign-in, whose agent is "plugin" (#694 listed a
@@ -808,8 +793,8 @@ func accountLabel(p provider.Provider) (name, icon string) {
 	} else if a.Agent == provider.ChatGPTAPIID {
 		// a ChatGPT plan through OpenAI's API, not Codex's backend
 		name, icon = "ChatGPT API", "openai"
-	} else if ag, err := agentNamed(a.Agent); err == nil {
-		name, icon = ag.Name, ag.Icon
+	} else if n := usage.AgentName(a.Agent); n != "" && n != a.Agent {
+		name = n
 	} else if a.Agent == "cursor" {
 		// a Cursor subscription is served by the gateway, not an agent magpie configures
 		name, icon = "Cursor CLI", "cursor"
@@ -996,8 +981,8 @@ type excludedJSON struct {
 type providersJSON struct {
 	Providers []providerJSON `json:"providers"`
 	Presets   []presetJSON   `json:"presets"`
-	Excluded       []excludedJSON      `json:"excluded"` // sign-ins magpie found but will not share
-	Gateway        gatewayJSON         `json:"gateway"`
+	Excluded  []excludedJSON `json:"excluded"` // sign-ins magpie found but will not share
+	Gateway   gatewayJSON    `json:"gateway"`
 	// Deciders are the decision models magpie offers, as a routing
 	// group's pickers offer them (deciderRefs): a model's Effort is
 	// decided by one of them
@@ -1048,9 +1033,6 @@ type providersJSON struct {
 	// them did, account by account
 	AgyMove  []string                   `json:"agyMove,omitempty"`
 	AgyMoved []provider.ImportedAccount `json:"agyMoved,omitempty"`
-	// Moved is the agents the change moved off models it stopped serving
-	// (agent.Reseat), for the page to say so.
-	Moved []agent.Move `json:"moved,omitempty"`
 	// AgyPick is what became of a pick of agy's account something running
 	// held back: made around the idle Antigravity app, or kept to be made
 	// once it has finished (provider.SwitchLoginHow)
@@ -1082,75 +1064,6 @@ type unremovedJSON struct {
 	Error string `json:"error"`
 }
 
-// agentModel is the model an agent is on, as magpie's catalog names it.
-func agentModel(a *agent.Agent) string {
-	if len(a.Fields) == 0 {
-		return ""
-	}
-	return strings.TrimPrefix(a.Fields[0].Get(), "magpie/")
-}
-
-// agentUse is what an agent is on now: read once for the page, not again
-// for each provider (reading it may ask the agent itself, as Alma's does).
-type agentUse struct {
-	*agent.Agent
-	pid, model string
-	group      provider.Group
-	members    []provider.Member
-	inGroup    bool
-	// off is the agent's own model list's picks (provider.PicksOff), nil
-	// when it leaves nothing out, or another agent sharing its list (a WSL
-	// one, an omp profile) says it already. The models turned off for
-	// every agent on the Gateway page aren't among them: each agent would
-	// name each one, so the editor's line would list every agent
-	off func(id string) bool
-}
-
-func agentUses(agents []*agent.Agent, findGroup func(string) (provider.Group, []provider.Member, bool)) []agentUse {
-	out := make([]agentUse, 0, len(agents))
-	lists := map[string]bool{}
-	for _, a := range agents {
-		u := agentUse{Agent: a}
-		if id := a.ListsFor(); !lists[id] {
-			lists[id] = true
-			if _, only := provider.PickedModels(id); only || len(provider.HiddenModels(id)) > 0 {
-				u.off = provider.PicksOff(id)
-			}
-		}
-		v := agentModel(a)
-		if provider.IsGroupRef(v) {
-			u.group, u.members, u.inGroup = findGroup(v)
-		} else if pid, model, ok := strings.Cut(v, "/"); ok {
-			if _, err := provider.Find(pid); err == nil {
-				u.pid, u.model = pid, model
-			}
-		}
-		out = append(out, u)
-	}
-	return out
-}
-
-// groupsOnce is find with each group's members found once: every agent
-// on a group, and the gateway's list after them, asked for the same
-// group's again, a Member over a kilobyte each (8 MB of forty polls of
-// the Providers page with real accounts). The page only reads them.
-func groupsOnce(find func(string) (provider.Group, []provider.Member, bool)) func(string) (provider.Group, []provider.Member, bool) {
-	type found struct {
-		g  provider.Group
-		ms []provider.Member
-		ok bool
-	}
-	seen := map[string]found{}
-	return func(id string) (provider.Group, []provider.Member, bool) {
-		if f, ok := seen[id]; ok {
-			return f.g, f.ms, f.ok
-		}
-		g, ms, ok := find(id)
-		seen[id] = found{g, ms, ok}
-		return g, ms, ok
-	}
-}
-
 // presetOwnClient says a provider added from pr goes as a client of its
 // vendor's own (provider.OwnClient): OpenCode's, Cline's, Kilo's, another
 // magpie.
@@ -1158,45 +1071,25 @@ func presetOwnClient(pr provider.PresetDef) bool {
 	return provider.Provider{Preset: pr.ID, Chat: pr.Chat, Responses: pr.Responses, Anthropic: pr.Anthropic}.OwnClient()
 }
 
-// desktopNumbers are the numbers Claude Desktop's menu says beside the
-// models it names after its own catalog (gateway.DesktopNumber), by
-// "provider/model": none when Claude Desktop isn't installed, and only for
-// the models it is shown (provider.CatalogFor), so no other chip carries
-// a number nothing shows (#2578).
-func desktopNumbers(agents []agentUse) map[string]string {
-	if !slices.ContainsFunc(agents, func(u agentUse) bool { return u.Agent != nil && u.ID == "claude-desktop" }) {
-		return nil
-	}
-	shown, _ := provider.CatalogFor("claude-desktop")
-	out := map[string]string{}
-	for _, e := range shown {
-		if n := gateway.DesktopNumber(e); n != "" {
-			out[e.ID] = n
-		}
-	}
-	return out
-}
-
 // markAgyOn is provider.MarkAgyOn, which a test replaces: it reads agy's
 // keyring.
 var markAgyOn = provider.MarkAgyOn
 
-func providerInfo(p provider.Provider, agents []agentUse) providerJSON {
-	return providerInfoWith(p, p.Listing(), agents, desktopNumbers(agents))
+func providerInfo(p provider.Provider) providerJSON {
+	return providerInfoWith(p, p.Listing())
 }
 
-// providerInfoWith is providerInfo with the Claude Desktop numbers read
-// once for the whole list (desktopNumbers), and the provider's models
-// given: the vendor's list read once for the picks, what is exposed and
-// the newest of each family, as each read builds it whole.
-func providerInfoWith(p provider.Provider, ls provider.Listing, agents []agentUse, desktop map[string]string) providerJSON {
+// providerInfoWith is providerInfo with the provider's models given: the
+// vendor's list read once for the picks, what is exposed and the newest of
+// each family, as each read builds it whole.
+func providerInfoWith(p provider.Provider, ls provider.Listing) providerJSON {
 	avail := ls.Available
 	out := providerJSON{
 		ID: p.ID, Name: p.Name, Icon: p.Icon, IconFrom: p.IconFrom, Preset: p.Preset, Host: p.Host(),
 		Chat: p.Chat, Responses: p.Responses, Anthropic: p.Anthropic, Gemini: p.Gemini, Decide: p.Decide, BaseAPI: p.BaseAPI, ModelTest: p.ModelTest(), TestsAs: p.TestClients(), TestPicks: p.TestPicks(), DecideTest: p.AsksDecideModels(), MarksKinds: p.MarksKinds(),
 		Catalog: p.Catalog, Website: p.Website, KeysURL: p.KeysURL,
 		Proxy: p.Proxy, AccountProxies: p.AccountProxies, AccountModels: p.AccountModels, AccountCaps: p.AccountCaps, AccountWindowCaps: p.AccountWindowCaps, AccountWindowAmounts: p.AccountWindowAmounts, AccountNames: p.AccountNames, Headers: p.Headers, ExtraBody: p.ExtraBody, ReplyHeaders: p.ReplyHeaders, PassHeaders: p.PassHeaders, Searches: p.Searches, Cline: p.ClinePinnable(), PinUpstream: p.PinUpstream, Unredacted: p.Unredacted, CountFree: p.CountFree, Billing: p.Billing, BillingKind: p.BillingKind(), InsecureTLS: p.InsecureTLS, TakesInsecureTLS: p.TakesInsecureTLS(), HTTP1: p.HTTP1, TakesHTTP1: p.TakesHTTP1(), ClientCert: tilde(p.ClientCert), ClientKey: tilde(p.ClientKey), ServerCA: tilde(p.ServerCA), TakesClientCert: p.TakesClientCert(), ServerPin: p.ServerPin, TakesServerPin: p.TakesServerPin(), Resolve: p.Resolve, TakesResolve: p.TakesResolve(), Socket: p.Socket, TakesSocket: p.TakesSocket(), LimitRestOff: p.LimitRestOff, TakesLimitRestOff: p.TakesLimitRestOff(), ImageFilesOff: p.ImageFilesOff, TakesImageFiles: p.TakesImageFiles(), Flex: p.Flex, TakesFlex: p.TakesFlex(), TakesCheckin: provider.RelayCheckinTakes(p), NativeCompaction: p.NativeCompaction, CarriesCompaction: p.CarriesCompaction(), PassUserAgent: !p.MagpieUserAgent, OwnClient: p.OwnClient(), PassErrors: p.PassErrors, TakesPassErrors: p.TakesPassErrors(), StreamOff: p.StreamOff, AuthHeader: p.AuthHeader, BothAuth: p.BothAuth(), BalanceURL: p.BalanceURL, BalancePath: p.BalancePath, BalanceMethod: p.BalanceMethod, QuotaGroups: p.QuotaGroups, NoBalanceProbe: p.NoBalanceProbe, ModelsURL: p.ModelsURL, MediaURL: p.MediaURL, MediaAPI: p.MediaAPI, ListOff: p.ListsOff(), TakesListOff: p.Account == nil && !p.IsPlugin() && !p.DecideOnly(), TakesModelHeaders: p.Account == nil, PicksUpstream: p.PicksUpstream(), DecideAPIKind: p.DecideAPIKind(),
-		Ready: p.Ready(), Chosen: p.PicksOf(avail), Agents: make([]providerAgent, 0, len(agents)),
+		Ready: p.Ready(), Chosen: p.PicksOf(avail), Agents: []providerAgent{},
 		Fallback: p.Fallback, Routing: p.Routing, Sink: p.Sink, UseFirst: p.UseFirst, NoStandIn: p.NoStandIn, Affinity: p.Affinity, KeepLogin: p.KeepLogin, KeepLoginAs: p.KeepLoginAs, SwitchOnly: p.SwitchOnly, RestartApp: p.RestartApp, AutoSwitch: p.AutoSwitchOn(), ThisDevice: p.ThisDevice, CapStop: p.CapStop, CapCareful: p.CapCareful, Unlisted: p.Unlisted, NoModels: p.ServesNone(), BestInFamily: p.BestInFamily && len(p.Models) == 0 && !p.NoModels, FreeOnly: p.FreeOnly && len(p.Models) == 0 && !p.NoModels, Off: p.Off, Contexts: p.Contexts,
 		MaxConcurrency: p.MaxConcurrency, PluginConcurrency: p.PluginConcurrency(), MaxAccounts: p.MaxAccounts, PluginAccounts: p.PluginAtOnce(), PriceRate: p.PriceRate, KeyPriceRates: p.KeyPriceRates, TopUpRate: p.TopUpRate, RateReadHours: p.RateReadHours, KeyGroupRates: keyGroupRatesOf(p), KeyRateFactors: p.KeyRateFactors, EndpointPriceRates: p.EndpointPriceRates, RateEndpoints: rateEndpointsOf(p), AgentAccounts: p.AgentAccounts,
 		RateWindows: p.RateWindows, RateNow: rateNowOf(p, time.Now()),
@@ -1568,7 +1461,6 @@ func providerInfoWith(p provider.Provider, ls provider.Listing, agents []agentUs
 		if j.ListedOutput == j.Output {
 			j.ListedOutput = 0
 		}
-		j.Desktop = desktop[ref]
 		j.Disabled = disabled(p.ID, m.ID)
 		if mp, ok := held.ModelPrices[ref]; ok {
 			if pr, bad := mp.Price(); bad == "" {
@@ -1724,25 +1616,6 @@ func providerInfoWith(p provider.Provider, ls provider.Listing, agents []agentUs
 		out.Fetched = &t
 	}
 	out.ListError = p.ListError()
-	for _, a := range agents {
-		pa := providerAgent{ID: a.ID, Name: a.Name, Icon: a.Icon, Current: a.pid == p.ID, Model: a.model}
-		if a.inGroup {
-			for _, m := range a.members {
-				if m.Provider.ID == p.ID {
-					pa.Current, pa.Model, pa.Group = true, m.Model, a.group.Name
-					break
-				}
-			}
-		}
-		if a.off != nil {
-			for i, m := range out.Models {
-				if a.off(refs[i]) {
-					pa.Hides = append(pa.Hides, m.ID)
-				}
-			}
-		}
-		out.Agents = append(out.Agents, pa)
-	}
 	return out
 }
 
@@ -1844,7 +1717,6 @@ func providersState() providersJSON {
 	// models, not magpie's own list of them (#204): asked behind the page,
 	// which is told so and asks again, never waited for (#541)
 	provider.FetchNewBehind(8 * time.Second)
-	agents := agent.DetectedIn(heldAgents())
 	s := providersJSON{Providers: []providerJSON{}, Presets: []presetJSON{}, Excluded: []excludedJSON{}}
 	s.OnPlugins = provider.OnPlugins()
 	s.Movable = provider.MovableIDs()
@@ -1889,15 +1761,11 @@ func providersState() providersJSON {
 			// a removed account as its row was named: a plugin's by the
 			// provider it signs in to, not its agent "plugin" (#694)
 			e.Name, e.Icon = accountLabel(p)
-		} else if a, err := agentNamed(x.Agent); err == nil {
-			e.Name, e.Icon = a.Name, a.Icon
 		}
 		s.Excluded = append(s.Excluded, e)
 	}
-	findGroup := groupsOnce(provider.GroupFinder())
 	s.Deciders = deciderRefs(nil)
-	uses := agentUses(agents, findGroup)
-	desktop := desktopNumbers(uses)
+	findGroup := provider.GroupFinder()
 	have := map[string]bool{}
 	all := provider.All()
 	// both lists made once at their size: each grown by append was 6 MB of
@@ -1908,7 +1776,7 @@ func providersState() providersJSON {
 	for _, p := range all {
 		// a preset is added once any provider is its, whatever its id
 		have[p.ID], have[p.Preset] = true, true
-		info := providerInfoWith(p, provider.KeptListing(p), uses, desktop)
+		info := providerInfoWith(p, provider.KeptListing(p))
 		s.Providers = append(s.Providers, info)
 	}
 	for _, pr := range presets {
@@ -2018,15 +1886,10 @@ func moveContext(r *http.Request) (context.Context, context.CancelFunc) {
 // mailto: link and no other
 const sponsorMail = "mailto:yetoneful@gmail.com?subject=Sponsoring%20magpie"
 
-// appLink hands an app's import link over once something here opens it
-// (agent.OpenAppLink); tests stand in for the system's answer.
-var appLink = agent.OpenAppLink
-
 func providerRoutes(mux *http.ServeMux, w Windows) {
 	pluginRoutes(mux, w)
 	traceRoutes(mux)
 	contextRoutesAPI(mux)
-	tuneRoutes(mux)
 	groupRoutes(mux)
 	localHostsRoutes(mux)
 	catalogModelsRoutes(mux)
@@ -2164,7 +2027,8 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 			return
 		}
 		var unremoved []unremovedJSON
-		moved, err := agent.Reseat(func() error {
+		var err error
+		{
 			var first error
 			for _, id := range ids {
 				if err := provider.Delete(id); err != nil {
@@ -2173,16 +2037,15 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 				}
 			}
 			if len(unremoved) == len(ids) {
-				return first
+				err = first
 			}
-			return nil
-		})
+		}
 		if err != nil {
 			fail(rw, err)
 			return
 		}
 		st := providersState()
-		st.Moved, st.Unremoved = moved, unremoved
+		st.Unremoved = unremoved
 		writeJSON(rw, st)
 		keepProviders(st) // as a provider action's: the panel's switch draws it
 	})
@@ -2580,7 +2443,6 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 		if req.AuthHeader != nil {
 			in.AuthHeader = *req.AuthHeader
 		}
-		var moved []agent.Move
 		var agyMoved []provider.ImportedAccount
 		var placed string // the name of the region a saved provider was moved to, its key being that place's
 		switch r.PathValue("action") {
@@ -2598,8 +2460,7 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 			// (noting_ever on X: deep-model unticked, and the move failed
 			// on it all the same)
 			if in.Models != nil && !in.NoModels {
-				var err error
-				if moved, err = agent.Reseat(func() error { return provider.SetModels(in.ID, in.Models) }); err != nil {
+				if err := provider.SetModels(in.ID, in.Models); err != nil {
 					fail(rw, err)
 					return
 				}
@@ -3249,7 +3110,7 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 					return
 				}
 				if rename {
-					if _, err := agent.RenameProvider(in.ID, to); err != nil {
+					if err := provider.Rename(in.ID, to); err != nil {
 						fail(rw, err)
 						return
 					}
@@ -3373,15 +3234,10 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 				return
 			}
 		case "arrange":
-			// Promoting the first row is the same account switch as Make first:
-			// keep the agents' catalogs in sync with the new primary sign-in.
-			var err error
-			moved, err = agent.Reseat(func() error { return provider.SetAccountOrder(in.ID, req.AccountOrder) })
-			if err != nil {
+			if err := provider.SetAccountOrder(in.ID, req.AccountOrder); err != nil {
 				fail(rw, err)
 				return
 			}
-			agent.SyncCatalogSoon()
 		case "accountmodels":
 			if err := provider.SetAccountModels(in.ID, req.Account, req.Allow, req.Offered...); err != nil {
 				fail(rw, err)
@@ -3493,14 +3349,9 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 				return
 			}
 		case "off", "on":
-			// switched off, it stays with its keys, but agents are given
-			// none of its models; the files they keep them in follow,
-			// through catalog.Changed, and the agents on one of its models
-			// are moved to another
-			var err error
-			if moved, err = agent.Reseat(func() error {
-				return provider.SetOff(in.ID, r.PathValue("action") == "off")
-			}); err != nil {
+			// switched off, it stays with its keys, but none of its models
+			// is served
+			if err := provider.SetOff(in.ID, r.PathValue("action") == "off"); err != nil {
 				fail(rw, err)
 				return
 			}
@@ -3509,18 +3360,15 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 			// Codex or Claude Code stays signed in to the first account, or
 			// to one of the user's choosing (keepLoginAs), which signs it in
 			// to that one now, and back to the first when let go (#524)
-			var err error
-			moved, err = agent.Reseat(func() error {
+			if err := func() error {
 				if in.KeepLogin && in.KeepLoginAs != "" {
 					return provider.SetKeepLoginAs(in.ID, in.KeepLoginAs)
 				}
 				return provider.SetKeepLogin(in.ID, in.KeepLogin)
-			})
-			if err != nil {
+			}(); err != nil {
 				fail(rw, err)
 				return
 			}
-			agent.SyncCatalogSoon()
 		case "switchonly":
 			// magpie only switches Codex's own sign-in, its requests going
 			// straight to OpenAI, or routes them for failover again
@@ -3529,7 +3377,6 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 				fail(rw, err)
 				return
 			}
-			agent.SyncCatalogSoon()
 		case "restartapp":
 			// the Codex app's app-server restarted for an account change
 			// magpie makes by itself, or left be (atom0964 on Discord)
@@ -3591,8 +3438,7 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 				return
 			}
 		case "delete":
-			var err error
-			if moved, err = agent.Reseat(func() error { return provider.Delete(in.ID) }); err != nil {
+			if err := provider.Delete(in.ID); err != nil {
 				fail(rw, err)
 				return
 			}
@@ -3635,7 +3481,7 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 			writeJSON(rw, struct {
 				Results  []provider.Result `json:"results"`
 				Provider providerJSON      `json:"provider"`
-			}{p.Test(ctx), providerInfo(saved, agentUses(agent.Detected(), provider.GroupFinder()))})
+			}{p.Test(ctx), providerInfo(saved)})
 			return
 		case "detect":
 			// which APIs answer at the URL typed (Model, or one from the
@@ -3881,14 +3727,13 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 				// before it, none on a first fetch (chen on Discord)
 				Change   *provider.ListChange `json:"change,omitempty"`
 				Provider providerJSON         `json:"provider"`
-			}{fetchedCount(*p, len(ms)), dropped, p.ListChangeSince(before, had), providerInfo(*p, agentUses(agent.Detected(), provider.GroupFinder()))})
+			}{fetchedCount(*p, len(ms)), dropped, p.ListChangeSince(before, had), providerInfo(*p)})
 			return
 		default:
 			http.NotFound(rw, r)
 			return
 		}
 		st := providersState()
-		st.Moved = moved
 		st.AgyMoved = agyMoved
 		st.Placed = placed
 		writeJSON(rw, st)
@@ -3956,18 +3801,11 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 			http.NotFound(rw, r)
 			return
 		}
-		// the last account signed out or off takes the sign-in's models
-		// away: the agents on them are moved to others
-		moved, err := agent.Reseat(change)
-		if err != nil {
+		if err := change(); err != nil {
 			fail(rw, err)
 			return
 		}
-		// an agent on its own models goes through magpie while more of
-		// its accounts are on, and straight to its vendor again once not
-		agent.SyncCatalogSoon()
 		st := providersState()
-		st.Moved = moved
 		st.AgyPick = agyPick
 		writeJSON(rw, st)
 		st.AgyPick = nil  // this answer's alone
@@ -3986,43 +3824,17 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 				fail(rw, err)
 				return
 			}
-			agent.CodexDaemonRestarted()
 		case "dismiss":
 			provider.DismissCodexDaemon()
 		case "dismiss-app":
 			provider.DismissCodexApp()
 		case "dismiss-projects":
 			provider.DismissCodexAppProjects()
-		case "restart-app":
-			// the Codex app left on the account before: its app-server
-			// restarted now, after the user said yes (nb5p_hQ on X)
-			ctx, cancel := context.WithTimeout(r.Context(), 2*time.Minute)
-			defer cancel()
-			if err := agent.RestartSwitchedCodexApp(ctx); err != nil {
-				fail(rw, err)
-				return
-			}
 		default:
 			http.NotFound(rw, r)
 			return
 		}
 		writeProvidersJSON(rw, providersState())
-	})
-	// The Codex desktop app left on the model list before a change (the
-	// Agents row's Restart): quit it and open it again.
-	mux.HandleFunc("POST /api/codex/app/reopen", func(rw http.ResponseWriter, r *http.Request) {
-		var in struct{ Bundle string }
-		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-			fail(rw, err)
-			return
-		}
-		ctx, cancel := context.WithTimeout(r.Context(), time.Minute)
-		defer cancel()
-		if err := agent.ReopenCodexApp(ctx, in.Bundle); err != nil {
-			fail(rw, err)
-			return
-		}
-		writeJSON(rw, map[string]bool{"ok": true})
 	})
 	// A provider's several keys: add one, put one in use, name or remove it.
 	mux.HandleFunc("POST /api/keys/{action}", func(rw http.ResponseWriter, r *http.Request) {
@@ -4049,7 +3861,6 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 			return
 		}
 		var err error
-		var moved []agent.Move
 		// the keys it had, so a key added is asked for its own models
 		// (PrefillNewKeys)
 		var held map[string]map[string]bool
@@ -4074,10 +3885,10 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 			err = provider.UseKey(in.ID, in.Ref)
 		case "remove":
 			// the last key gone, or off, takes the provider's models away
-			moved, err = agent.Reseat(func() error { return provider.RemoveKey(in.ID, in.Ref) })
+			err = provider.RemoveKey(in.ID, in.Ref)
 		case "remove-many":
 			// the keys picked in a long list, or every dead one, at once
-			moved, err = agent.Reseat(func() (err error) { removed, err = provider.RemoveKeys(in.ID, in.Refs); return err })
+			removed, err = provider.RemoveKeys(in.ID, in.Refs)
 		case "rename":
 			err = provider.RenameKey(in.ID, in.Ref, in.Name)
 		case "replace":
@@ -4092,12 +3903,11 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 			// account's (key_access_key.go)
 			err = provider.SetKeyAccessKey(in.ID, in.Ref, in.AccessKeyID, in.Secret, in.Clear)
 		case "on", "off":
-			moved, err = agent.Reseat(func() error {
-				if r.PathValue("action") == "off" && in.Hours > 0 {
-					return provider.SetKeyOffFor(in.ID, in.Ref, time.Now().Add(time.Duration(in.Hours*float64(time.Hour))))
-				}
-				return provider.SetKeyOn(in.ID, in.Ref, r.PathValue("action") == "on")
-			})
+			if r.PathValue("action") == "off" && in.Hours > 0 {
+				err = provider.SetKeyOffFor(in.ID, in.Ref, time.Now().Add(time.Duration(in.Hours*float64(time.Hour))))
+			} else {
+				err = provider.SetKeyOn(in.ID, in.Ref, r.PathValue("action") == "on")
+			}
 		default:
 			http.NotFound(rw, r)
 			return
@@ -4125,7 +3935,7 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 			}
 		}
 		st := providersState()
-		st.Moved, st.Added, st.Had, st.Removed = moved, added, had, removed
+		st.Added, st.Had, st.Removed = added, had, removed
 		writeJSON(rw, st)
 	})
 	// Adding a subscription: magpie opens the vendor's sign-in in the
@@ -4258,7 +4068,6 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 			}
 			res = append(res, more...)
 		}
-		agent.SyncCatalogSoon()
 		writeJSON(rw, struct {
 			Results   []provider.ImportedAccount `json:"results"`
 			Providers providersJSON              `json:"providers"`
@@ -4525,22 +4334,9 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 		// and System Settings' Login Items, where Open at login is allowed
 		// again: that one pane, not System Settings' scheme at large; and
 		// the Add sheet's "Become a sponsor", that one address, not mailto:
-		if in.URL == sponsorMail || strings.HasPrefix(in.URL, "https://") || strings.HasPrefix(in.URL, "http://") || strings.HasPrefix(in.URL, agent.CindyScheme) || strings.HasPrefix(in.URL, agent.LodyScheme) || strings.HasPrefix(in.URL, agent.AionUiScheme) || strings.HasPrefix(in.URL, agent.CherryStudioScheme) {
-			open := w.OpenURL
-			// an app's import link is handed over only when something
-			// here opens it: the system says nothing when nothing does,
-			// and Add magpie did nothing at all (sungt, 10-29)
-			app := func(u string) error { return appLink(u, w.OpenURL) }
-			switch {
-			case strings.HasPrefix(in.URL, agent.LodyScheme):
-				// Lody on Linux is run with the link, which xdg-open
-				// turned away (agent.OpenLody)
-				open = func(u string) error { return agent.OpenLody(u, app) }
-			case strings.HasPrefix(in.URL, agent.CindyScheme), strings.HasPrefix(in.URL, agent.AionUiScheme), strings.HasPrefix(in.URL, agent.CherryStudioScheme):
-				open = app
-			}
+		if in.URL == sponsorMail || strings.HasPrefix(in.URL, "https://") || strings.HasPrefix(in.URL, "http://") {
 			// Open again on a sign-in says why it didn't open (#2043)
-			if err := open(in.URL); err != nil {
+			if err := w.OpenURL(in.URL); err != nil {
 				fail(rw, err)
 				return
 			}
@@ -4559,17 +4355,12 @@ func forgetSelectedLogins(rw http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var results []provider.LoginRemoval
-	moved, err := agent.Reseat(func() (err error) {
-		results, err = provider.ForgetSelectedLogins(in.Agent, in.Users)
-		return err
-	})
+	results, err := provider.ForgetSelectedLogins(in.Agent, in.Users)
 	if err != nil {
 		fail(rw, err)
 		return
 	}
-	agent.SyncCatalogSoon()
 	st := providersState()
-	st.Moved = moved
 	writeJSON(rw, struct {
 		Providers providersJSON           `json:"providers"`
 		Results   []provider.LoginRemoval `json:"results"`

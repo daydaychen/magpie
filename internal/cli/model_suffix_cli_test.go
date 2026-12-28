@@ -42,28 +42,6 @@ func TestModelSuffixCmd(t *testing.T) {
 	}
 }
 
-// magpie model suffix pi off gives Pi its own Provider in model names,
-// over every agent's (KillTry27355 on X); every gives it back. Every
-// agent's is left as it was, and a word it doesn't know is refused.
-func TestModelSuffixAgentCmd(t *testing.T) {
-	groupsHome(t)
-	catalog.Changed = nil
-	for _, args := range [][]string{{"suffix", "pi"}, {"suffix", "pi", "off"}, {"suffix", "pi"}} {
-		if err := modelCmd(args); err != nil {
-			t.Fatal(args, err)
-		}
-	}
-	if provider.SuffixModeFor("pi") != provider.SuffixOff || provider.SuffixMode() != provider.SuffixOn || settings.Load().PlainNames {
-		t.Fatalf("pi %q, every %q", provider.SuffixModeFor("pi"), provider.SuffixMode())
-	}
-	if err := modelCmd([]string{"suffix", "pi", "every"}); err != nil || provider.AgentSuffix("pi") != "" {
-		t.Fatal(err, provider.AgentSuffix("pi"))
-	}
-	if err := modelCmd([]string{"suffix", "pi", "maybe"}); err == nil {
-		t.Fatal("took maybe")
-	}
-}
-
 // magpie model suffix id names each model by its id (#8645), over the
 // mode it was set from, which on gives back; an agent takes it alone too.
 func TestModelSuffixIDCmd(t *testing.T) {
@@ -79,9 +57,6 @@ func TestModelSuffixIDCmd(t *testing.T) {
 	}
 	if err := modelCmd([]string{"suffix", "on"}); err != nil || provider.SuffixMode() != provider.SuffixOn || settings.Load().IDNames {
 		t.Fatal(err, provider.SuffixMode())
-	}
-	if err := modelCmd([]string{"suffix", "pi", "id"}); err != nil || provider.AgentSuffix("pi") != provider.SuffixID || provider.SuffixMode() != provider.SuffixOn {
-		t.Fatal(err, provider.AgentSuffix("pi"), provider.SuffixMode())
 	}
 }
 
@@ -101,8 +76,5 @@ func TestModelSuffixFirstCmd(t *testing.T) {
 	}
 	if err := modelCmd([]string{"suffix", "on"}); err != nil || provider.SuffixMode() != provider.SuffixOn || settings.Load().ProviderFirst {
 		t.Fatal(err, provider.SuffixMode())
-	}
-	if err := modelCmd([]string{"suffix", "pi", "first"}); err != nil || provider.AgentSuffix("pi") != provider.SuffixFirst || provider.SuffixMode() != provider.SuffixOn {
-		t.Fatal(err, provider.AgentSuffix("pi"), provider.SuffixMode())
 	}
 }

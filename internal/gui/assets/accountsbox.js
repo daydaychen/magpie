@@ -229,5 +229,5 @@ async function removePicked(p, pick, rows, list, sync) {
   if (draft === pick.editor && picking !== pick) document.querySelector(".editor .login-pick-start")?.focus(NO_SCROLL);
   if (failures.length && picking !== pick) status(failures.map(removalFailure).join(" · "), "warn");
   else if (n) saidMoved(t(n === 1 ? "1 account removed" : "{n} accounts removed", { n }));
-  try { state = await api("state"); renderAgents(); } catch (e) { statusErr(e); }
+  try { state = await api("state"); } catch (e) { statusErr(e); }
 }

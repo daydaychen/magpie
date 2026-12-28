@@ -55,7 +55,7 @@ func TestAccountArrangeRouteAndEditorSave(t *testing.T) {
 	if err != nil || !reflect.DeepEqual([]string{provider.KeyID(got.Key), provider.KeyID(got.Keys[0].Key)}, order) {
 		t.Fatalf("lost order: %v", err)
 	}
-	info := providerInfo(*got, nil)
+	info := providerInfo(*got)
 	if info.KeyList[0].ID != order[0] || !info.KeyList[0].Active {
 		t.Fatal("displayed first key does not match routing")
 	}

@@ -11,7 +11,6 @@ window.panelFirstOpen = async function open(b, qs, f) {
   const s = panelAccts?.last && await api("providers").catch(() => null);
   if (s) {
     panelAccts = s;
-    renderAgents();
     renderPanelQuota(true);
     const again = [...document.querySelectorAll("#panelQuota .pq-pick")].find((x) => x.closest(".pq-group")?.dataset.provider === qs[0].provider);
     return again?.click();

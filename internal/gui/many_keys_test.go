@@ -32,9 +32,9 @@ func TestProviderInfoListsKeysOnce(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		providerInfo(*q, nil)
+		providerInfo(*q)
 		before := provider.KeysListed()
-		info := providerInfo(*q, nil)
+		info := providerInfo(*q)
 		if len(info.KeyList) != n+1 {
 			t.Errorf("%d keys listed, want %d", len(info.KeyList), n+1)
 		}

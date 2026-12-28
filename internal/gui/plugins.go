@@ -1,7 +1,6 @@
 package gui
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -12,7 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/yetone/magpie/internal/agent"
 	"github.com/yetone/magpie/internal/gateway"
 	"github.com/yetone/magpie/internal/ghtoken"
 	"github.com/yetone/magpie/internal/lazyre"
@@ -334,13 +332,6 @@ func pluginsState(ctx context.Context, w Windows) pluginsJSON {
 	known := plugin.InfoCached(npmNames(l.Plugins))
 	mws := middleware.States()
 	gws := plugin.GatewayStates(ctx)
-	var agentErrs map[string]string
-	for _, e := range l.Plugins {
-		if f, _ := plugin.Agent(plugin.Target(e.Spec)); f != "" && !e.Off {
-			agentErrs = agent.PluginErrors()
-			break
-		}
-	}
 	looks := plugin.PendingUpdates().Looked
 	for _, e := range l.Plugins {
 		j := pluginEntryJSON{Entry: e, Error: errs[e.Spec], Providers: names[e.Spec], Version: plugin.Installed(e.Spec), Named: answered, OwnName: plugin.InstalledName(e.Spec), Auto: plugin.AutoUpdates(e), Pinned: plugin.Pinned(e.Spec)}
@@ -397,9 +388,6 @@ func pluginsState(ctx context.Context, w Windows) pluginsJSON {
 		if file, _ := plugin.Agent(plugin.Target(e.Spec)); file != "" {
 			j.IsAgent = true
 			j.InMagpieOnly = plugin.InMagpieOnly(plugin.Target(e.Spec))
-			if !e.Off {
-				j.Agent = pluginAgentOf(e.Spec, agentErrs)
-			}
 		}
 		if w, _ := plugin.Window(plugin.Target(e.Spec)); w != nil {
 			reads := w.Reads
@@ -1060,26 +1048,6 @@ type pluginAgentJSON struct {
 	Notice  string `json:"notice,omitempty"`
 }
 
-func pluginAgentOf(spec string, errs map[string]string) *pluginAgentJSON {
-	if err := errs[spec]; err != "" {
-		return &pluginAgentJSON{Error: err}
-	}
-	for _, a := range agent.All() {
-		if a.Plugin != spec {
-			continue
-		}
-		j := &pluginAgentJSON{ID: a.ID, Name: a.Name, Icon: a.Icon}
-		if !a.Detected() {
-			j.Missing = true
-			j.Looks = tilde(cmp.Or(a.Dir, a.Path))
-			if a.Notice != nil {
-				j.Notice = a.Notice()
-			}
-		}
-		return j
-	}
-	return nil
-}
 
 // taggedWhyKind is what kind of failure keeps GitHub's list from being
 // whole: "slow" when GitHub didn't answer in time, "limited" when it

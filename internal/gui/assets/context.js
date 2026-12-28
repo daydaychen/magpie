@@ -41,7 +41,7 @@
     const s = [...xs].sort((a, b) => a - b);
     return s[s.length >> 1];
   };
-  const agentMeta = (id) => (state.clients || state.agents || []).find((a) => a.id === id);
+  const agentMeta = (id) => (state.clients || []).find((a) => a.id === id);
   // "scripts": requests naming only a library (context.go's scriptsAgent)
   const agentLabel = (id) => (id === "scripts" ? t("Scripts") : agentMeta(id)?.name || id || t("your agent"));
   const agentIcon = (id) => icon(agentMeta(id)?.icon || "generic");
@@ -1579,7 +1579,7 @@
     // entrance animations. What it is drawn with counts too: the agents'
     // names and icons come with the state, which can answer after a first
     // history, drawn by the agents' ids until then
-    const json = JSON.stringify([data, (state.clients || state.agents || []).map((a) => [a.id, a.name, a.icon])]);
+    const json = JSON.stringify([data, (state.clients || []).map((a) => [a.id, a.name, a.icon])]);
     if (ctxData && json === ctxJSON) return;
     ctxData = data, ctxJSON = json;
     renderContext();

@@ -2,9 +2,11 @@ package gui
 
 import (
 	"io/fs"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"strings"
 	"testing"
 
@@ -29,7 +31,14 @@ func onePortHome(t *testing.T) {
 // onePortKey shares magpie and makes an enabled gateway key.
 func onePortKey(t *testing.T) string {
 	t.Helper()
-	t.Setenv("MAGPIE_ADDR", "0.0.0.0:3425")
+	// on the network: another magpie's address keeps its port
+	a := os.Getenv("MAGPIE_ADDR")
+	if h, p, err := net.SplitHostPort(a); err == nil && (h == "127.0.0.1" || h == "localhost") {
+		a = "0.0.0.0:" + p
+	} else if a == "" {
+		a = "0.0.0.0:3425"
+	}
+	t.Setenv("MAGPIE_ADDR", a)
 	k, err := access.Update("add-key", access.Change{Name: "nginx"})
 	if err != nil {
 		t.Fatal(err)

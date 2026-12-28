@@ -32,13 +32,6 @@ window.renderPluginDot = async () => {
   pluginPartnerDot();
 };
 
-// Discover under Plugins in the sidebar (navSubs): the dot, saying who
-window.navSubNew = (b, s) => {
-  if (b.dataset.seg !== "discover" || !b.closest("#view-plugins") || !fresh.length) return;
-  s.title = said();
-  s.append(el("i", "nav-new"));
-};
-
 renderPluginDot();
 pluginPartnerDot();
 window.addEventListener("focus", () => renderPluginDot());

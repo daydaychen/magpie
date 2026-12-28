@@ -11,7 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/yetone/magpie/internal/agent"
 	"github.com/yetone/magpie/internal/fx"
 	pr "github.com/yetone/magpie/internal/provider"
 	"github.com/yetone/magpie/internal/settings"
@@ -189,9 +188,6 @@ func usageTo(out io.Writer, args []string) error {
 		return nil
 	}
 	names := map[string]string{}
-	for _, a := range agent.All() {
-		names[a.ID] = a.Name
-	}
 	if s.Calls == 0 {
 		fmt.Fprintln(out, muted.Render("no calls through magpie "+title))
 	} else {

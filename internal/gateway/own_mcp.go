@@ -53,10 +53,6 @@ func ownMCP() []OwnMCP {
 	out = append(out, OwnMCP{memoryServerName, "Magpie Memory", MemoryMCPPath})
 	// and so are the sessions: it reads what Settings › Sessions allows
 	out = append(out, OwnMCP{sessionsServerName, "Magpie Sessions", SessionsMCPPath})
-	// and the settings, where this build has their tools
-	if SettingsMCP != nil {
-		out = append(out, OwnMCP{settingsServerName, "Magpie Settings", SettingsMCPPath})
-	}
 	if gwtool.Served(gwtool.PluginTools) {
 		// a note that can't be read says nothing: the server is listed,
 		// and its tools/list tells
@@ -98,8 +94,6 @@ func OwnMCPTools(ctx context.Context) []OwnMCPServer {
 			s.Tools = []string{memorySearchTool, memorySaveTool, memoryForgetTool, memoryContextTool}
 		case sessionsServerName:
 			s.Tools = []string{sessionsSearchTool, sessionsReadTool}
-		case settingsServerName:
-			s.Tools = settingsToolNames()
 		case "magpie-tools":
 			ts, _ := servedTools(ctx)
 			for _, t := range ts {

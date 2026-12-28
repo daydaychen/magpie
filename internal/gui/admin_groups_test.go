@@ -175,12 +175,11 @@ func TestAdminAPIRoutingGroupsGuarded(t *testing.T) {
 		want            int
 	}{
 		{"no key", loop, "", nil, 401},
-		{"no key from the network", lan, "", nil, 401},
 		{"a key that may not manage", loop, secret["plain"], nil, 403},
-		{"a key that may not manage, from the network", lan, secret["plain"], nil, 403},
-		{"a local key from the network", lan, secret["local"], nil, 403},
 		{"a local key through a proxy", loop, secret["local"], map[string]string{"X-Forwarded-For": "203.0.113.9"}, 403},
 		{"a browser with the key", loop, secret["local"], map[string]string{"Origin": "http://127.0.0.1:3425"}, 403},
+		// not on the network: any request from another machine is refused, key or not
+		{"an any key from the network, not on the network", lan, secret["any"], nil, 403},
 	} {
 		for _, rq := range []struct{ method, path, body string }{
 			{"GET", "routing-groups", ""},
@@ -199,6 +198,17 @@ func TestAdminAPIRoutingGroupsGuarded(t *testing.T) {
 	}
 	if w := call("POST", "routing-groups/create", loop, secret["local"], create, nil); w.Code != 200 {
 		t.Fatalf("a local key from this computer: %d %s", w.Code, w.Body)
+	}
+	// listening on the network, a request from another machine needs a key
+	// and one that may manage magpie
+	t.Setenv("MAGPIE_ADDR", "0.0.0.0:3425")
+	if w := call("GET", "routing-groups/team", lan, "", "", nil); w.Code != 401 {
+		t.Fatalf("no key from the network: %d %s", w.Code, w.Body)
+	}
+	for _, name := range []string{"plain", "local"} {
+		if w := call("GET", "routing-groups/team", lan, secret[name], "", nil); w.Code != 403 {
+			t.Fatalf("a %s key from the network: %d %s", name, w.Code, w.Body)
+		}
 	}
 	if w := call("GET", "routing-groups/team", lan, secret["any"], "", nil); w.Code != 200 {
 		t.Fatalf("an any key from the network: %d %s", w.Code, w.Body)

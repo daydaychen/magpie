@@ -11,17 +11,15 @@ import (
 // fakes in
 var (
 	uninstallSystem = uninstall.System
-	uninstallAgents = uninstall.Agents
 	uninstallData   = uninstall.DataAfterExit
 )
 
 // uninstallRoutes: Settings › Uninstall magpie, the app's `magpie
 // uninstall`. The app does it in two steps. POST /api/uninstall removes
-// magpie's service, login item and shortcuts and disconnects every agent,
-// putting back what each had, and answers with what it did, so the page
-// can say what failed or that the Codex app needs a restart. POST
-// /api/uninstall/finish then starts the removal of magpie's files once the
-// app has quit (WebView2 holds its folder while the app runs), and quits.
+// magpie's service, login item and shortcuts, and answers with what it
+// did, so the page can say what failed. POST /api/uninstall/finish then
+// starts the removal of magpie's files once the app has quit (WebView2
+// holds its folder while the app runs), and quits.
 // Never from a browser (magpie web): that would take magpie off the
 // computer it serves from, not the one the page is on.
 func uninstallRoutes(mux *http.ServeMux, w Windows) {
@@ -39,7 +37,6 @@ func uninstallRoutes(mux *http.ServeMux, w Windows) {
 		rep := &uninstall.Report{}
 		// the service first: one still serving would put magpie back
 		uninstallSystem(rep)
-		uninstallAgents(r.Context(), rep)
 		writeJSON(rw, struct {
 			*uninstall.Report
 			Failed bool     `json:"failed"`

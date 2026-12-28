@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -23,10 +22,7 @@ func forgetLastState() {
 // (?last=1), this run's or the run before's, with the settings as they are
 // now; none kept is null, and the settings' secrets never reach the file.
 func TestLastKnownState(t *testing.T) {
-	h := sandboxHome(t)
-	t.Setenv("CODEX_HOME", filepath.Join(h, ".codex"))
-	os.MkdirAll(filepath.Join(h, ".codex"), 0o755)
-	os.WriteFile(filepath.Join(h, ".codex", "config.toml"), []byte("model = \"gpt-5.4\"\n"), 0o600)
+	sandboxHome(t)
 	s := settings.Load()
 	s.GitHubToken = "ghp_secret1519"
 	s.Theme = "light"
@@ -45,22 +41,15 @@ func TestLastKnownState(t *testing.T) {
 		}
 		return strings.TrimSpace(rec.Body.String())
 	}
-	hasCodex := func(st stateJSON) bool {
-		for _, a := range st.Agents {
-			if a.ID == "codex" {
-				return true
-			}
-		}
-		return false
-	}
+	hasState := func(st stateJSON) bool { return st.Gateway != "" }
 
 	if b := get("/api/state?last=1"); b != "null" {
 		t.Fatalf("nothing kept yet: want null, got %.200s", b)
 	}
 	var fresh stateJSON
 	json.Unmarshal([]byte(get("/api/state")), &fresh)
-	if fresh.Last || !hasCodex(fresh) {
-		t.Fatalf("fresh state: last=%v codex=%v", fresh.Last, hasCodex(fresh))
+	if fresh.Last || !hasState(fresh) {
+		t.Fatalf("fresh state: last=%v codex=%v", fresh.Last, hasState(fresh))
 	}
 	file, err := os.ReadFile(lastStatePath())
 	if err != nil {
@@ -79,8 +68,8 @@ func TestLastKnownState(t *testing.T) {
 	forgetLastState()
 	var last stateJSON
 	json.Unmarshal([]byte(get("/api/state?last=1")), &last)
-	if !last.Last || !hasCodex(last) {
-		t.Fatalf("last-known state: last=%v codex=%v", last.Last, hasCodex(last))
+	if !last.Last || !hasState(last) {
+		t.Fatalf("last-known state: last=%v codex=%v", last.Last, hasState(last))
 	}
 	if last.Settings.Theme != "dark" {
 		t.Errorf("last-known state's settings are not today's: theme %q", last.Settings.Theme)

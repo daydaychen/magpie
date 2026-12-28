@@ -8,7 +8,6 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/yetone/magpie/internal/agent"
 	"github.com/yetone/magpie/internal/gateway"
 	"github.com/yetone/magpie/internal/provider"
 	"github.com/yetone/magpie/internal/settings"
@@ -86,9 +85,6 @@ func groupDraftRoute(mux *http.ServeMux) {
 		if err != nil {
 			fail(rw, err)
 			return
-		}
-		for _, a := range agent.All() {
-			ask.Agents = append(ask.Agents, [2]string{a.ID, a.Name})
 		}
 		if job := ask.Job; job != "" {
 			draftJobs.Store(job, draftStep{Model: model})

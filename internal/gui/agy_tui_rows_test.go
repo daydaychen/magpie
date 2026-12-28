@@ -34,7 +34,7 @@ func TestAgyTUIRowsRefreshOneByOne(t *testing.T) {
 			t.Fatal(err)
 		}
 		plugin.UseCached([]plugin.Provider{{ID: id, Name: id, Spec: id + "-spec", Usage: usage}})
-		out := providerInfo(provider.PluginForTest(id, id), nil)
+		out := providerInfo(provider.PluginForTest(id, id))
 		b, err := json.Marshal(out.Account)
 		if err != nil {
 			t.Fatal(err)

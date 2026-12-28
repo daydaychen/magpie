@@ -37,7 +37,7 @@ func TestAgyCLIRowsMarkAgysSignIn(t *testing.T) {
 	}
 	t.Cleanup(func() { markAgyOn = old })
 
-	out := providerInfo(provider.PluginForTest("agy-cli", "agy-cli"), nil)
+	out := providerInfo(provider.PluginForTest("agy-cli", "agy-cli"))
 	b, err := json.Marshal(out.Account)
 	if err != nil {
 		t.Fatal(err)
@@ -54,7 +54,7 @@ func TestAgyCLIRowsMarkAgysSignIn(t *testing.T) {
 	}
 
 	asked = nil
-	o := providerInfo(provider.PluginForTest("other", "other"), nil)
+	o := providerInfo(provider.PluginForTest("other", "other"))
 	b, _ = json.Marshal(o.Account)
 	if len(asked) != 0 || json.Unmarshal(b, &got) != nil {
 		t.Fatalf("another plugin read agy's keyring: %v", asked)

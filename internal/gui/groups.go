@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/yetone/magpie/internal/access"
-	"github.com/yetone/magpie/internal/agent"
 	"github.com/yetone/magpie/internal/catalog"
 	"github.com/yetone/magpie/internal/gateway"
 	"github.com/yetone/magpie/internal/middleware"
@@ -44,9 +43,6 @@ type groupsJSON struct {
 	// is no more, so it can be let back in
 	Skip      []string        `json:"skip"`
 	Skippable []skippableJSON `json:"skippable"`
-	// Moved: the agents turning found groups off moved off one of them,
-	// to its model from one provider (agent.Reseat)
-	Moved []agent.Move `json:"moved,omitempty"`
 	// Templates: groups for common needs made of the user's own models,
 	// which the page adds in a click (provider.Templates)
 	Templates []provider.Template `json:"templates"`
@@ -764,22 +760,16 @@ func groupRoutes(mux *http.ServeMux) {
 			return
 		}
 		var err error
-		var moved []agent.Move
 		var shared string
 		switch r.PathValue("action") {
 		case "found":
-			// off, an agent set to a found group is moved to its model
-			// from one provider; a request still naming one goes there too
-			// (provider.AutoStandIn)
-			moved, err = agent.Reseat(func() error { return provider.SetAutoGroups(body.On) })
+			// off, a request naming a found group goes to its model from
+			// one provider (provider.AutoStandIn)
+			err = provider.SetAutoGroups(body.On)
 		case "ofone":
-			// off, an agent set to a group of one is moved to its model,
-			// as turning found groups off does
-			moved, err = agent.Reseat(func() error { return provider.SetAutoGroupsOfOne(body.On) })
+			err = provider.SetAutoGroupsOfOne(body.On)
 		case "skip":
-			// an agent set to a found group skipping took away is moved to
-			// its model from one provider, as turning found groups off does
-			moved, err = agent.Reseat(func() error { return provider.SetAutoGroupSkip(body.Skip) })
+			err = provider.SetAutoGroupSkip(body.Skip)
 		case "save":
 			to := strings.ToLower(strings.TrimSpace(in.ID))
 			if body.From == "" || body.From == to {
@@ -792,14 +782,12 @@ func groupRoutes(mux *http.ServeMux) {
 			}
 			in.ID = body.From
 			if err = provider.SaveGroup(in); err == nil {
-				// the agents on group/<from> move to group/<to>
-				_, err = agent.RenameGroup(body.From, to)
+				err = provider.RenameGroup(body.From, to)
 			}
 		case "delete":
 			if len(body.IDs) > 0 {
-				// the last found group going turns found groups off, which
-				// moves an agent set to one to its model
-				moved, err = agent.Reseat(func() error { return provider.DeleteGroups(body.IDs) })
+				// the last found group going turns found groups off
+				err = provider.DeleteGroups(body.IDs)
 			} else {
 				err = provider.DeleteGroup(in.ID)
 			}
@@ -842,7 +830,7 @@ func groupRoutes(mux *http.ServeMux) {
 			return
 		}
 		st := groupsState()
-		st.Moved, st.Shared = moved, shared
+		st.Shared = shared
 		writeJSON(rw, st)
 	})
 }

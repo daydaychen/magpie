@@ -158,7 +158,6 @@ async function runImport(agent) {
     const failed = r.results.filter((x) => x.status === "failed").length;
     status(t("{n} added, {m} not added", { n: added.length, m: failed }), added.length || !failed ? "ok" : "err");
     state = await api("state");
-    renderAgents();
   } catch (e) {
     if (signing?.agent !== agent) return;
     signing = { agent, state: "import", text: "", files: [], error: e.message, behind, accessOnly };

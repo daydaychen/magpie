@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/charmbracelet/lipgloss"
-	"github.com/yetone/magpie/internal/agent"
 	"github.com/yetone/magpie/internal/plugin"
 	"github.com/yetone/magpie/internal/proc"
 	"github.com/yetone/magpie/internal/provider"
@@ -234,12 +233,10 @@ func accountsCmd(args []string) error {
 			fmt.Println(muted.Render("every other account is past its line; " + who + " has the most room left"))
 		}
 		if args[1] == "forget" {
-			moved, err := agent.Reseat(func() error { return provider.ForgetLogin(id, args[3]) })
-			if err != nil {
+			if err := provider.ForgetLogin(id, args[3]); err != nil {
 				return err
 			}
 			fmt.Println(green.Render("✓"), "forgot", who)
-			printMoved(moved)
 			return nil
 		}
 		if err := provider.SwitchLogin(id, args[3]); err != nil {
@@ -1031,10 +1028,6 @@ func exportAccounts(args []string) error {
 // tests can have it go nowhere without starting a program (noBrowser).
 var openInBrowser = openURLInBrowser
 
-// appLink hands an app's import link over once something here opens it
-// (agent.OpenAppLink); tests stand in for the system's answer.
-var appLink = agent.OpenAppLink
-
 func openURLInBrowser(url string) {
 	// the link is printed beside it, to open by hand when this fails (#2043)
 	if err := proc.OpenBrowser(url); err != nil {
@@ -1354,8 +1347,6 @@ func switchOnlyCmd(args []string) error {
 	if err := provider.SetSwitchOnly(id, on); err != nil {
 		return err
 	}
-	// the agents' configs and model lists follow now, not at the next start
-	agent.SyncCatalog()
 	switch {
 	case id == "agy-cli" && on:
 		fmt.Println(green.Render("✓"), "picking an Antigravity CLI account (magpie accounts switch agy-cli <email>) now signs agy and the Antigravity app in to it, once both have quit; magpie serves no requests on these accounts. To have magpie switch when one runs low: magpie accounts auto-switch agy-cli on")

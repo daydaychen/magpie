@@ -12,7 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/yetone/magpie/internal/agent"
 	"github.com/yetone/magpie/internal/provider"
 )
 
@@ -131,30 +130,22 @@ func poolCmd(rest []string) error {
 		if err := provider.SetAccountOrder(p.ID, order); err != nil {
 			return err
 		}
-		moved, err := agent.Reseat(func() error {
-			// on first, so the one the agent is signed in to can be
-			// paused once another is on
-			for _, u := range order[:len(accounts)] {
-				if err := provider.SetLoginOn(agentID, u, true); err != nil {
-					return err
-				}
+		// on first, so the one the agent is signed in to can be
+		// paused once another is on
+		for _, u := range order[:len(accounts)] {
+			if err := provider.SetLoginOn(agentID, u, true); err != nil {
+				return err
 			}
-			for _, u := range order[len(accounts):] {
-				off := func() error { return provider.SetLoginOn(agentID, u, false) }
-				if offFor > 0 {
-					off = func() error { return provider.SetLoginOffFor(agentID, u, time.Now().Add(offFor)) }
-				}
-				if err := off(); err != nil {
-					return err
-				}
-			}
-			return nil
-		})
-		if err != nil {
-			return err
 		}
-		printMoved(moved)
-		agent.SyncCatalogSoon()
+		for _, u := range order[len(accounts):] {
+			off := func() error { return provider.SetLoginOn(agentID, u, false) }
+			if offFor > 0 {
+				off = func() error { return provider.SetLoginOffFor(agentID, u, time.Now().Add(offFor)) }
+			}
+			if err := off(); err != nil {
+				return err
+			}
+		}
 		ls = provider.Logins(agentID)
 	}
 	if capSet {

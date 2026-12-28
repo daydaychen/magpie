@@ -7,7 +7,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/yetone/magpie/internal/agent"
 	"github.com/yetone/magpie/internal/catalog"
 	"github.com/yetone/magpie/internal/codexrelay"
 	"github.com/yetone/magpie/internal/egress"
@@ -61,12 +60,6 @@ func startBackend() (gw *gateway.Server) {
 		defer filememo.Hold()()
 		usage.ReadAhead()
 	}()
-	// Codex's background app-server, restarted when it has the list from
-	// before a change and no codex session is on it (luci)
-	go agent.KeepCodexDaemonCurrent(backendCtx)
-	// the compactions magpie made in Codex's threads written as Codex's
-	// own, so a thread goes on when Codex talks to OpenAI itself
-	go agent.KeepCodexRolloutsPortable(backendCtx)
 	// memory kept here as the app keeps it, magpie web's and magpie serve
 	// --web's backend too (#7399): read from conversations by the one
 	// serving the gateway
@@ -96,9 +89,6 @@ func startBackend() (gw *gateway.Server) {
 		// A signed-in agent's list exists only at the vendor; fill it in the
 		// first time so the picker never shows a stale snapshot.
 		provider.FetchNew(20 * time.Second)
-		// lists an older magpie wrote into agents' files, without what
-		// it has learnt since (context windows, providers added)
-		agent.SyncCatalog()
 	}()
 	return gw
 }

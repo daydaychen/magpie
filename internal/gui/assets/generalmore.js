@@ -3,11 +3,7 @@
 
 // the Settings row's name says enough on its own (1ooogle on X): a line
 // under Provider in model names only for an agent it changes nothing in
-window.sayNoNamesInSettings = function sayNoNamesInSettings() {
-  const who = $("#plainNamesSegs").parentElement.querySelector(".who"), said = noNamesSaid();
-  who.querySelector(".no-names")?.remove();
-  if (said) who.append(el("div", "sub no-names", said));
-};
+window.sayNoNamesInSettings = function sayNoNamesInSettings() {};
 
 // The fallback font (oceanpku on X): a family drawn after the chosen ones,
 // for the glyphs they lack, a Nerd Font's icons in a session's title,

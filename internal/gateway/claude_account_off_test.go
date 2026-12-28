@@ -4,7 +4,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
 
@@ -38,47 +37,6 @@ var claudeOffResults = map[string]string{
 `,
 	"can't receive": `    echo '{"type":"result","subtype":"success","is_error":true,"result":"API Error: 403 {\"type\":\"error\",\"error\":{\"type\":\"permission_error\",\"message\":\"Your account can’t receive replies from Claude right now.\"}}","api_error_status":403}'
 `,
-}
-
-// A Claude subscription account Anthropic turned off mid-use (Ramon317317
-// on X: a Claude account flagged, and the group didn't move on): the
-// request is answered by the spare account, on every route a client
-// takes, streamed and not; the account rests as one its vendor
-// restricted, and the requests after it go to the spare alone. Before, the
-// disabled organization's 400 ended the request at the first account, and
-// it was asked again by the next.
-func TestClaudeAccountOffMovesToNextAccount(t *testing.T) {
-	asks := []struct{ path, body string }{
-		{"/v1/messages", `{"model":"claude/claude-sonnet-5","max_tokens":50,"stream":true,"messages":[{"role":"user","content":"ping"}]}`},
-		{"/v1/messages", `{"model":"claude/claude-sonnet-5","max_tokens":50,"messages":[{"role":"user","content":"ping"}]}`},
-		{"/v1/chat/completions", `{"model":"claude/claude-sonnet-5","stream":true,"messages":[{"role":"user","content":"ping"}]}`},
-		{"/v1/chat/completions", `{"model":"claude/claude-sonnet-5","messages":[{"role":"user","content":"ping"}]}`},
-		{"/v1/responses", `{"model":"claude/claude-sonnet-5","stream":true,"input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}`},
-		{"/v1/responses", `{"model":"claude/claude-sonnet-5","input":[{"role":"user","content":[{"type":"input_text","text":"hi"}]}]}`},
-	}
-	for name, first := range claudeOffResults {
-		for i, ask := range asks {
-			t.Run(name+"/"+ask.path+map[bool]string{true: "/stream", false: "/whole"}[strings.Contains(ask.body, `"stream":true`)], func(t *testing.T) {
-				log := claudeSubscriptionFirstSays(t, first)
-				s := New()
-				code, body := sendTo(s, ask.path, ask.body)
-				b, _ := os.ReadFile(log)
-				if runs := strings.Join(strings.Fields(string(b)), ","); code != 200 || !strings.Contains(body, "pong") || runs != "own,tok-spare" {
-					t.Fatalf("ask %d: status %d: %.400s (runs %q)", i, code, body, runs)
-				}
-				r := lastRoute(s)
-				if len(r.Tries) != 2 || r.Tries[0].Fail != failRestricted || r.Tries[0].Rest == nil || r.Tries[1].Status != 200 {
-					t.Fatalf("tries: %+v", r.Tries)
-				}
-				os.Remove(log)
-				code, body = sendTo(s, ask.path, ask.body)
-				b, _ = os.ReadFile(log)
-				if runs := strings.Join(strings.Fields(string(b)), ","); code != 200 || runs != "tok-spare" {
-					t.Fatalf("the next request: status %d: %.300s (runs %q, want the spare's alone)", code, body, runs)
-				}
-			})
-		}
-	}
 }
 
 // A group whose first member, a key on Anthropic's API, answers that its

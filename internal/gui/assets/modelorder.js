@@ -302,8 +302,8 @@ window.mediaChips = function (cls, ids, key, p, names) {
       tag();
       c.oncontextmenu = (e) => {
         e.preventDefault();
-        const again = agentMenu?.anchor === c || protoMenu?.anchor === c;
-        closeAgentMenu(); closeProtoMenu();
+        const again = protoMenu?.anchor === c;
+        closeProtoMenu();
         again || openRowMenu(c, [kindAct(c, p, id, tag)], { x: e.clientX, y: e.clientY });
       };
     }

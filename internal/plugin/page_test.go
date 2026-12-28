@@ -131,7 +131,7 @@ func TestWindowPanels(t *testing.T) {
 		t.Errorf("%+v kept, want %d panels at most", w, maxPanels)
 	}
 
-	for replaces, want := range map[string]string{"usage": "usage", "sessions": "sessions", "agents": "", "settings": "", "plugins": "", "": ""} {
+	for replaces, want := range map[string]string{"usage": "usage", "sessions": "", "agents": "", "settings": "", "plugins": "", "": ""} {
 		write(`{"name":"p","magpie":{"page":{"file":"ui/page.html","replaces":"` + replaces + `"}}}`)
 		w, _ := Window(d)
 		if w == nil || w.Page == nil || w.Page.Replaces != want {

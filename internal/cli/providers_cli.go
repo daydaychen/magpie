@@ -20,7 +20,6 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 
-	"github.com/yetone/magpie/internal/agent"
 	"github.com/yetone/magpie/internal/catalog"
 	"github.com/yetone/magpie/internal/daemon"
 	"github.com/yetone/magpie/internal/gateway"
@@ -347,7 +346,6 @@ func providers() error {
 		fmt.Println(muted.Render("no providers yet ·"), "magpie provider add deepseek sk-…", muted.Render("· magpie presets lists the vendors"))
 		return nil
 	}
-	uses := usesByProvider()
 	type row struct{ name, id, host, key, models, uses string }
 	var rows []row
 	w := [5]int{}
@@ -362,9 +360,6 @@ func providers() error {
 			r.models = fmt.Sprintf("%d of %d models", n, len(p.Available())) + muted.Render(" · fetched "+ago(t))
 		} else {
 			r.models = fmt.Sprintf("%d models", n)
-		}
-		if u := uses[p.ID]; len(u) > 0 {
-			r.uses = green.Render("← " + strings.Join(u, ", "))
 		}
 		if p.Off {
 			// the user's own switch, kept as they set it: how to undo it
@@ -389,8 +384,6 @@ func providers() error {
 		name := x.Agent
 		if x.Name != "" {
 			name = x.Name
-		} else if a, err := agent.Find(x.Agent); err == nil {
-			name = a.Name
 		}
 		fmt.Println()
 		if x.SignedOut {
@@ -404,25 +397,6 @@ func providers() error {
 		fmt.Println(" ", muted.Render(name+" is signed in but not offered: "+x.Why+back))
 	}
 	return bad
-}
-
-// usesByProvider maps provider ids to the agents currently routed to them.
-func usesByProvider() map[string][]string {
-	out := map[string][]string{}
-	for _, a := range agent.Detected() {
-		if len(a.Fields) == 0 {
-			continue
-		}
-		v := a.Fields[0].Get()
-		v = strings.TrimPrefix(v, "magpie/")
-		if provider.IsGroupRef(v) {
-			continue // a routing group, of no one provider
-		}
-		if pid, _, ok := strings.Cut(v, "/"); ok {
-			out[pid] = append(out[pid], a.Name)
-		}
-	}
-	return out
 }
 
 // presets: `magpie presets`
@@ -456,31 +430,11 @@ func presets() error {
 	return nil
 }
 
-// models: `magpie models [<agent>]` — the catalog every agent sees, or the
-// one agent is shown and what is kept from it
+// models: `magpie models` — the catalog magpie serves
 func models(args []string) error {
 	entries := provider.Catalog()
 	bad := provider.FileError() // as in providers: said, not "no models yet"
-	var hidden []provider.Entry
-	agentID := ""
-	if len(args) > 0 {
-		q := strings.TrimPrefix(args[0], "--agent=")
-		if q == "--agent" && len(args) > 1 {
-			q = args[1]
-		}
-		a, err := agent.Find(q)
-		if err != nil {
-			return err
-		}
-		agentID = a.ID
-		entries, hidden = provider.CatalogFor(agentID)
-	}
-	if _, only := provider.PickedModels(agentID); len(entries) == 0 && agentID != "" && only {
-		fmt.Println(amber.Render("!"), agentID, "is shown none of them: it is shown only the models picked for it, and none is", muted.Render("· tick some in its list on the Agents page, or magpie visible "+agentID+" --show-new"))
-	} else if len(entries) == 0 && agentID != "" {
-		names, _ := provider.VisibleTo(agentID)
-		fmt.Println(amber.Render("!"), agentID, "is shown none of them: nothing is in", strings.Join(names, ", "), muted.Render("· magpie visible "+agentID+" all shows it every model"))
-	} else if len(entries) == 0 && bad != nil {
+	if len(entries) == 0 && bad != nil {
 		return bad
 	} else if len(entries) == 0 {
 		fmt.Println(muted.Render("no models yet · add a provider first:"), "magpie provider add deepseek sk-…")
@@ -510,13 +464,10 @@ func models(args []string) error {
 		if len(e.Efforts) > 0 {
 			line += faint.Render("  " + strings.Join(e.Efforts, "/"))
 		}
-		if agentID == "" && off[e.ID] {
+		if off[e.ID] {
 			line += faint.Render("  off for agents")
 		}
 		fmt.Println(line)
-	}
-	if agentID != "" {
-		explainHidden(agentID, hidden)
 	}
 	// the models a provider's list has that it doesn't expose, which a
 	// group naming one finds "not served" (MOMO on Discord: 35 of 37)
@@ -623,14 +574,10 @@ func providerCmd(args []string) error {
 			return err
 		}
 		if to != from {
-			moved, err := agent.RenameProvider(from, to)
-			if err != nil {
+			if err := provider.Rename(from, to); err != nil {
 				return err
 			}
 			p.ID = to
-			if len(moved) > 0 {
-				fmt.Println(green.Render("✓"), strings.Join(moved, ", "), "moved to", to+"/…")
-			}
 		}
 		fmt.Println(green.Render("✓"), "saved", p.Name, muted.Render("("+p.ID+")"))
 		if !slices.Equal(before.Models, p.Models) {
@@ -726,12 +673,10 @@ func providerCmd(args []string) error {
 		if err != nil {
 			return err
 		}
-		moved, err := agent.Reseat(func() error { return provider.Delete(p.ID) })
-		if err != nil {
+		if err := provider.Delete(p.ID); err != nil {
 			return err
 		}
 		fmt.Println(green.Render("✓"), "removed", p.Name)
-		printMoved(moved)
 		return nil
 	case "test":
 		// with models named, a request to each of them; else one per endpoint
@@ -874,11 +819,9 @@ func providerCmd(args []string) error {
 		if err != nil {
 			return err
 		}
-		moved, err := agent.Reseat(func() error { return provider.SetOff(p.ID, verb == "off") })
-		if err != nil {
+		if err := provider.SetOff(p.ID, verb == "off"); err != nil {
 			return err
 		}
-		defer printMoved(moved)
 		if verb == "off" {
 			fmt.Println(green.Render("✓"), p.Name, muted.Render("is switched off: agents are given none of its models"))
 		} else {
@@ -1277,9 +1220,6 @@ func showProviderAsking(p provider.Provider, ask bool) error {
 			line += muted.Render("  " + m.Name)
 		}
 		fmt.Println(line)
-	}
-	if u := usesByProvider()[p.ID]; len(u) > 0 {
-		kv("used by", green.Render(strings.Join(u, ", ")))
 	}
 	return nil
 }
@@ -2104,10 +2044,6 @@ func serve() error {
 	go catalog.KeepFresh() // new models' prices, in a gateway left running
 	// ListenAndServe fetches missing account lists while serving, including
 	// accounts signed in by another process after startup (#7945)
-	// Codex's background app-server, restarted when it has the list from
-	// before a change and no codex session is on it
-	go agent.KeepCodexDaemonCurrent(context.Background())
-	go agent.KeepCodexRolloutsPortable(context.Background())
 	// a launch agent an older magpie wrote, brought up to date (#2961)
 	daemon.Mend()
 	public := advertisedURL()
@@ -2901,18 +2837,6 @@ func restWords(d time.Duration) string {
 		return plural(int(d/time.Hour), "hour")
 	}
 	return plural(int(d/time.Minute), "minute")
-}
-
-// printMoved says which agents a change moved off models it stopped
-// serving (agent.Reseat).
-func printMoved(moved []agent.Move) {
-	for _, m := range moved {
-		if m.Error != "" {
-			fmt.Println("!", m.String())
-			continue
-		}
-		fmt.Println(green.Render("✓"), "moved", m.String())
-	}
 }
 
 // editPicks works out a provider's picks from `magpie provider models <id>

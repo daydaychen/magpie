@@ -58,9 +58,9 @@ func TestProviderListReadsSettingsOnce(t *testing.T) {
 	// as a GET /api/* is served (held)
 	defer provider.Hold()()
 	defer filememo.Hold()()
-	providerInfo(*p, nil) // the first read of each file
+	providerInfo(*p) // the first read of each file
 	before := settings.Parses()
-	info := providerInfo(*p, nil)
+	info := providerInfo(*p)
 	// a few for the list (6 here); read for each model it is once to
 	// three times per model (300 to 900). The bound sits far from both,
 	// leaving room for a read some other look makes meanwhile.

@@ -124,7 +124,7 @@ func TestRateNowOf(t *testing.T) {
 		}
 	}
 	allDay := []provider.RateWindow{{Start: "00:00", End: "24:00", Rate: 3}}
-	if got := providerInfo(provider.Provider{ID: "relay", RateWindows: allDay}, nil).RateNow; got != 3 {
+	if got := providerInfo(provider.Provider{ID: "relay", RateWindows: allDay}).RateNow; got != 3 {
 		t.Errorf("/api/providers' rateNow under an all-day 3× window: %v", got)
 	}
 }

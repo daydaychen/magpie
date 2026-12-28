@@ -14,6 +14,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/yetone/magpie/internal/provider"
 )
 
 // `magpie web` sent its page's ~4 MB of scripts and styles, and the API's
@@ -28,6 +30,10 @@ func TestWebCompresses(t *testing.T) {
 	t.Setenv("USERPROFILE", h)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(h, ".config"))
 	t.Setenv("XDG_CACHE_HOME", filepath.Join(h, ".cache"))
+	// a model source makes the state's JSON past gzip's smallest size
+	if err := provider.Save(provider.Provider{ID: "a", Name: "A", Key: "sk-a", Chat: "http://127.0.0.1:1/v1", Models: []string{"m1", "m2", "m3"}}); err != nil {
+		t.Fatal(err)
+	}
 	srv := webHandler("3430", "0123456789abcdef-key", "", nil, webPageHandler(t, webHost{}, nil))
 	cookie := &http.Cookie{Name: "magpie_web_3430", Value: "0123456789abcdef-key"}
 	get := func(path, enc, etag string) *httptest.ResponseRecorder {

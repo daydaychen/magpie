@@ -38,16 +38,11 @@ async function wnTies() {
     if (n.length >= 3 && !WN_LOOSE.has(n.toLowerCase())) used.set(n, !!(used.get(n) || on));
   };
   const accts = pv?.providers || [];
-  const agents = state?.agents || [];
-  const agentOn = (a) => { try { return agentUsed(a); } catch { return false; } };
-  for (const a of agents) put(a.name, agentOn(a));
   // a subscription and the agent of the same id are one thing to its user
   // (Codex the agent, ChatGPT the subscription)
   for (const s of typeof SUBS === "undefined" ? [] : SUBS) {
-    const a = agents.find((x) => x.id === s.agent);
-    const on = accts.some((p) => p.account?.agent === s.agent) || (a && agentOn(a));
+    const on = accts.some((p) => p.account?.agent === s.agent);
     put(s.name, on);
-    if (on && a) put(a.name, true);
   }
   for (const pr of pv?.presets || []) put(pr.name, pr.added || accts.some((p) => p.preset === pr.id));
   for (const p of accts) put(p.name, true);

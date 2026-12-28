@@ -33,11 +33,11 @@ func TestProviderRowSaysKeptToAgent(t *testing.T) {
 	t.Cleanup(func() { markAgyOn = old })
 
 	agy := provider.PluginForTest("agy-cli", "agy-cli")
-	if out := providerInfo(agy, nil); out.KeptTo != "" {
+	if out := providerInfo(agy); out.KeptTo != "" {
 		t.Fatalf("not switch-only, keptTo %q", out.KeptTo)
 	}
 	agy.SwitchOnly = true
-	out := providerInfo(agy, nil)
+	out := providerInfo(agy)
 	if out.KeptTo != "agy" {
 		t.Fatalf("switch-only agy-cli, keptTo %q, want agy", out.KeptTo)
 	}
@@ -47,7 +47,7 @@ func TestProviderRowSaysKeptToAgent(t *testing.T) {
 	// another plugin's switch-only keeps nothing to an agent
 	other := provider.PluginForTest("cursor", "cursor")
 	other.SwitchOnly = true
-	if out := providerInfo(other, nil); out.KeptTo != "" {
+	if out := providerInfo(other); out.KeptTo != "" {
 		t.Fatalf("cursor switch-only, keptTo %q", out.KeptTo)
 	}
 }

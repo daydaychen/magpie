@@ -148,5 +148,5 @@ window.removePicked = async function (b) {
     const p = gone.find((x) => x.id === left[0].id);
     status(okMsg + " · " + t("{name} wasn't removed: {error}", { name: p?.name || left[0].id, error: left[0].error }), "warn", 10000);
   } else saidMoved(okMsg);
-  try { state = await api("state"); renderAgents(); } catch (e) { statusErr(e); }
+  try { state = await api("state"); } catch (e) { statusErr(e); }
 };

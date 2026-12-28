@@ -34,7 +34,7 @@ func TestProviderSaveSocket(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		in := providerInfo(*p, nil)
+		in := providerInfo(*p)
 		if in.Socket != p.Socket {
 			t.Fatalf("%s: the editor is shown %q, saved %q", id, in.Socket, p.Socket)
 		}

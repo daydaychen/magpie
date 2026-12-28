@@ -29,13 +29,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/yetone/magpie/internal/agent"
-	"github.com/yetone/magpie/internal/agentplug"
 	"github.com/yetone/magpie/internal/applog"
 	"github.com/yetone/magpie/internal/bark"
 	"github.com/yetone/magpie/internal/catalog"
-	"github.com/yetone/magpie/internal/codexcat"
-	"github.com/yetone/magpie/internal/desktopiso"
 	"github.com/yetone/magpie/internal/filememo"
 	"github.com/yetone/magpie/internal/fonts"
 	"github.com/yetone/magpie/internal/fx"
@@ -180,168 +176,6 @@ type Windows interface {
 	SetTextSize(percent int)
 }
 
-type fieldJSON struct {
-	Key     string         `json:"key"`
-	Label   string         `json:"label"`
-	Value   string         `json:"value"`
-	Options []agent.Option `json:"options"`
-	// List is, in place of Options, which of the state's OptionLists the
-	// field offers, from 1 (shareOptions); 0 when Options is its own
-	List int `json:"list,omitempty"`
-	// Unserved are the user's routing groups a model field that offers
-	// groups doesn't, each with why (provider.UnservedGroups): its
-	// picker shows them, not to be picked
-	Unserved []unservedJSON `json:"unserved,omitempty"`
-	// Setting is a plugin agent's own setting's row (agent.Field.Setting)
-	Setting *settingJSON `json:"setting,omitempty"`
-	// Gone is the user's pick a sync took off the field, its model no
-	// longer given to the agent (agent.Field.Gone), for the row to say
-	Gone string `json:"gone,omitempty"`
-}
-
-// settingJSON is how the Settings box draws a plugin agent's own setting:
-// its words as the plugin gives them, by language too, its kind, its
-// default as the field's value is written, the file and key path it is in,
-// and its options.
-type settingJSON struct {
-	Type     string                    `json:"type"`
-	Label    string                    `json:"label"`
-	Labels   map[string]string         `json:"labels,omitempty"`
-	Hint     string                    `json:"hint,omitempty"`
-	Hints    map[string]string         `json:"hints,omitempty"`
-	Default  string                    `json:"default"`
-	Advanced bool                      `json:"advanced,omitempty"`
-	File     string                    `json:"file"`
-	Path     string                    `json:"path"`
-	Options  []agentplug.SettingOption `json:"options,omitempty"`
-}
-
-// unservedJSON is a routing group a model field doesn't offer: its value
-// as the field would take it, and why it isn't offered.
-type unservedJSON struct {
-	Value string   `json:"value"`
-	Label string   `json:"label"`
-	Icons []string `json:"icons,omitempty"`
-	Ref   string   `json:"ref"`
-	Why   string   `json:"why"`
-	// Pick: the gateway serves it, only the agent's lists leave it out;
-	// picked, it is put back in them (provider.ShowFor) and set
-	Pick bool `json:"pick,omitempty"`
-}
-
-type agentJSON struct {
-	ID     string      `json:"id"`
-	Name   string      `json:"name"`
-	Icon   string      `json:"icon"`
-	Path   string      `json:"path"`
-	Fields []fieldJSON `json:"fields"`
-	// Own: the user's own settings of the agent's (agent.Field.Own,
-	// Claude Code's permission mode), apart from Fields so no picker on
-	// its row draws them: agentcompact.js folds them under Advanced
-	Own []fieldJSON `json:"own,omitempty"`
-	// Drift: its config no longer does what magpie set, and how to set it again
-	Drift *agent.Drift `json:"drift,omitempty"`
-	// Wired: magpie is in its config, which its menu's Disconnect takes out
-	Wired bool `json:"wired,omitempty"`
-	// Import: an app that takes magpie by its own link (Cindy), and
-	// whether it has magpie already; omitted when the app has no status reader
-	Import string `json:"import,omitempty"`
-	Added  *bool  `json:"added,omitempty"`
-	// Launch: the command that starts an agent taking the gateway only
-	// from its environment (agy) on magpie, to copy
-	Launch string `json:"launch,omitempty"`
-	// Typed: what starts it on magpie typed in a new terminal, a function
-	// magpie gave the user's shells (agy); the launch is for one open now
-	Typed string `json:"typed,omitempty"`
-	// Models: how many of the catalog its lists show, for an agent that
-	// picks among it (agent_models.go)
-	Models *modelCountJSON `json:"models,omitempty"`
-	// Menu: its own model menu is the models picked here, no one model to
-	// start on (agent.ListsModels): ZCode's, Cursor Private Inference's
-	Menu bool `json:"menu,omitempty"`
-	// NoNames: its own list doesn't name magpie's models as Names in agents'
-	// lists says (agent.NoNames), for that setting to say so
-	NoNames bool `json:"noNames,omitempty"`
-	// Source: what an agent not connected runs on now (agent.Source), and
-	// Stale: copies of a connected one still running on the list they
-	// started with (agent.Stale), for the line under its name
-	Source string `json:"source,omitempty"`
-	Stale  int    `json:"stale,omitempty"`
-	// StaleCopies: those copies, each with what it is and when it
-	// started, for the opened row to say which is left to reopen and how
-	StaleCopies []agent.StaleCopy `json:"staleCopies,omitempty"`
-	// AppRestart: its desktop app (Claude Desktop, WorkBuddy) running on
-	// what it read before magpie's last change, for the row's Restart
-	// (agent.AppBehind)
-	AppRestart *agent.AppRun `json:"appRestart,omitempty"`
-	// Isolated: Claude Desktop's Claude Magpie app (#5671), only where it
-	// can be (macOS): whether it is on, and the app
-	Isolated *agent.DesktopIsolated `json:"isolated,omitempty"`
-	// TwinCode: this Claude Code folder is Claude Magpie's Code tab's,
-	// which is on magpie through Claude Magpie (agent.DesktopTwinCode)
-	TwinCode bool `json:"twinCode,omitempty"`
-	// Telemetry: the agent's own telemetry to its vendor, where magpie
-	// knows the switch for it (agent/telemetry.go)
-	Telemetry *agent.TelemetryState `json:"telemetry,omitempty"`
-	// Joined: connected with its own models still in its list (Codex
-	// signed in with ChatGPT, agent.Agent.Join)
-	Joined bool `json:"joined,omitempty"`
-	// AppOut: magpie is Codex's provider while the ChatGPT account it is
-	// signed in to is used up (agent.Agent.AppOut), which turns the Codex
-	// app's ChatGPT side off until the reset
-	AppOut *appOutJSON `json:"appOut,omitempty"`
-	// AppBack: magpie gave Codex back its ChatGPT account at the reset
-	// and left the Codex app on the app-server it started while magpie
-	// was its provider, which shows no account or usage till it restarts
-	// (provider.CodexAppBack), for the row's Restart
-	AppBack bool `json:"appBack,omitempty"`
-	// AppSnag: the Codex app showed its error page after magpie restarted
-	// its app-server and magpie couldn't reopen it (provider.CodexAppSnagged)
-	AppSnag bool `json:"appSnag,omitempty"`
-	// Failover: not connected, yet its requests go through magpie for
-	// account failover alone (agent.Agent.FailingOver, #1385)
-	Failover bool `json:"failover,omitempty"`
-	// Through: not connected, yet on magpie through this app's gateway,
-	// which it reads and can't stay off alone (agent.Agent.ThroughApp:
-	// agy and the Antigravity app, KorwinTeo on X)
-	Through string `json:"through,omitempty"`
-	// Runs: the agents whose own settings it runs on, by name, so it
-	// switches with them (agent.Agent.Runs: Orca's Codex and Claude
-	// Code); Along: what its Disconnect takes off magpie with it
-	// (agent.Along), for its ask to say so first (eerttreeeert on X)
-	Runs  []string `json:"runs,omitempty"`
-	Along []string `json:"along,omitempty"`
-	// MenuIn: the agent of the many it runs whose model menu has
-	// magpie's models, the others' not (agent.Agent.MenuIn: Paseo's
-	// Claude Code); MenuOff: it has that one turned off (#9088)
-	MenuIn  string `json:"menuIn,omitempty"`
-	MenuOff bool   `json:"menuOff,omitempty"`
-	// MenuConnect: that agent's id while it is here and not connected
-	// itself (agent.MenuNotOn), so its models answer /login until it is;
-	// the row says so and connects it (BoYanZh on Discord)
-	MenuConnect string `json:"menuConnect,omitempty"`
-	// CLIMissing: its settings are here, its CLI isn't (#843), which
-	// the row says with none of its settings offered (#2177), and Install
-	// another agent offers it again where magpie knows how
-	CLIMissing bool               `json:"cliMissing,omitempty"`
-	Native     *agent.NativeState `json:"native,omitempty"`
-	// Command: the line that starts it (agentCommand), which its row menu
-	// copies; Terminal: and opens in a terminal, this system having one
-	Command  string `json:"command,omitempty"`
-	Terminal bool   `json:"terminal,omitempty"`
-	// OpenApp: its row menu opens the desktop app, not only a terminal
-	// (Codex, by the setting codexOpen, Yink88564391 on X)
-	OpenApp bool `json:"openApp,omitempty"`
-	// SignIns: the accounts its app has been signed in to, which magpie
-	// keeps and signs the app in to again (provider.AppSignIns: WorkBuddy,
-	// WorkBuddy AI; Kevendryr on X). Not connected only, as Claude Code's
-	// switch is: none when it is.
-	SignIns []provider.AppSignIn `json:"signIns,omitempty"`
-	// Env: magpie can give it an environment variable from the Library
-	// (library.GivesEnv), which its row menu offers (SecSummers on X)
-	Env bool `json:"env,omitempty"`
-}
-
 // clientJSON is an agent, or another client the gateway knows, as a
 // request from it is drawn.
 type clientJSON struct {
@@ -351,13 +185,9 @@ type clientJSON struct {
 }
 
 type stateJSON struct {
-	Agents   []agentJSON   `json:"agents"`
-	Clients  []clientJSON  `json:"clients"` // who a request may come from, by id
-	Catalog  string        `json:"catalog"`
-	Notice   string        `json:"notice,omitempty"` // advice after a change, e.g. "restart Codex"
-	// Connected is how the 「接入」 switch chose the model the agent starts
-	// on, in the answer to agents/connect (agent.Connection)
-	Connected *agent.Connection `json:"connected,omitempty"`
+	Clients []clientJSON `json:"clients"` // who a request may come from, by id
+	Catalog string       `json:"catalog"`
+	Notice  string       `json:"notice,omitempty"` // advice after a change, e.g. "restart Codex"
 	// CLIBehind is the terminal's magpie command, told to the user when
 	// it's a copied file rather than the installer's link: a copy can't
 	// follow updates (#531's lesson). "" when it's the link or absent, or
@@ -411,13 +241,6 @@ type stateJSON struct {
 	// (provider.PluginListsComing); the page reads again until they are
 	// in, an open model picker with them (#8562)
 	Fetching bool `json:"fetching,omitempty"`
-	// OptionLists are the fields' option lists, each once, that a field's
-	// List names (shareOptions), as indexes into Options, where each option
-	// is once: with real accounts 13 agents' model pickers offered the same
-	// 51KB catalog, 650KB of a 690KB state, beside a few models of their
-	// own. Last of the fields: writeStateJSON writes them after the rest.
-	OptionLists [][]int32       `json:"optionLists,omitempty"`
-	Options     []*agent.Option `json:"options,omitempty"`
 }
 
 // unlistedJSON is a model of a provider kept for routing groups, and the
@@ -554,19 +377,9 @@ type settingsJSON struct {
 	// Log is the log the desktop app writes (applog), as shown; "" for a
 	// magpie writing none (magpie web)
 	Log string `json:"log,omitempty"`
-	// WSL is whether there is WSL to look in for agents (Windows), for
-	// Settings' Detect agents in WSL (#1264)
-	WSL bool `json:"wsl,omitempty"`
 	// GPU is Linux's GPU rendering row (gpurender.go): magpie's pick,
 	// this run's, and the WEBKIT_* variables the user set; nil elsewhere
 	GPU *gpuJSON `json:"gpu,omitempty"`
-	// Rekeyed is what an agent beyond loopback, given the sharing key,
-	// couldn't be set again with when sharing changed (agent.Rekey)
-	Rekeyed string `json:"rekeyed,omitempty"`
-	// Notice is a Settings row's warning when a setting can't take effect:
-	// the Codex subagents row when Codex's own multi_agent_v2 is on in the
-	// config magpie routes (#141)
-	Notice string `json:"notice,omitempty"`
 	// Mac apps that explicitly handle .command files, for resumed sessions.
 	TerminalApps    []terminalChoice `json:"terminalApps,omitempty"`
 	TerminalDefault string           `json:"terminalDefault,omitempty"`
@@ -747,25 +560,6 @@ type settingsJSON struct {
 	CodexUsers []string `json:"codexUsers,omitempty"`
 	// and the Claude accounts, which Warm up now picks from
 	ClaudeUsers []string `json:"claudeUsers,omitempty"`
-	// the Codexes here that kept the background compaction's table (and
-	// its share) out of the config at the last sync: too old for it
-	// (before 0.163.0-alpha.8), or of no known version (codex_async.go)
-	CodexAsyncHeld []agent.CodexReader `json:"codexAsyncHeld,omitempty"`
-	// the keys this machine's Codex config has that Codex reads before
-	// Long conversations (model_context_window,
-	// model_auto_compact_token_limit; agent.CodexCompactHeld), written
-	// as the row names them: "[profiles.p] key = value, ..."
-	CodexCompactKeys string `json:"codexCompactKeys,omitempty"`
-	// Claude Code's two prompt-cache lifetimes as it reads them
-	// (agent.TuneRead): the rows beside its compaction in its settings
-	ClaudeCache []claudeCacheJSON `json:"claudeCache,omitempty"`
-	// ClaudeAttribution: whether Claude Code adds its Co-Authored-By trailer
-	// ("on", "off", or "custom" for the user's own text)
-	ClaudeAttribution string `json:"claudeAttribution,omitempty"`
-	// the magpie model Codex's config runs, when its own window is no
-	// larger than Long conversations' threshold: Codex compacts it at 90%
-	// of that window (codexWindowUnder)
-	CodexWindow *codexRunWindow `json:"codexWindow,omitempty"`
 	// whether a WorkBuddy (China) account is signed in, and each one's
 	// last daily check-in
 	WorkBuddy         bool                        `json:"workbuddy"`
@@ -957,62 +751,6 @@ type searchFailedJSON struct {
 	At           time.Time `json:"at"`
 }
 
-
-// codexRunWindow is a model and the window magpie tells Codex it has.
-type codexRunWindow struct {
-	Model  string `json:"model"`
-	Window int    `json:"window"`
-	// Size is Window as the page writes a window (contextsText): 128K, 1M;
-	// "n" is its slot in the row's words, which take the struct whole
-	Size string `json:"n"`
-}
-
-func tokensSize(n int) string {
-	switch {
-	case n%1_000_000 == 0:
-		return strconv.Itoa(n/1_000_000) + "M"
-	case n%1000 == 0:
-		return strconv.Itoa(n/1000) + "K"
-	}
-	return strconv.Itoa(n)
-}
-
-// codexKeysText names Codex's config keys as the Long conversations row
-// shows them, each with its profile and value.
-func codexKeysText(hs []agent.CodexCompactHold) string {
-	var b []string
-	for _, h := range hs {
-		k := h.Key + " = " + h.Value
-		if h.Profile != "" {
-			k = "[profiles." + h.Profile + "] " + k
-		}
-		b = append(b, k)
-	}
-	return strings.Join(b, ", ")
-}
-
-// codexWindowUnder is model's window when Long conversations' threshold
-// doesn't come below it, so Codex compacts at 90% of the window instead
-// (zgjfjfl on Discord, 10-31: a relay's gpt-6-A at 128K, Long
-// conversations at 544K, compacting near 128K). Under Full window, or
-// with a threshold set on the model or its provider, it is nil: the row
-// says what the user chose. A provider's model is looked up at its
-// provider alone (ServedEntryOf), a group in the catalog, since this is
-// read on every settings read.
-func codexWindowUnder(st settings.Settings, model string) *codexRunWindow {
-	if model == "" || st.FullContext {
-		return nil
-	}
-	e, ok := provider.ServedEntryOf(model)
-	if !ok && strings.HasPrefix(model, provider.GroupPrefix) {
-		e, ok = provider.EntryOf(model)
-	}
-	if !ok || e.Context <= 0 || provider.CompactFor(st, e, provider.GroupFinder()) > 0 || codexcat.Working(st, e.ID, e.Context) < e.Context {
-		return nil
-	}
-	return &codexRunWindow{Model: model, Window: e.Context, Size: tokensSize(e.Context)}
-}
-
 func settingsState() settingsJSON {
 	s := settingsJSON{Settings: settings.Load(), Version: Version, Dir: tilde(settings.Dir()), Portable: settings.Portable() != "", Gateway: gateway.URL()}
 	s.AddrEnv = os.Getenv("MAGPIE_ADDR")
@@ -1032,7 +770,6 @@ func settingsState() settingsJSON {
 		s.PublicURL = gateway.PublicURL()
 		s.PublicKind = gateway.URLKind(s.PublicURL)
 	}
-	s.WSL = runtime.GOOS == "windows"
 	s.GPU = gpuRow()
 	s.Web = webPage.Load()
 	s.GatewayOn, s.GatewayWhy = gatewayMode(s.Web)
@@ -1053,7 +790,9 @@ func settingsState() settingsJSON {
 	// from: Settings, or the environment variable named
 	own := strings.TrimSpace(s.GitHubToken)
 	s.GitHubToken = ""
-	if _, refused := ghtoken.SettingsRefused(); refused && own != "" {
+	if tok, from := ghtoken.Token(); tok != "" {
+		s.GitHubTokenMask, s.GitHubTokenFrom = provider.Mask(tok), from
+	} else if _, refused := ghtoken.SettingsRefused(); refused && own != "" {
 		// a refused token set here is still the user's: shown as refused,
 		// not as if none were set, while requests go without one (#3926)
 		s.GitHubTokenMask, s.GitHubTokenFrom, s.GitHubTokenRefused = provider.Mask(own), "settings", true
@@ -1084,11 +823,6 @@ func settingsState() settingsJSON {
 	}
 	s.CodexWarmed, s.ClaudeWarmed = latest(provider.CodexWarmed()), latest(provider.ClaudeWarmed())
 	s.CodexUsers, s.ClaudeUsers = loginUsers("codex"), loginUsers("claude")
-	s.CodexAsyncHeld = agent.CodexAsyncHeld()
-	s.CodexCompactKeys = codexKeysText(agent.CodexCompactHeld(""))
-	s.ClaudeCache = claudeCacheState()
-	s.ClaudeAttribution = agent.ClaudeAttribution("")
-	s.CodexWindow = codexWindowUnder(s.Settings.ForAgent("codex"), agent.CodexModel(""))
 	s.WorkBuddy, s.WorkBuddyCheckins = provider.HasWorkBuddy(), provider.WorkBuddyCheckins()
 	s.Trae, s.TraeCheckins = provider.HasTrae(), provider.TraeCheckins()
 	s.MiniMax, s.MiniMaxCheckins = provider.HasMiniMax(), provider.MiniMaxCheckins()
@@ -1208,13 +942,6 @@ func settingsState() settingsJSON {
 	s.TextToSpeechAuto, s.TextToSpeechMissing, s.TextToSpeechModels = gateway.FirstServing(catalog.ServesSpeech), gateway.AudioMissing(catalog.ServesSpeech), audioRefs(catalog.ServesSpeech)
 	shownRefs(s.Settings, s.SpeechToTextModels)
 	shownRefs(s.Settings, s.TextToSpeechModels)
-	// the Codex subagents row's warning: magpie's multi-agent V1 doesn't reach
-	// Codex where its own multi_agent_v2 is on in the config magpie routes, and
-	// magpie writes nothing there — the setting is the user's to turn off
-	// (#141). Shown on every read, so the row carries it after a reload too.
-	if s.CodexAgentsV1 {
-		s.Notice = agent.CodexSubAgentsV1Warning()
-	}
 	return s
 }
 
@@ -1585,349 +1312,6 @@ func Handler(w Windows, gw *gateway.Server) http.Handler {
 			keepStateSummed(s, sum)
 		}
 	})
-	mux.HandleFunc("POST /api/set", func(rw http.ResponseWriter, r *http.Request) {
-		var in struct{ Agent, Field, Value string }
-		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-			fail(rw, err)
-			return
-		}
-		a, err := agent.Find(in.Agent)
-		if err != nil {
-			fail(rw, err)
-			return
-		}
-		f := a.Field(in.Field)
-		if f == nil {
-			http.Error(rw, "unknown field", http.StatusBadRequest)
-			return
-		}
-		wired := a.Wired()
-		linked := agent.LinkedOf(a)
-		if err := a.Pick(f.Key, strings.TrimSpace(in.Value)); err != nil {
-			fail(rw, err)
-			return
-		}
-		// moved to its other wiring (Codex's applies to): the notice is
-		// that one's
-		if f.Rewire != nil {
-			if now, err := agent.Find(in.Agent); err == nil {
-				a = now
-			}
-		}
-		if !wired {
-			resumeOnWire(a)
-		}
-		s := state()
-		if a.Notice != nil && (!f.Live || !wired && a.Wired()) {
-			s.Notice = a.Notice()
-		}
-		withLinked(&s, linked)
-		writeJSON(rw, s)
-	})
-	// reapply sets again what magpie set on an agent something else
-	// rewrote; keep takes the agent as it is now
-	// what drifted, per agent: cheap enough to ask while the window is up,
-	// so a config rewritten elsewhere shows without a reload
-	mux.HandleFunc("GET /api/drift", func(rw http.ResponseWriter, r *http.Request) {
-		out := map[string]*agent.Drift{}
-		for _, a := range agent.DetectedIn(heldAgents()) {
-			if d := a.DriftShown(); d != nil {
-				out[a.ID] = d
-			}
-		}
-		writeJSON(rw, out)
-	})
-	// the agents' CLIs: their versions and the newest (#202), as far as
-	// they're known within a moment — the rest are asked on meanwhile, and
-	// pending says to ask again soon
-	// the Agents page's refresh: looks for the agents on this machine again,
-	// the answers kept a while because asking was slow forgotten (#844)
-	mux.HandleFunc("POST /api/agents/rescan", func(rw http.ResponseWriter, r *http.Request) {
-		agent.Rescan()
-		writeJSON(rw, state())
-	})
-	mux.HandleFunc("GET /api/agents/cli", func(rw http.ResponseWriter, r *http.Request) {
-		clis, pending := agent.CLIs(3 * time.Second)
-		writeJSON(rw, map[string]any{"agents": clis, "pending": pending})
-	})
-	// the agents magpie knows that aren't here, with their vendors' install
-	// commands to copy and the package manager found on this machine (#4122)
-	mux.HandleFunc("GET /api/agents/install", func(rw http.ResponseWriter, r *http.Request) {
-		writeJSON(rw, agent.Installs())
-	})
-	// Aside's explicit offline model write. Normal model changes require its runtime.
-	mux.HandleFunc("POST /api/agents/stage/{id}", func(rw http.ResponseWriter, r *http.Request) {
-		a, err := agent.Find(r.PathValue("id"))
-		if err != nil {
-			fail(rw, err)
-			return
-		}
-		var in struct{ Field, Value string }
-		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-			fail(rw, err)
-			return
-		}
-		if a.Native == nil || a.Native.Stage == nil {
-			fail(rw, fmt.Errorf("this agent does not support staged model settings"))
-			return
-		}
-		value, err := a.Spell(in.Field, in.Value)
-		if err != nil {
-			fail(rw, err)
-			return
-		}
-		if err := a.Native.Stage(in.Field, value); err != nil {
-			fail(rw, err)
-			return
-		}
-		writeJSON(rw, state())
-	})
-	// updates one the way it was installed; what it is afterwards comes
-	// back with an error too
-	mux.HandleFunc("POST /api/agents/cli/{id}", func(rw http.ResponseWriter, r *http.Request) {
-		a, err := agent.Find(r.PathValue("id"))
-		if err != nil {
-			fail(rw, err)
-			return
-		}
-		c, err := a.UpdateCLI()
-		if err != nil {
-			fail(rw, err)
-			return
-		}
-		writeJSON(rw, c)
-	})
-	// uninstalls the agent's CLI with the package manager that installed
-	// it (haha1897 on X), magpie taken out of its config once it is gone;
-	// its sessions go to magpie's trash only when the user asks. Never
-	// from a page served to another computer.
-	mux.HandleFunc("POST /api/agents/uninstall/{id}", func(rw http.ResponseWriter, r *http.Request) {
-		if isWeb(w) {
-			http.Error(rw, "an agent is uninstalled on the computer it runs on", http.StatusForbidden)
-			return
-		}
-		a, err := agent.Find(r.PathValue("id"))
-		if err != nil {
-			fail(rw, err)
-			return
-		}
-		var in struct {
-			Sessions bool `json:"sessions"`
-		}
-		if r.ContentLength != 0 {
-			if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-				fail(rw, err)
-				return
-			}
-		}
-		res, err := a.UninstallCLI()
-		if err != nil {
-			fail(rw, err)
-			return
-		}
-		out := struct {
-			agent.Uninstalled
-			Trashed *DeletedSessions `json:"trashed,omitempty"`
-		}{Uninstalled: res}
-		if in.Sessions && res.Still == "" {
-			t := TrashAgentSessions(a.ID)
-			out.Trashed = &t
-		}
-		writeJSON(rw, out)
-	})
-	// quits the agent's desktop app and opens it again, so it reads what
-	// magpie wrote: the row's Restart, after the user said yes to it
-	// Claude Desktop's Claude Magpie app on or off (#5671): the app made or
-	// taken away, and a Desktop on magpie moved into its folder or back
-	mux.HandleFunc("POST /api/settings/desktop-isolated", func(rw http.ResponseWriter, r *http.Request) {
-		var in struct{ On bool }
-		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-			fail(rw, err)
-			return
-		}
-		home, _ := os.UserHomeDir()
-		if _, err := agent.SetDesktopIsolated(home, in.On); err != nil {
-			fail(rw, err)
-			return
-		}
-		writeJSON(rw, state())
-	})
-	// its Code tab's Claude Code on a folder of its own, or back on
-	// ~/.claude (#6459): the app made again with the folder or without
-	mux.HandleFunc("POST /api/settings/desktop-isolated-claude", func(rw http.ResponseWriter, r *http.Request) {
-		var in struct{ On bool }
-		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-			fail(rw, err)
-			return
-		}
-		home, _ := os.UserHomeDir()
-		if err := agent.SetDesktopIsolatedClaude(home, in.On); err != nil {
-			fail(rw, err)
-			return
-		}
-		writeJSON(rw, state())
-	})
-	// an agent's own telemetry off, or back (agent/telemetry.go)
-	mux.HandleFunc("POST /api/agents/telemetry/{id}", func(rw http.ResponseWriter, r *http.Request) {
-		var in struct{ Off bool }
-		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-			fail(rw, err)
-			return
-		}
-		a, err := agent.Find(r.PathValue("id"))
-		if err != nil {
-			fail(rw, err)
-			return
-		}
-		if err := a.SetTelemetry(in.Off); err != nil {
-			fail(rw, err)
-			return
-		}
-		writeJSON(rw, state())
-	})
-	mux.HandleFunc("POST /api/agents/restart/{id}", func(rw http.ResponseWriter, r *http.Request) {
-		a, err := agent.Find(r.PathValue("id"))
-		if err != nil {
-			fail(rw, err)
-			return
-		}
-		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Minute)
-		defer cancel()
-		if err := a.RestartApp(ctx); err != nil {
-			fail(rw, err)
-			return
-		}
-		writeJSON(rw, state())
-	})
-	// its app signed in to another of the accounts it has been, or one of
-	// them forgotten (provider.SwitchAppSignIn: WorkBuddy's own sign-in)
-	mux.HandleFunc("POST /api/agents/signin/{id}", func(rw http.ResponseWriter, r *http.Request) {
-		var in struct{ Action, UID string }
-		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-			fail(rw, err)
-			return
-		}
-		var err error
-		switch in.Action {
-		case "switch":
-			err = provider.SwitchAppSignIn(r.PathValue("id"), in.UID)
-		case "forget":
-			err = provider.ForgetAppSignIn(r.PathValue("id"), in.UID)
-		default:
-			http.NotFound(rw, r)
-			return
-		}
-		if err != nil {
-			fail(rw, err)
-			return
-		}
-		writeJSON(rw, state())
-	})
-	// what disconnecting an agent changes in its files, line by line, for
-	// the dialog asking it (agent.DisconnectPreview); its files when the
-	// preview can't be had
-	mux.HandleFunc("GET /api/agents/preview/{id}", func(rw http.ResponseWriter, r *http.Request) {
-		a, err := agent.Find(r.PathValue("id"))
-		if err != nil {
-			fail(rw, err)
-			return
-		}
-		exe, err := os.Executable()
-		if err != nil {
-			fail(rw, err)
-			return
-		}
-		if a.Native != nil {
-			plan, err := a.Native.Disconnect()
-			if err != nil {
-				writeJSON(rw, map[string]any{"error": err.Error()})
-				return
-			}
-			writeJSON(rw, map[string]any{"changes": plan.Preview(), "revision": plan.Revision(a.ID)})
-			return
-		}
-		changes, err := agent.DisconnectPreview(a, exe)
-		out := map[string]any{"changes": changes}
-		if err != nil {
-			out["error"] = err.Error()
-		}
-		writeJSON(rw, out)
-	})
-	mux.HandleFunc("POST /api/agents/disconnect-offline/{id}", func(rw http.ResponseWriter, r *http.Request) {
-		a, err := agent.Find(r.PathValue("id"))
-		if err != nil {
-			fail(rw, err)
-			return
-		}
-		if a.Native == nil || a.Native.ExecuteOffline == nil {
-			fail(rw, fmt.Errorf("this agent does not support offline disconnect"))
-			return
-		}
-		var in struct {
-			Revision string `json:"revision"`
-		}
-		dec := json.NewDecoder(r.Body)
-		dec.DisallowUnknownFields()
-		if err := dec.Decode(&in); err != nil {
-			fail(rw, err)
-			return
-		}
-		plan, err := a.Native.Disconnect()
-		if err != nil {
-			fail(rw, err)
-			return
-		}
-		if in.Revision == "" || in.Revision != plan.Revision(a.ID) {
-			fail(rw, fmt.Errorf("Disconnect preview changed; preview it again"))
-			return
-		}
-		if err := a.Native.ExecuteOffline(plan); err != nil {
-			fail(rw, err)
-			return
-		}
-		writeJSON(rw, state())
-	})
-	mux.HandleFunc("POST /api/agents/{action}/{id}", func(rw http.ResponseWriter, r *http.Request) {
-		a, err := agent.Find(r.PathValue("id"))
-		if err != nil {
-			fail(rw, err)
-			return
-		}
-		var how *agent.Connection
-		var linked agent.Linked
-		if act := r.PathValue("action"); act == "connect" || act == "disconnect" {
-			linked = agent.LinkedOf(a)
-		}
-		switch r.PathValue("action") {
-		case "reapply":
-			err = a.Reapply()
-		case "keep":
-			a.Keep()
-		case "connect":
-			var c agent.Connection
-			c, err = a.ConnectHow()
-			how = &c
-			if err == nil {
-				resumeOnWire(a)
-			}
-		case "disconnect":
-			err = a.Disconnect()
-		default:
-			http.NotFound(rw, r)
-			return
-		}
-		if err != nil {
-			fail(rw, err)
-			return
-		}
-		s := state()
-		if a.Notice != nil {
-			s.Notice = a.Notice()
-		}
-		withLinked(&s, linked)
-		s.Connected = how
-		writeJSON(rw, s)
-	})
 	mux.HandleFunc("POST /api/sync", func(rw http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 		defer cancel()
@@ -1954,7 +1338,6 @@ func Handler(w Windows, gw *gateway.Server) http.Handler {
 	configRepairRoutes(mux, !isWeb(w))
 	gatewayFixRoutes(mux)
 	gatewayPauseRoutes(mux)
-	gatewayModeRoutes(mux)
 	if !isWeb(w) {
 		appPageRoutes(mux)
 		remoteRoutes(mux, w)
@@ -2124,31 +1507,6 @@ func Handler(w Windows, gw *gateway.Server) http.Handler {
 			}
 		}
 		writeJSON(rw, settingsState())
-	})
-	// every agent's own telemetry off, over each agent's row (OipsAnthony
-	// on X): saved, the agents' files follow at once; an agent that
-	// couldn't is named in refused, the switch saved all the same
-	mux.HandleFunc("POST /api/settings/agent-telemetry", func(rw http.ResponseWriter, r *http.Request) {
-		var in struct {
-			Off bool `json:"off"`
-		}
-		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-			fail(rw, err)
-			return
-		}
-		var out struct {
-			settingsJSON
-			Refused string `json:"refused,omitempty"`
-		}
-		if err := agent.SetTelemetryAll(in.Off); err != nil {
-			if settings.Shared().AgentTelemetryOff != in.Off {
-				fail(rw, err)
-				return
-			}
-			out.Refused = err.Error()
-		}
-		out.settingsJSON = settingsState()
-		writeJSON(rw, out)
 	})
 	// whether agents' sign-ins are read and served as subscriptions
 	// (#1535): saved, the accounts read before are forgotten at once
@@ -2412,95 +1770,6 @@ func Handler(w Windows, gw *gateway.Server) http.Handler {
 			return
 		}
 		if err := provider.SetContextCapAll(in.All); err != nil {
-			fail(rw, err)
-			return
-		}
-		writeJSON(rw, settingsState())
-	})
-	// an agent's own Long conversations (settings.AgentCompacts): Own
-	// false follows the one for every agent again
-	mux.HandleFunc("POST /api/settings/agent-compact", func(rw http.ResponseWriter, r *http.Request) {
-		var in struct {
-			Agent     string
-			Own, Full bool
-			At        int
-		}
-		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-			fail(rw, err)
-			return
-		}
-		var c *settings.AgentCompact
-		if in.Own {
-			c = &settings.AgentCompact{At: in.At, Full: in.Full}
-		}
-		if err := provider.SetAgentCompact(in.Agent, c); err != nil {
-			fail(rw, err)
-			return
-		}
-		writeJSON(rw, settingsState())
-	})
-	// where in its window an agent compacts, a percent
-	// (settings.AgentCompactPcts): 0 is the agent's own default
-	mux.HandleFunc("POST /api/settings/agent-compact-pct", func(rw http.ResponseWriter, r *http.Request) {
-		var in struct {
-			Agent string
-			Pct   int
-		}
-		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-			fail(rw, err)
-			return
-		}
-		if err := provider.SetAgentCompactPct(in.Agent, in.Pct); err != nil {
-			fail(rw, err)
-			return
-		}
-		writeJSON(rw, settingsState())
-	})
-	// the windows one agent is told, apart from every other's
-	// (settings.AgentContexts): Contexts replaces them, none takes them away
-	mux.HandleFunc("POST /api/settings/agent-contexts", func(rw http.ResponseWriter, r *http.Request) {
-		var in struct {
-			Agent    string
-			Contexts map[string]int
-		}
-		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-			fail(rw, err)
-			return
-		}
-		a, err := agent.Find(in.Agent)
-		if err != nil {
-			fail(rw, err)
-			return
-		}
-		if err := provider.SetAgentContexts(a.ListsFor(), in.Contexts); err != nil {
-			fail(rw, err)
-			return
-		}
-		writeJSON(rw, settingsState())
-	})
-	// an agent's own Provider in model names (settings.AgentSuffix): Mode
-	// "" follows the one for every agent again
-	mux.HandleFunc("POST /api/settings/agent-suffix", func(rw http.ResponseWriter, r *http.Request) {
-		var in struct{ Agent, Mode string }
-		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-			fail(rw, err)
-			return
-		}
-		a, err := agent.Find(in.Agent)
-		if err != nil {
-			fail(rw, err)
-			return
-		}
-		if err := provider.SetAgentSuffix(a.ListsFor(), in.Mode); err != nil {
-			fail(rw, err)
-			return
-		}
-		writeJSON(rw, settingsState())
-	})
-	// takes out of Codex's config the keys it reads before Long
-	// conversations (agent.CodexCompactHeld), on the user's click
-	mux.HandleFunc("POST /api/settings/codex-compact-held/drop", func(rw http.ResponseWriter, r *http.Request) {
-		if err := agent.DropCodexCompactHolds(""); err != nil {
 			fail(rw, err)
 			return
 		}
@@ -3116,51 +2385,6 @@ func Handler(w Windows, gw *gateway.Server) http.Handler {
 			if onPanelShortcut != nil {
 				_ = onPanelShortcut(was) // the saved one bound again
 			}
-			fail(rw, err)
-			return
-		}
-		writeJSON(rw, settingsState())
-	})
-	// the Agents page's order and what it folds away, in magpie's settings
-	mux.HandleFunc("POST /api/agents/arrange", func(rw http.ResponseWriter, r *http.Request) {
-		var in struct{ Order, Hidden, Shown []string }
-		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-			fail(rw, err)
-			return
-		}
-		s := settings.Load()
-		s.AgentOrder, s.AgentsHidden, s.AgentsShown = in.Order, in.Hidden, in.Shown
-		if err := settings.Save(s); err != nil {
-			fail(rw, err)
-			return
-		}
-		writeJSON(rw, settingsState())
-	})
-	// an agent whose picks stay on this computer, or go to the others again
-	// (settings' AgentsHere, chenxiang0010 on Discord)
-	mux.HandleFunc("POST /api/agents/here", func(rw http.ResponseWriter, r *http.Request) {
-		var in struct {
-			Agent string
-			On    bool
-		}
-		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-			fail(rw, err)
-			return
-		}
-		if in.Agent = strings.TrimSpace(in.Agent); in.Agent == "" {
-			fail(rw, errors.New("no agent"))
-			return
-		}
-		s, err := settings.LoadChecked()
-		if err != nil {
-			fail(rw, err)
-			return
-		}
-		s.AgentsHere = slices.DeleteFunc(s.AgentsHere, func(x string) bool { return x == in.Agent })
-		if in.On {
-			s.AgentsHere = append(s.AgentsHere, in.Agent)
-		}
-		if err := settings.Save(s); err != nil {
 			fail(rw, err)
 			return
 		}
@@ -3792,19 +3016,6 @@ func Handler(w Windows, gw *gateway.Server) http.Handler {
 		}
 		rw.WriteHeader(http.StatusNoContent)
 	})
-	// the agents a quit would cut off, for its question (quitask.go)
-	mux.HandleFunc("GET /api/quit", func(rw http.ResponseWriter, r *http.Request) {
-		writeJSON(rw, map[string]any{"agents": quitAgents()})
-	})
-	// the question's Disconnect and quit: the agents put back as Put
-	// agents back when quitting puts them, for this quit (quitDisconnect)
-	mux.HandleFunc("POST /api/quit/disconnect", func(rw http.ResponseWriter, r *http.Request) {
-		if err := quitDisconnect(); err != nil {
-			fail(rw, err)
-			return
-		}
-		writeJSON(rw, state())
-	})
 	mux.HandleFunc("POST /api/window/{action}", func(rw http.ResponseWriter, r *http.Request) {
 		switch r.PathValue("action") {
 		case "hide":
@@ -3821,22 +3032,7 @@ func Handler(w Windows, gw *gateway.Server) http.Handler {
 			writeJSON(rw, map[string]bool{"onTop": on})
 			return
 		case "quit":
-			// the question's "Don't ask again" (noAsk=1, zhujiu on
-			// Discord) is saved before the quit; a save that fails keeps
-			// magpie open, saying why
-			if r.URL.Query().Get("noAsk") == "1" {
-				if err := settings.SetQuitNoAsk(true); err != nil {
-					fail(rw, err)
-					return
-				}
-			}
-			// the user's Quit asks first while agents are connected
-			// (quitask.go); the question's own Quit is now=1
-			if a, ok := w.(quitAsker); ok && r.URL.Query().Get("now") == "" {
-				go a.AskQuit()
-			} else {
-				w.Quit()
-			}
+			w.Quit()
 		case "fit":
 			if h, g, ok := parseFit(r.URL.Query()); ok {
 				w.FitPanel(h, g)
@@ -3854,8 +3050,6 @@ func Handler(w Windows, gw *gateway.Server) http.Handler {
 		}
 		rw.WriteHeader(http.StatusNoContent)
 	})
-	agentModelsAPI(mux)
-	agentsOffAPI(mux)
 	speedsAPI(mux)
 	modelPriceRoutes(mux)
 	devListen(mux)
@@ -3940,40 +3134,11 @@ func stateSettings(s settings.Settings) settings.Settings {
 	return s
 }
 
-// agentNames are as' names, in order.
-func agentNames(as []*agent.Agent) []string {
-	var out []string
-	for _, a := range as {
-		out = append(out, a.Name)
-	}
-	return out
-}
-
-// menuConnect keeps a row's MenuConnect only while that agent is here and
-// not connected, as agent.MenuNotOn judges it, from the Wired its own row
-// was read with rather than reading its config again on every poll
-func menuConnect(rows []agentJSON) {
-	wired := make(map[string]bool, len(rows))
-	for _, r := range rows {
-		wired[r.ID] = r.Wired
-	}
-	for i, r := range rows {
-		if on, here := wired[r.MenuConnect]; !here || on {
-			rows[i].MenuConnect = ""
-		}
-	}
-}
-
-// withLinked adds to s's notice what the change to a switched in the
-// agents linked to it (agent.Linked: Orca with the Codex it runs)
-func withLinked(s *stateJSON, l agent.Linked) {
-	if said := l.Said(); said != "" {
-		s.Notice = strings.TrimSpace(s.Notice + " " + said)
-	}
-}
-
 func state() stateJSON {
-	s := stateJSON{Agents: []agentJSON{}, Catalog: catalog.Source(), Settings: settings.Shared()} // only encoded, never changed
+	s := stateJSON{Catalog: catalog.Source(), Settings: settings.Shared()} // only encoded, never changed
+	for _, a := range usage.Agents() {
+		s.Clients = append(s.Clients, clientJSON{ID: a.ID, Name: a.Name, Icon: a.Icon})
+	}
 	s.Settings = stateSettings(s.Settings)
 	s.JSRoutings = middleware.Routings()
 	// state() is asked for after nearly every click, so the rate — a
@@ -3997,118 +3162,6 @@ func state() stateJSON {
 			s.Served++
 		}
 	}
-	all := heldAgents()
-	for _, a := range agent.ClientsIn(all) {
-		s.Clients = append(s.Clients, clientJSON{ID: a.ID, Name: a.Name, Icon: a.Icon})
-	}
-	detected := agent.DetectedIn(all)
-	ranBy := agent.RanBy(detected)
-	now := make(map[string]map[string]string, len(detected))
-	for _, a := range detected {
-		if a.Follow != nil {
-			_ = a.Follow()
-		}
-		vals := a.Values()
-		now[a.ID] = vals
-		aj := agentJSON{ID: a.ID, Name: a.Name, Icon: a.Icon, Path: tilde(a.Path), Fields: agentFields(a, vals), Own: ownFields(a, vals)}
-		aj.Models = agentModelCount(a, aj.Fields)
-		aj.Menu = a.ListsModels
-		aj.NoNames = a.NoNames
-		aj.Drift = a.Drift()
-		aj.Wired = a.Wired()
-		if aj.Wired {
-			aj.StaleCopies = a.StaleCopies()
-			aj.Stale = len(aj.StaleCopies)
-			aj.Joined = a.Joined != nil && a.Joined()
-			if a.AppOut != nil && a.AppOut() {
-				aj.AppOut = codexAppOut()
-			} else if a.ID == "codex" && a.WSL == "" {
-				aj.AppBack = provider.CodexAppBack()
-			}
-		} else {
-			aj.Source = a.Source()
-			aj.Failover = a.FailingOver != nil && a.FailingOver()
-			if a.ThroughApp != nil {
-				aj.Through = a.ThroughApp()
-			}
-		}
-		if a.Runs != nil {
-			aj.Runs = agentNames(a.Runs())
-		}
-		if a.MenuIn != nil && aj.Wired {
-			aj.MenuIn, aj.MenuOff = a.MenuIn()
-			aj.MenuConnect = agent.MenuOfHere(a) // kept below only if that one isn't connected
-		}
-		if aj.Wired {
-			aj.Along = agentNames(agent.Along(a, ranBy))
-		}
-		if a.ID == "codex" && a.WSL == "" {
-			aj.AppSnag = provider.CodexAppSnagged()
-		}
-		aj.AppRestart = a.AppBehind()
-		if a.ID == "claude-desktop" && a.WSL == "" {
-			if iso, ok := agent.DesktopIsolatedHere(); ok {
-				aj.Isolated = &iso
-				// while Claude Magpie is on, the row's switch wires it
-				// alone (desktopSets) and the user's own Desktop stays
-				// signed in with Anthropic: the row is Claude Magpie's.
-				// Named Claude Desktop, it read as if their own Desktop
-				// had been connected (xMopf7RF on X, 0.1.4111)
-				if iso.On {
-					aj.Name = desktopiso.Name
-				}
-			}
-		}
-		if !aj.Wired && agent.DesktopTwinCode(a) {
-			aj.TwinCode = true
-		}
-		if a.Telemetry != nil {
-			// Settings › Privacy's switch for every agent reaches one
-			// found since as it is seen
-			all := agent.TelemetryAllOff()
-			var allErr error
-			if all {
-				allErr = agent.KeepTelemetryOff(a)
-			}
-			st, err := a.Telemetry.Get()
-			st.All = all
-			if allErr != nil && err == nil {
-				st.AllError = allErr.Error()
-			}
-			if err != nil {
-				st.Error = err.Error()
-			}
-			aj.Telemetry = &st
-		}
-		if a.Import != nil {
-			aj.Import = a.Import()
-			if a.Added != nil {
-				if added, known := a.Added(); known {
-					aj.Added = &added
-				}
-			}
-		}
-		if a.Launch != nil {
-			aj.Launch = a.Launch()
-		}
-		if a.Typed != nil && aj.Launch != "" {
-			aj.Typed = a.Typed()
-		}
-		aj.CLIMissing = a.CLIMissing()
-		// as agentCommand makes it, Launch asked once
-		aj.Command = agentLine(a, aj.Launch, runtime.GOOS)
-		aj.Terminal = terminalHere() && aj.Command != ""
-		aj.OpenApp = a.ID == "codex" && codexOpensApp()
-		if !aj.Wired {
-			aj.SignIns = provider.AppSignIns(a.ID)
-		}
-		if a.Native != nil {
-			native := a.Native.Read()
-			aj.Native = &native
-		}
-		s.Agents = append(s.Agents, aj)
-	}
-	menuConnect(s.Agents)
 	s.Recovered = lastgood.Recovered()
 	return s
 }
@@ -4383,17 +3436,6 @@ func fail(rw http.ResponseWriter, err error) {
 	rw.Header().Set("Content-Type", "application/json")
 	rw.WriteHeader(http.StatusBadRequest)
 	out := map[string]string{"error": err.Error()}
-	var unavailable *agent.RuntimeUnavailableError
-	if errors.As(err, &unavailable) {
-		out["code"] = "runtime_unavailable"
-		out["offline"] = string(unavailable.Offline)
-	}
-	// an app's import link that nothing here opens, or that opens a
-	// program which is gone, said in the reader's language
-	var noHandler *agent.NoLinkHandlerError
-	if errors.As(err, &noHandler) {
-		out["code"], out["app"], out["exe"], out["said"] = "no_link_handler", noHandler.App, noHandler.Exe, linkSaid[noHandler.Exe != ""]
-	}
 	// a save refused because a folder on the way to magpie's own isn't the
 	// user's: the window offers to make it theirs again
 	if permissionDenied(err) {
@@ -4424,27 +3466,6 @@ func fail(rw http.ResponseWriter, err error) {
 	if errors.As(err, &agyUnlisted) {
 		out["code"], out["said"] = "agy_unlisted", agyUnlistedSaid
 	}
-	// Orca's Disconnect, refused while it is on through the user's own
-	// Codex and Claude Code (eerttreeeert on X), said in the reader's
-	// language
-	var follows *agent.FollowsError
-	if errors.As(err, &follows) {
-		out["code"], out["said"], out["app"], out["agents"] = "follows", agent.FollowsSaid(len(follows.Agents)), follows.App, strings.Join(follows.Agents, ", ")
-		if len(follows.Agents) > 0 {
-			out["agent"] = follows.Agents[0]
-		}
-	}
-	var noModels *agent.NoModelsError
-	if errors.As(err, &noModels) {
-		out["code"] = "no_models"
-		out["agent"] = noModels.Agent
-	}
-	// magpie has models, and none is left in the agent's lists (#1989)
-	var allHidden *agent.AllHiddenError
-	if errors.As(err, &allHidden) {
-		out["code"] = "all_hidden"
-		out["agent"] = allHidden.Agent
-	}
 	var signedIn *provider.SignedInError
 	if errors.As(err, &signedIn) {
 		out["code"], out["agent"], out["user"] = "signed_in", signedIn.Agent, signedIn.User
@@ -4458,23 +3479,6 @@ func fail(rw http.ResponseWriter, err error) {
 	if errors.As(err, &share) {
 		out["code"], out["share"] = "share", share.Why
 		out["format"], out["models"] = strconv.Itoa(share.Format), strings.Join(share.Models, ", ")
-	}
-	// an agent's npm update, or RTK's winget, that needed an administrator
-	// and didn't get one, said in the reader's language
-	var admin *agent.AdminError
-	if errors.As(err, &admin) {
-		out["code"], out["agent"], out["prefix"], out["command"], out["via"] = "needs_admin", admin.Agent, admin.Prefix, admin.Command, admin.Via
-		if admin.Canceled {
-			out["canceled"] = "1"
-		} else if admin.Err != nil {
-			out["reason"] = admin.Err.Error()
-		}
-	}
-	// an agent's uninstall whose command failed: what it printed, for
-	// the sheet to show
-	var un *agent.UninstallError
-	if errors.As(err, &un) {
-		out["code"], out["command"], out["output"] = "uninstall_failed", un.Command, un.Output
 	}
 	// a bun this Windows or processor can't run at all: said, with what
 	// to do, in the reader's language (zgcwkj on Discord)

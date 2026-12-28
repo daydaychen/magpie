@@ -113,8 +113,9 @@ func TestAgentConfigGuards(t *testing.T) {
 		}
 	})
 	t.Run("not shared", func(t *testing.T) {
+		t.Setenv("MAGPIE_ADDR", "")
 		n := len(got)
-		refused(t, call(lan, "", plain, nil), 403, "from the network while magpie isn't shared")
+		refused(t, call(lan, "", plain, nil), 403, "from the network while magpie isn't on the network")
 		if len(got) != n {
 			t.Error("a request from the network reached the maker while magpie isn't shared")
 		}

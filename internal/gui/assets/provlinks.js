@@ -40,29 +40,6 @@ const lightWhen = (find) => {
   };
   look();
 };
-// an agent's sheet's own rows, by the class compactFill gives them
-const SHEET_ROWS = {
-  claude: [["Prompt cache · main conversation", ".claude-cache", 0], ["Prompt cache · subagents", ".claude-cache", 1], ["Commit signature (Co-Authored-By)", ".claude-attribution", 0]],
-};
-function sheetLinks(box) {
-  const by = new Map();
-  for (const a of state.agents) {
-    if (a.id.includes("@wsl:") || !agentPrefsOf(a)) continue;
-    const rows = [...(SHEET_ROWS[kindOf(a)] || []).map(([label, sel, i]) => ({ label, sel, i })),
-      ...(a.own || []).map((f) => ({ label: f.label[0].toUpperCase() + f.label.slice(1), own: true }))];
-    for (const r of rows) {
-      const k = r.label + "\n" + (r.sel || "own");
-      by.has(k) ? by.get(k).agents.push(a) : by.set(k, { ...r, agents: [a] });
-    }
-  }
-  for (const { label, sel, i, own, agents } of by.values()) {
-    box.append(prefLink(t(label), label, t("In {agent}'s settings, on the Agents page", { agent: agents.map((a) => a.name).join(", ") }), null, async () => {
-      if (await show("agents") === false) return;
-      await openAgentPrefs(agents[0]);
-      lightWhen(() => own ? [...document.querySelectorAll("#modal .own-fields .row")].find((r) => r.querySelector(".name")?.textContent === t(label)) : document.querySelectorAll("#modal " + sel)[i]);
-    }));
-  }
-}
 // opens the editor of the first provider of these agents, Advanced open
 async function openIn(agents, find) {
   if (!await show("providers")) return;
@@ -104,5 +81,4 @@ window.provPrefLinksDraw = function () {
       box.append(row);
     }
   }
-  sheetLinks(box);
 };

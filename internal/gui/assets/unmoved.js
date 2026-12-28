@@ -42,5 +42,4 @@ window.movedSay = async function (p) {
     models: t(models === 1 ? "{n} model" : "{n} models", { n: models }),
   }));
   state = await api("state");
-  renderAgents();
 };
