@@ -478,14 +478,6 @@ func (s *Server) retrieveOpenSigned(ctx context.Context, p provider.Provider, pr
 	}
 	// magpie's, or the agent's own where the provider passes it on (#1851)
 	stampUA(ctx, p, req.Header)
-	if p.IsRemoteMagpie() {
-		req.Header.Set("User-Agent", "magpie/"+Version)
-		passOnCaller(ctx, req)
-		passOnUA(req, callerUA(ctx))
-		if err := passOnHold(ctx, req, p); err != nil {
-			return nil, nil, "", http.StatusForbidden, err
-		}
-	}
 	if sign != nil {
 		sign(req.Header)
 	} else if err := p.Sign(ctx, req, proto, body); err != nil {

@@ -26,10 +26,9 @@ func (p Provider) TakesInsecureTLS() bool {
 
 // TakesClientCert is whether the provider may show a client certificate
 // of its own, or trust a server CA of its own (ClientCert, #5596): one the
-// user added with a base URL of its own, as TakesInsecureTLS, and Remote
-// magpie, whose other magpie may ask for one (`magpie mtls`).
+// user added with a base URL of its own, as TakesInsecureTLS.
 func (p Provider) TakesClientCert() bool {
-	return p.Account == nil && (p.Preset == "" || p.IsRemoteMagpie()) && !p.IsVertex() && hasEndpoint(p) && !subscriptionID(p.ID)
+	return p.Account == nil && p.Preset == "" && !p.IsVertex() && hasEndpoint(p) && !subscriptionID(p.ID)
 }
 
 // TakesResolve is whether the provider may have its hosts connected to
@@ -86,12 +85,12 @@ func (p Provider) TakesServerPin() bool { return len(p.PinHosts()) > 0 }
 func pinName(u string) string { return strings.ToLower(hostnameOf(strings.TrimSpace(u))) }
 
 // UncheckedHosts are the base URLs whose host's certificate is taken as it
-// is when the provider has InsecureTLS: its own endpoints (a Remote
-// magpie's other addresses too, and the images and videos URL it was given,
-// MediaURL), never a models, balance or image URL elsewhere.
+// is when the provider has InsecureTLS: its own endpoints (and the images
+// and videos URL it was given, MediaURL), never a models, balance or image
+// URL elsewhere.
 func (p Provider) UncheckedHosts() []string {
 	var out []string
-	for _, u := range append([]string{p.Chat, p.Responses, p.Anthropic, p.Gemini, p.Decide, p.MediaURL}, p.Addresses...) {
+	for _, u := range []string{p.Chat, p.Responses, p.Anthropic, p.Gemini, p.Decide, p.MediaURL} {
 		if u != "" {
 			out = append(out, u)
 		}

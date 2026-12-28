@@ -138,7 +138,4 @@ func TestTakesOriginalDetail(t *testing.T) {
 			t.Errorf("%q: %v, want %v", base, got, want)
 		}
 	}
-	if !takesOriginalDetail(provider.Provider{ID: "x", Preset: provider.RemoteMagpiePreset, Responses: "http://10.0.0.2:3425/v1"}) {
-		t.Error("a remote magpie decides for its own upstream")
-	}
 }

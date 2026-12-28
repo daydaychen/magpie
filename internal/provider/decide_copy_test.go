@@ -44,23 +44,6 @@ func TestDecidesModelCopiesNoList(t *testing.T) {
 		t.Fatalf("an ask took %d bytes, the list %d", n, listed)
 	}
 
-	// a remote magpie's: the models its list marks
-	r := normalize(Provider{ID: "office", Preset: RemoteMagpiePreset, Chat: "http://127.0.0.1:1/typesafe"})
-	ms = ms[:0]
-	for i := range 2000 {
-		ms = append(ms, catalog.Model{ID: fmt.Sprintf("m-%d", i), Decides: i%2 == 0})
-	}
-	if err := catalog.SaveLive(r.ID, r.Chat, ms); err != nil {
-		t.Fatal(err)
-	}
-	fetchedEarlier(t, catalog.LivePath(r.ID))
-	if !r.DecidesModel("m-1998") || r.DecidesModel("m-1999") || r.DecidesModel("m-x") {
-		t.Fatal("a remote magpie's decision models are not the ones its list marks")
-	}
-	listed = bytesPer(func() { r.decideListed() })
-	if n := bytesPer(func() { r.DecidesModel("m-1998") }); n*20 > listed {
-		t.Fatalf("a remote magpie's ask took %d bytes, the list %d", n, listed)
-	}
 }
 
 // bytesPer is what one call of f allocates, in bytes, over 20 calls.

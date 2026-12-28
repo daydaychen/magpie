@@ -77,13 +77,6 @@ func Videomakers(p provider.Provider) []catalog.Model { return VideomakersOf(p, 
 // when it is wanted, as DrawersOf is: the Providers page has each
 // provider's list at hand. What avail gives is only read.
 func VideomakersOf(p provider.Provider, avail func() []catalog.Model) []catalog.Model {
-	if p.IsRemoteMagpie() {
-		out := catalog.LiveVideomakers(p.ID)
-		for i := range out {
-			out[i].Provider = p.ID
-		}
-		return out
-	}
 	if out := p.PlanVideos(); len(out) > 0 {
 		return out
 	}
@@ -144,7 +137,7 @@ func customVideomakersOf(p provider.Provider, avail func() []catalog.Model) []ca
 		}
 		return out
 	}
-	if p.Account != nil || p.IsRemoteMagpie() || len(p.PlanVideos()) > 0 || filmsMiniMax(p) || videoBase(p) == "" {
+	if p.Account != nil || len(p.PlanVideos()) > 0 || filmsMiniMax(p) || videoBase(p) == "" {
 		return nil
 	}
 	out := catalog.LiveVideomakers(p.ID)
@@ -214,9 +207,6 @@ func arkVideoModel(id string) bool {
 // key. Ark has no OpenAI-shaped videos API, so such a key's video models
 // are never asked at <base>/videos.
 func arkFilms(p provider.Provider, model string) bool {
-	if p.IsRemoteMagpie() {
-		return false
-	}
 	if p.Preset == "volcengine" && slices.ContainsFunc(p.PlanVideos(), func(m catalog.Model) bool { return m.ID == model }) {
 		return true
 	}
@@ -964,7 +954,7 @@ func videoMaker(id string) (p provider.Provider, vendorID string, started time.T
 		}
 		return q, vendorID, started, nil
 	}
-	if ferr == nil && !drawsGrok(*found) && !found.IsRemoteMagpie() && len(found.PlanVideos()) == 0 && len(customVideomakers(*found)) > 0 {
+	if ferr == nil && !drawsGrok(*found) && len(found.PlanVideos()) == 0 && len(customVideomakers(*found)) > 0 {
 		// asked on the key that started it
 		q, ok := markedKey(*found, by)
 		if !ok {
@@ -972,7 +962,7 @@ func videoMaker(id string) (p provider.Provider, vendorID string, started time.T
 		}
 		return q, vendorID, started, nil
 	}
-	if ferr != nil || !drawsGrok(*found) && !found.IsRemoteMagpie() && len(found.PlanVideos()) == 0 {
+	if ferr != nil || !drawsGrok(*found) && len(found.PlanVideos()) == 0 {
 		return p, "", started, fmt.Errorf("no provider %q makes videos here", pid)
 	}
 	if found.Account == nil && found.PlansMixed() {
@@ -989,13 +979,7 @@ func videoMaker(id string) (p provider.Provider, vendorID string, started time.T
 	return *found, vendorID, started, nil
 }
 
-// remoteVideoID is the id of a video another magpie (p) is making, by its
-// id there: that has dots in it, so it goes in base64.
-func remoteVideoID(p provider.Provider, theirs string, t time.Time) string {
-	return videoID(p, base64.RawURLEncoding.EncodeToString([]byte(theirs)), t)
-}
-
-// theirVideoID is the other magpie's id of a video, from remoteVideoID's.
+// theirVideoID is the vendor's id of a video, from this magpie's id for it.
 func theirVideoID(vendorID string) string {
 	b, _ := base64.RawURLEncoding.DecodeString(vendorID)
 	return string(b)
@@ -1050,12 +1034,12 @@ func asOurs(b []byte, p provider.Provider, id string) (map[string]any, error) {
 // another magpie, or a provider whose model list marks video models, but
 // for xAI's own API (filmsXAI), which has none.
 func filmsOpenAI(p provider.Provider) bool {
-	return p.IsRemoteMagpie() || len(customVideomakers(p)) > 0 && !arkMedia(p) && !xaiHost(p)
+	return len(customVideomakers(p)) > 0 && !arkMedia(p) && !xaiHost(p)
 }
 
 // xaiHost is whether p is a provider set up with a key for xAI's own API.
 func xaiHost(p provider.Provider) bool {
-	return p.Account == nil && !p.IsRemoteMagpie() && p.VendorHost() == "api.x.ai"
+	return p.Account == nil && p.VendorHost() == "api.x.ai"
 }
 
 // filmsXAI is whether p makes model's videos at xAI's own API, as a Grok
@@ -1290,7 +1274,7 @@ func (s *Server) videosCreate(w http.ResponseWriter, r *http.Request) {
 		fail(code, msg)
 		return
 	}
-	b, remote, custom, field, onKey := v.answer, v.remote, v.custom, v.field, v.onKey
+	b, custom, field, onKey := v.answer, v.custom, v.field, v.onKey
 	call.Millis, call.Status = time.Since(start).Milliseconds(), code
 	var started map[string]any
 	theirs := ""
@@ -1315,13 +1299,6 @@ func (s *Server) videosCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.record(call)
-	if remote {
-		ours := remoteVideoID(p, theirs, start)
-		keepVideoModel(ours, model)
-		obj, _ := asOurs(b, p, ours)
-		writeJSON(w, 200, obj)
-		return
-	}
 	if custom {
 		ours := customVideoID(p, theirs, start)
 		keepVideoModel(ours, model)
@@ -1346,7 +1323,7 @@ type videoStart struct {
 	p              provider.Provider
 	answer         []byte
 	field          string // the answer's field naming the vendor's video
-	remote, custom bool
+	custom bool
 	asked          bool // a vendor was asked: what it answered is recorded
 	unfit          bool // the model makes no videos: none was asked
 	// onKey: started on one of keys on plans of their own, which its id
@@ -1365,7 +1342,7 @@ func (s *Server) startVideo(ctx context.Context, r *http.Request, p provider.Pro
 	// says it doesn't serve the model
 	var keys []candidate
 	onKey := false
-	if !p.IsRemoteMagpie() && filmsCustom(p, model) {
+	if filmsCustom(p, model) {
 		// at a provider's own videos API: sent on the first key a chat
 		// for the model would go to (#1657), never one whose own list of
 		// models leaves it out, nor one the calling key may not use
@@ -1402,7 +1379,7 @@ func (s *Server) startVideo(ctx context.Context, r *http.Request, p provider.Pro
 			p, keys = cs[0].p, cs[1:]
 		}
 		onKey = true
-	} else if !p.IsRemoteMagpie() && p.PlansMixed() {
+	} else if p.PlansMixed() {
 		// keys on plans of their own (KeyAccount.Plan): sent on a key
 		// whose plan makes the model, the Agent Plan's Seedance on the
 		// Agent Plan's key, never a pay-as-you-go key beside it
@@ -1421,25 +1398,25 @@ func (s *Server) startVideo(ctx context.Context, r *http.Request, p provider.Pro
 			return videoStart{p: p}, 403, errors.New(keyAccountsError(keyWho, f.Model))
 		}
 	}
-	v := videoStart{p: p, remote: p.IsRemoteMagpie(), onKey: onKey}
+	v := videoStart{p: p, onKey: onKey}
 	volcengine := arkFilms(p, model)
-	if msg := f.arkOnly(); msg != "" && !volcengine && !v.remote {
+	if msg := f.arkOnly(); msg != "" && !volcengine {
 		return v, 400, errors.New(msg)
 	}
-	xai := !v.remote && filmsXAI(p, model)
-	v.custom = !v.remote && !volcengine && !xai && filmsCustom(p, model)
-	minimax := !v.remote && !v.custom && makesMiniMaxVideo(p, model)
-	dashscope := !v.remote && !v.custom && !minimax && makesDashScopeVideo(p, model)
+	xai := filmsXAI(p, model)
+	v.custom = !volcengine && !xai && filmsCustom(p, model)
+	minimax := !v.custom && makesMiniMaxVideo(p, model)
+	dashscope := !v.custom && !minimax && makesDashScopeVideo(p, model)
 	var wb wbImageModel
 	workbuddy := false
-	if !v.remote && !v.custom && !minimax && !dashscope && filmsWorkBuddy(p) {
+	if !v.custom && !minimax && !dashscope && filmsWorkBuddy(p) {
 		var err error
 		if wb, workbuddy, err = s.wbVideoModel(ctx, p, model); err != nil && !workbuddy {
 			return v, 502, err
 		}
 	}
 	// any grok-imagine-video*, not only those listed: the vendor's newer ones work before magpie names them
-	if !v.remote && !v.custom && !volcengine && !minimax && !dashscope && !workbuddy && !xai && (!drawsGrok(p) || !strings.HasPrefix(model, grokVideoFamily)) {
+	if !v.custom && !volcengine && !minimax && !dashscope && !workbuddy && !xai && (!drawsGrok(p) || !strings.HasPrefix(model, grokVideoFamily)) {
 		v.unfit = true
 		return v, 400, fmt.Errorf(`%s/%s can't make videos: magpie makes videos with a Grok subscription's or an xAI API key's grok-imagine-video, Volcengine Agent Plan's or an Ark key's Seedance models, a MiniMax API key's MiniMax-H3 models, an Alibaba Token Plan's Wan 3.0 and HappyHorse models, a WorkBuddy plan's video models its config lists (%s), another magpie's, and a provider's models its own model list marks "kind": "video" or that you mark a Video model (right-click the model in the provider's editor: Makes…)`, p.ID, model, wbVideoNames(wbVideomakers(p)))
 	}
@@ -1448,7 +1425,7 @@ func (s *Server) startVideo(ctx context.Context, r *http.Request, p provider.Pro
 	at, field := grokVideosRoot(p)+"/videos/generations", "request_id"
 	var body []byte
 	switch {
-	case v.remote, v.custom:
+	case v.custom:
 		// a provider's OpenAI-shaped videos API is asked as another
 		// magpie's is: OpenAI's body, its answer its own
 		at, field, body = videoBase(p)+"/videos", "id", remoteVideoBody(model, f)
@@ -1531,7 +1508,7 @@ func videoAsker(r *http.Request, p provider.Provider) (provider.Provider, string
 	if !held {
 		return p, ""
 	}
-	if !p.IsRemoteMagpie() && (filmsOpenAI(p) || filmsMiniMax(p) || filmsDashScope(p) || filmsWorkBuddy(p) || arkMedia(p) && len(customVideomakers(p)) > 0) {
+	if filmsOpenAI(p) || filmsMiniMax(p) || filmsDashScope(p) || filmsWorkBuddy(p) || arkMedia(p) && len(customVideomakers(p)) > 0 {
 		if p.Key == "" && p.Account == nil || accountAllowed(who, candidate{p: p}) {
 			return p, ""
 		}
@@ -1766,16 +1743,6 @@ func (s *Server) remoteVideoContent(ctx context.Context, w http.ResponseWriter, 
 	}
 	// magpie's, or the agent's own where the provider passes it on (#1851)
 	stampUA(ctx, p, req.Header)
-	if p.IsRemoteMagpie() {
-		// vendors are told no caller
-		req.Header.Set("User-Agent", "magpie/"+Version)
-		passOnCaller(ctx, req)
-		passOnUA(req, callerUA(ctx))
-		if err := passOnHold(ctx, req, p); err != nil {
-			writeError(w, provider.Chat, http.StatusForbidden, err.Error())
-			return
-		}
-	}
 	if err := p.Sign(ctx, req, provider.Chat, nil); err != nil {
 		writeError(w, provider.Chat, 502, err.Error())
 		return

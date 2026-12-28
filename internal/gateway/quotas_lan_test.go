@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/yetone/magpie/internal/access"
-	"github.com/yetone/magpie/internal/settings"
 )
 
 // GET /v1/magpie/quotas answers another machine with the key of the
@@ -52,11 +51,7 @@ func TestQuotasOverLAN(t *testing.T) {
 	if c, _ := call("192.168.1.9:5000", "Authorization", "Bearer "+key); c != http.StatusUnauthorized {
 		t.Fatal("disabled key got", c)
 	}
-	shared := settings.Load()
-	shared.LAN = false
-	if err := settings.Save(shared); err != nil {
-		t.Fatal(err)
-	}
+	t.Setenv("MAGPIE_ADDR", "")
 	if c, _ := call("192.168.1.9:5000", "Authorization", "Bearer "+key); c != http.StatusForbidden {
 		t.Fatal("not shared got", c)
 	}

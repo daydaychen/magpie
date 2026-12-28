@@ -13,7 +13,6 @@ import (
 
 	"github.com/yetone/magpie/internal/access"
 	"github.com/yetone/magpie/internal/provider"
-	"github.com/yetone/magpie/internal/settings"
 )
 
 // displayKey is a read-only gateway key, magpie shared on the LAN, as a
@@ -112,10 +111,8 @@ func TestRouteEventsTold(t *testing.T) {
 			t.Errorf("read-only key: %s %s: %d %.200s", tc.method, tc.path, w.Code, w.Body)
 		}
 	}
-	// no longer shared: another machine is refused it, even with a key
-	if err := settings.Save(settings.Settings{LAN: false}); err != nil {
-		t.Fatal(err)
-	}
+	// no longer on the network: another machine is refused it, even with a key
+	t.Setenv("MAGPIE_ADDR", "")
 	if w := do("GET", routeSnapshotPath, lan, "192.168.1.10:3425", display); w.Code != http.StatusForbidden && w.Code != http.StatusUnauthorized {
 		t.Errorf("not shared: the display's key from the LAN: %d %.300s", w.Code, w.Body)
 	}

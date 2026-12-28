@@ -139,51 +139,6 @@ func TestABurstSpreadsOverAGroup(t *testing.T) {
 	}
 }
 
-// #5242 through a remote magpie: the sessions each request names go on
-// to it, and it spreads them over its provider's keys.
-func TestABurstSpreadsBehindARemoteMagpie(t *testing.T) {
-	const n = 6
-	fresh(t)
-	h := &held{want: n, all: make(chan struct{}), tried: map[string]int{}}
-	serveOn(t, "ag", "k1", []string{"m1"}, h, "k2", "k3")
-	if err := provider.SetRouting("ag", provider.Pace); err != nil {
-		t.Fatal(err)
-	}
-	if err := provider.SetAffinity("ag", provider.AffinityTurn); err != nil {
-		t.Fatal(err)
-	}
-	there := New().Handler()
-	remote := httptest.NewServer(there)
-	t.Cleanup(remote.Close)
-	if err := provider.Save(provider.Provider{ID: "office", Name: "Office", Preset: provider.RemoteMagpiePreset, Key: "rk", Models: []string{"ag/m1"},
-		Chat: remote.URL + "/v1", Responses: remote.URL + "/v1", Anthropic: remote.URL}); err != nil {
-		t.Fatal(err)
-	}
-	s := New()
-	var wg sync.WaitGroup
-	for i := range n {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			rec := httptest.NewRecorder()
-			req := httptest.NewRequest("POST", "/v1/chat/completions", strings.NewReader(`{"model":"office/ag/m1","messages":[{"role":"user","content":"hi"}]}`))
-			req.Header.Set(SessionHeader, fmt.Sprintf("s-%d", i))
-			s.Handler().ServeHTTP(rec, req)
-			if rec.Code != 200 {
-				t.Errorf("%d %s", rec.Code, rec.Body.String())
-			}
-		}()
-	}
-	wg.Wait()
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	for _, k := range []string{"k1", "k2", "k3"} {
-		if h.tried[k] == 0 {
-			t.Errorf("%s got none of %d requests sent at once: %v", k, n, h.tried)
-		}
-	}
-}
-
 // #5242 for a provider a plugin serves: three accounts of the fake plugin
 // (as Factory) through a real plugin host, By pace, sent six at once.
 func TestABurstSpreadsOverAPluginsAccounts(t *testing.T) {

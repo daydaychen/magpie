@@ -16,7 +16,6 @@ import (
 
 	"github.com/yetone/magpie/internal/access"
 	"github.com/yetone/magpie/internal/provider"
-	"github.com/yetone/magpie/internal/settings"
 )
 
 // jzing.draw on Discord: agents on two other computers, served through
@@ -33,12 +32,9 @@ func TestRouteSaysWhichComputer(t *testing.T) {
 	if err := provider.Save(provider.Provider{ID: "plan", Name: "Plan", Key: "upstream-secret", Chat: up.URL + "/v1", Models: []string{"m1"}}); err != nil {
 		t.Fatal(err)
 	}
-	s := settings.Load()
-	s.LAN, s.LANKey = true, "sk-magpie-test-lan-client"
-	if err := settings.Save(s); err != nil {
-		t.Fatal(err)
-	}
-	if err := access.MigrateLegacyLANKey(); err != nil {
+	t.Setenv("MAGPIE_ADDR", "0.0.0.0:3425")
+	lanKey, err := access.Update("add-key", access.Change{Name: "Remote"})
+	if err != nil {
 		t.Fatal(err)
 	}
 	var looked atomic.Int32
@@ -60,7 +56,7 @@ func TestRouteSaysWhichComputer(t *testing.T) {
 		r := httptest.NewRequest("POST", "/v1/chat/completions", strings.NewReader(chatReq))
 		r.RemoteAddr = from
 		if key {
-			r.Header.Set("Authorization", "Bearer "+s.LANKey)
+			r.Header.Set("Authorization", "Bearer "+lanKey)
 		}
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, r)

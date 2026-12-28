@@ -139,8 +139,4 @@ func TestPluginCardActionsStayHere(t *testing.T) {
 	if len(stand.Actions) != 0 {
 		t.Fatalf("a stand-in names actions: %+v", stand.Actions)
 	}
-	rc := namedRemoteCards(Provider{ID: "office", Name: "office"}, []SubscriptionQuota{{Provider: "fakeco", User: "a@fake", Actions: acts}})
-	if len(rc) != 1 || len(rc[0].Actions) != 0 {
-		t.Fatalf("a remote card names actions: %+v", rc)
-	}
 }

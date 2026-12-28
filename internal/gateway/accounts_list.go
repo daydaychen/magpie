@@ -22,7 +22,7 @@ import (
 // testing each model wants the whole list). ?models=full gives the same
 // models as /v1/models' rows (modelRows), not ids: their names, levels,
 // windows and prices, which a model past the 24 has nowhere else.
-const AccountsPath = provider.RemoteAccountsPath
+const AccountsPath = "/v1/magpie/accounts"
 
 // listedAccount is one account or key as AccountsPath tells it.
 type listedAccount struct {

@@ -262,8 +262,6 @@ type providerJSON struct {
 	// TakesResolve: it may have them
 	Resolve      map[string][]string `json:"resolve,omitempty"`
 	TakesResolve bool                `json:"takesResolve,omitempty"`
-	// Addresses: a Remote magpie's other addresses (provider.Addresses)
-	Addresses []string `json:"addresses,omitempty"`
 	// TakesServerPin: an https:// address of the user's own to pin
 	// (provider.PinHosts), a preset's pointed at their own server too
 	TakesServerPin bool `json:"takesServerPin,omitempty"`
@@ -513,9 +511,7 @@ type providerJSON struct {
 	AgyWait *provider.AgyWait `json:"agyWait,omitempty"`
 	// Self: a Remote magpie that turned out to be this magpie (sync
 	// brought it from the computer that uses this one), left out of
-	// routing unless KeepSelf (provider.Provider.SelfAnswered)
 	Self     bool `json:"self,omitempty"`
-	KeepSelf bool `json:"keepSelf,omitempty"`
 	// ThisDevice: kept on this computer, out of sync (provider.Provider.ThisDevice)
 	ThisDevice bool `json:"thisDevice,omitempty"`
 	// LibraryMCP: a Remote magpie whose router is a Library server, or
@@ -526,12 +522,6 @@ type providerJSON struct {
 	// read said went wrong or was left as the user's (KoiLx0 on X)
 	LibraryShared bool   `json:"libraryShared,omitempty"`
 	LibraryNote   string `json:"libraryNote,omitempty"`
-	// ConnectAgents: a Remote magpie whose connected agents are
-	// connected here too, those installed here (agent.ConnectsAgents)
-	ConnectAgents bool `json:"connectAgents,omitempty"`
-	// RemoteUpdate: a Remote magpie's word on its last ask to follow
-	// this magpie's version (remoteUpdateNote)
-	RemoteUpdate *remoteUpdateJSON `json:"remoteUpdate,omitempty"`
 	// CapStop and CapCareful: how its accounts end at their caps
 	// (plugins#349), set on their own with capstop and capcareful
 	CapStop    bool `json:"capStop,omitempty"`
@@ -1205,9 +1195,9 @@ func providerInfoWith(p provider.Provider, ls provider.Listing, agents []agentUs
 		ID: p.ID, Name: p.Name, Icon: p.Icon, IconFrom: p.IconFrom, Preset: p.Preset, Host: p.Host(),
 		Chat: p.Chat, Responses: p.Responses, Anthropic: p.Anthropic, Gemini: p.Gemini, Decide: p.Decide, BaseAPI: p.BaseAPI, ModelTest: p.ModelTest(), TestsAs: p.TestClients(), TestPicks: p.TestPicks(), DecideTest: p.AsksDecideModels(), MarksKinds: p.MarksKinds(),
 		Catalog: p.Catalog, Website: p.Website, KeysURL: p.KeysURL,
-		Proxy: p.Proxy, AccountProxies: p.AccountProxies, AccountModels: p.AccountModels, AccountCaps: p.AccountCaps, AccountWindowCaps: p.AccountWindowCaps, AccountWindowAmounts: p.AccountWindowAmounts, AccountNames: p.AccountNames, Headers: p.Headers, ExtraBody: p.ExtraBody, ReplyHeaders: p.ReplyHeaders, PassHeaders: p.PassHeaders, Searches: p.Searches, Cline: p.ClinePinnable(), PinUpstream: p.PinUpstream, Unredacted: p.Unredacted, CountFree: p.CountFree, Billing: p.Billing, BillingKind: p.BillingKind(), InsecureTLS: p.InsecureTLS, TakesInsecureTLS: p.TakesInsecureTLS(), HTTP1: p.HTTP1, TakesHTTP1: p.TakesHTTP1(), ClientCert: tilde(p.ClientCert), ClientKey: tilde(p.ClientKey), ServerCA: tilde(p.ServerCA), TakesClientCert: p.TakesClientCert(), ServerPin: p.ServerPin, TakesServerPin: p.TakesServerPin(), Resolve: p.Resolve, TakesResolve: p.TakesResolve(), Addresses: p.Addresses, Socket: p.Socket, TakesSocket: p.TakesSocket(), LimitRestOff: p.LimitRestOff, TakesLimitRestOff: p.TakesLimitRestOff(), UpstreamProviders: p.UpstreamProviders, ImageFilesOff: p.ImageFilesOff, TakesImageFiles: p.TakesImageFiles(), Flex: p.Flex, TakesFlex: p.TakesFlex(), TakesCheckin: provider.RelayCheckinTakes(p), NativeCompaction: p.NativeCompaction, CarriesCompaction: p.CarriesCompaction(), PassUserAgent: !p.MagpieUserAgent, OwnClient: p.OwnClient(), PassErrors: p.PassErrors, TakesPassErrors: p.TakesPassErrors(), StreamOff: p.StreamOff, AuthHeader: p.AuthHeader, BothAuth: p.BothAuth(), BalanceURL: p.BalanceURL, BalancePath: p.BalancePath, BalanceMethod: p.BalanceMethod, QuotaGroups: p.QuotaGroups, NoBalanceProbe: p.NoBalanceProbe, ModelsURL: p.ModelsURL, MediaURL: p.MediaURL, MediaAPI: p.MediaAPI, ListOff: p.ListsOff(), TakesListOff: p.Account == nil && !p.IsPlugin() && !p.DecideOnly(), TakesModelHeaders: p.Account == nil, PicksUpstream: p.PicksUpstream(), DecideAPIKind: p.DecideAPIKind(),
+		Proxy: p.Proxy, AccountProxies: p.AccountProxies, AccountModels: p.AccountModels, AccountCaps: p.AccountCaps, AccountWindowCaps: p.AccountWindowCaps, AccountWindowAmounts: p.AccountWindowAmounts, AccountNames: p.AccountNames, Headers: p.Headers, ExtraBody: p.ExtraBody, ReplyHeaders: p.ReplyHeaders, PassHeaders: p.PassHeaders, Searches: p.Searches, Cline: p.ClinePinnable(), PinUpstream: p.PinUpstream, Unredacted: p.Unredacted, CountFree: p.CountFree, Billing: p.Billing, BillingKind: p.BillingKind(), InsecureTLS: p.InsecureTLS, TakesInsecureTLS: p.TakesInsecureTLS(), HTTP1: p.HTTP1, TakesHTTP1: p.TakesHTTP1(), ClientCert: tilde(p.ClientCert), ClientKey: tilde(p.ClientKey), ServerCA: tilde(p.ServerCA), TakesClientCert: p.TakesClientCert(), ServerPin: p.ServerPin, TakesServerPin: p.TakesServerPin(), Resolve: p.Resolve, TakesResolve: p.TakesResolve(), Socket: p.Socket, TakesSocket: p.TakesSocket(), LimitRestOff: p.LimitRestOff, TakesLimitRestOff: p.TakesLimitRestOff(), ImageFilesOff: p.ImageFilesOff, TakesImageFiles: p.TakesImageFiles(), Flex: p.Flex, TakesFlex: p.TakesFlex(), TakesCheckin: provider.RelayCheckinTakes(p), NativeCompaction: p.NativeCompaction, CarriesCompaction: p.CarriesCompaction(), PassUserAgent: !p.MagpieUserAgent, OwnClient: p.OwnClient(), PassErrors: p.PassErrors, TakesPassErrors: p.TakesPassErrors(), StreamOff: p.StreamOff, AuthHeader: p.AuthHeader, BothAuth: p.BothAuth(), BalanceURL: p.BalanceURL, BalancePath: p.BalancePath, BalanceMethod: p.BalanceMethod, QuotaGroups: p.QuotaGroups, NoBalanceProbe: p.NoBalanceProbe, ModelsURL: p.ModelsURL, MediaURL: p.MediaURL, MediaAPI: p.MediaAPI, ListOff: p.ListsOff(), TakesListOff: p.Account == nil && !p.IsPlugin() && !p.DecideOnly(), TakesModelHeaders: p.Account == nil, PicksUpstream: p.PicksUpstream(), DecideAPIKind: p.DecideAPIKind(),
 		Ready: p.Ready(), Chosen: p.PicksOf(avail), Agents: make([]providerAgent, 0, len(agents)),
-		Fallback: p.Fallback, Routing: p.Routing, Sink: p.Sink, UseFirst: p.UseFirst, NoStandIn: p.NoStandIn, Affinity: p.Affinity, KeepLogin: p.KeepLogin, KeepLoginAs: p.KeepLoginAs, SwitchOnly: p.SwitchOnly, RestartApp: p.RestartApp, AutoSwitch: p.AutoSwitchOn(), Self: p.SelfAnswered(), KeepSelf: p.KeepSelf, ThisDevice: p.ThisDevice, CapStop: p.CapStop, CapCareful: p.CapCareful, Unlisted: p.Unlisted, NoModels: p.ServesNone(), BestInFamily: p.BestInFamily && len(p.Models) == 0 && !p.NoModels, FreeOnly: p.FreeOnly && len(p.Models) == 0 && !p.NoModels, Off: p.Off, Contexts: p.Contexts,
+		Fallback: p.Fallback, Routing: p.Routing, Sink: p.Sink, UseFirst: p.UseFirst, NoStandIn: p.NoStandIn, Affinity: p.Affinity, KeepLogin: p.KeepLogin, KeepLoginAs: p.KeepLoginAs, SwitchOnly: p.SwitchOnly, RestartApp: p.RestartApp, AutoSwitch: p.AutoSwitchOn(), ThisDevice: p.ThisDevice, CapStop: p.CapStop, CapCareful: p.CapCareful, Unlisted: p.Unlisted, NoModels: p.ServesNone(), BestInFamily: p.BestInFamily && len(p.Models) == 0 && !p.NoModels, FreeOnly: p.FreeOnly && len(p.Models) == 0 && !p.NoModels, Off: p.Off, Contexts: p.Contexts,
 		MaxConcurrency: p.MaxConcurrency, PluginConcurrency: p.PluginConcurrency(), MaxAccounts: p.MaxAccounts, PluginAccounts: p.PluginAtOnce(), PriceRate: p.PriceRate, KeyPriceRates: p.KeyPriceRates, TopUpRate: p.TopUpRate, RateReadHours: p.RateReadHours, KeyGroupRates: keyGroupRatesOf(p), KeyRateFactors: p.KeyRateFactors, EndpointPriceRates: p.EndpointPriceRates, RateEndpoints: rateEndpointsOf(p), AgentAccounts: p.AgentAccounts,
 		RateWindows: p.RateWindows, RateNow: rateNowOf(p, time.Now()),
 		AccountConcurrency: p.AccountConcurrency, AccountWeights: p.AccountWeights, QueueLimit: p.QueueLimit, QueueWait: p.QueueWait, FirstToken: p.FirstToken, MaxRPM: p.MaxRPM, MaxSessions: p.MaxSessions, MaxImages: p.MaxImages,
@@ -1540,14 +1530,6 @@ func providerInfoWith(p provider.Provider, ls provider.Listing, agents []agentUs
 			j.Plain = m.Plain
 		}
 		j.Twin = on && !held.IDNames && listedNames()[strings.ToLower(cmp.Or(j.Plain, j.Name, m.ID))].Models > 1
-		if p.IsRemoteMagpie() {
-			j.By = m.By
-			if m.RoutingGroup() {
-				// drawn first, with no maker (modelOrder)
-				j.Route, j.Maker, j.Released = true, "", ""
-			}
-			j.Local = m.Local != "" && !m.RoutingGroup() && m.By != ""
-		}
 		if api, ok := p.ModelAPI(m.ID); ok {
 			j.API = string(api)
 		}
@@ -1594,7 +1576,7 @@ func providerInfoWith(p provider.Provider, ls provider.Listing, agents []agentUs
 			}
 		}
 		if listed {
-			j.List, j.RemoteList = &list, p.RemotePriced(m.ID)
+			j.List = &list
 		} else if pr, ok := provider.MakerPrice(m.ID); ok {
 			j.List = &pr
 		}
@@ -1626,12 +1608,7 @@ func providerInfoWith(p provider.Provider, ls provider.Listing, agents []agentUs
 	for _, m := range avail {
 		seen[m.ID] = true
 	}
-	// Keep an explicit empty list for remote magpie: the editor must not
-	// guess that a Jev Router chat model answers System One.
 	var deciders []string
-	if p.IsRemoteMagpie() {
-		deciders = []string{}
-	}
 	var unlisted []catalog.Model // decision models the vendor list lacks
 	for _, m := range p.DecisionModels() {
 		deciders = append(deciders, m.ID)
@@ -1922,7 +1899,6 @@ func providersState() providersJSON {
 	uses := agentUses(agents, findGroup)
 	desktop := desktopNumbers(uses)
 	have := map[string]bool{}
-	var connects map[string]bool  // the same
 	all := provider.All()
 	// both lists made once at their size: each grown by append was 6 MB of
 	// what forty polls of the Providers page allocated with real accounts
@@ -1933,13 +1909,6 @@ func providersState() providersJSON {
 		// a preset is added once any provider is its, whatever its id
 		have[p.ID], have[p.Preset] = true, true
 		info := providerInfoWith(p, provider.KeptListing(p), uses, desktop)
-		if p.IsRemoteMagpie() {
-			if connects == nil {
-				connects = agent.ConnectsAgents()
-			}
-			info.ConnectAgents = connects[p.ID]
-			info.RemoteUpdate = remoteUpdateNote(p.ID, time.Now())
-		}
 		s.Providers = append(s.Providers, info)
 	}
 	for _, pr := range presets {
@@ -1951,7 +1920,7 @@ func providersState() providersJSON {
 	cat, models := provider.CatalogGroups()
 	s.Gateway = gatewayJSON{URL: gateway.URL(), OnNetwork: gateway.OnNetwork(), Models: models, Calls: []gateway.Call{}, Groups: []gwGroupJSON{}}
 	shared := settings.Shared()
-	s.Gateway.LAN = shared.LAN || s.Gateway.OnNetwork
+	s.Gateway.LAN = s.Gateway.OnNetwork
 	s.ProviderGroups, s.ProviderUngroupedAt, s.ProviderUngroupedFolded = shared.ProviderGroups, shared.ProviderUngroupedAt, shared.ProviderUngroupedFolded
 	if s.Gateway.LAN {
 		s.Gateway.LANURLs = gateway.LANURLs()
@@ -2317,9 +2286,6 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 			// Resolve is the connect addresses of its hosts
 			// (provider.Resolve); left out keeps what it had
 			Resolve *map[string][]string `json:"resolve"`
-			// Addresses are a Remote magpie's other addresses
-			// (provider.Addresses); left out keeps what it had
-			Addresses *[]string `json:"addresses"`
 			// HTTP1 is whether its own hosts are spoken HTTP/1.1 to; a
 			// save that leaves it out keeps it
 			HTTP1 *bool `json:"http1"`
@@ -2914,7 +2880,7 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 				if req.InsecureTLS != nil {
 					in.InsecureTLS = *req.InsecureTLS
 				}
-				in = withCerts(in, nil, req.ClientCert, req.ClientKey, req.ServerCA, req.ServerPin, req.Resolve, req.Addresses)
+				in = withCerts(in, nil, req.ClientCert, req.ClientKey, req.ServerCA, req.ServerPin, req.Resolve)
 				if req.HTTP1 != nil {
 					in.HTTP1 = *req.HTTP1
 				}
@@ -2926,9 +2892,6 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 				}
 				if req.NoBalanceProbe != nil {
 					in.NoBalanceProbe = *req.NoBalanceProbe
-				}
-				if req.UpstreamProviders != nil {
-					in.UpstreamProviders = *req.UpstreamProviders && in.IsRemoteMagpie()
 				}
 				if req.ImageFilesOff != nil {
 					in.ImageFilesOff = *req.ImageFilesOff
@@ -2974,7 +2937,7 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 				} else if old != nil {
 					in.InsecureTLS = old.InsecureTLS
 				}
-				in = withCerts(in, old, req.ClientCert, req.ClientKey, req.ServerCA, req.ServerPin, req.Resolve, req.Addresses)
+				in = withCerts(in, old, req.ClientCert, req.ClientKey, req.ServerCA, req.ServerPin, req.Resolve)
 				if req.HTTP1 != nil {
 					in.HTTP1 = *req.HTTP1
 				} else if old != nil {
@@ -2994,11 +2957,6 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 					in.NoBalanceProbe = *req.NoBalanceProbe
 				} else if old != nil {
 					in.NoBalanceProbe = old.NoBalanceProbe
-				}
-				if req.UpstreamProviders != nil {
-					in.UpstreamProviders = *req.UpstreamProviders && in.IsRemoteMagpie()
-				} else if old != nil {
-					in.UpstreamProviders = old.UpstreamProviders
 				}
 				// DeepSeek's images sent inline, set here or with `magpie
 				// provider set <id> image-files=off` (#5407)
@@ -3231,7 +3189,6 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 					in.KeepLoginAs = old.KeepLoginAs
 					in.SwitchOnly, in.RestartApp = old.SwitchOnly, old.RestartApp       // switchonly, restartapp
 					in.AutoSwitch, in.AutoSwitchSet = old.AutoSwitch, old.AutoSwitchSet // autoswitch
-					in.KeepSelf = old.KeepSelf                                          // keepself
 					in.ThisDevice = old.ThisDevice                                      // thisdevice
 					in.CapStop, in.CapCareful = old.CapStop, old.CapCareful             // capstop, capcareful
 					in.UseFirst = old.UseFirst                                          // usefirst
@@ -3320,14 +3277,6 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 				if err := provider.SetModelPrefs(in.ID, req.ModelPrefs); err != nil {
 					fail(rw, err)
 					return
-				}
-			}
-			if req.ConnectAgents != nil {
-				if p, err := provider.Find(in.ID); err == nil && p.IsRemoteMagpie() && agent.ConnectsAgents()[in.ID] != *req.ConnectAgents {
-					agent.SetConnectAgents(in.ID, *req.ConnectAgents)
-					if *req.ConnectAgents {
-						go agent.FollowRemotePicks(context.Background())
-					}
 				}
 			}
 			provider.ForgetBalances()
@@ -3595,13 +3544,6 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 				fail(rw, err)
 				return
 			}
-		case "keepself":
-			// a Remote magpie that is this magpie, used anyway or left out
-			// (hanslin1666 on Discord)
-			if err := provider.SetKeepSelf(in.ID, in.KeepSelf); err != nil {
-				fail(rw, err)
-				return
-			}
 		case "thisdevice":
 			// kept on this computer: sync neither sends the provider out nor
 			// lets another computer's copy replace or remove it (treydtw on X)
@@ -3678,7 +3620,7 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 			}
 			saved := *p
 			if req.Typed {
-				q := withCerts(typed(*p, in, req.Proxy, req.InsecureTLS, req.HTTP1), p, req.ClientCert, req.ClientKey, req.ServerCA, req.ServerPin, req.Resolve, req.Addresses)
+				q := withCerts(typed(*p, in, req.Proxy, req.InsecureTLS, req.HTTP1), p, req.ClientCert, req.ClientKey, req.ServerCA, req.ServerPin, req.Resolve)
 				p = &q
 			}
 			if len(req.Test) > 0 {
@@ -3715,7 +3657,7 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 				}
 				p = *saved
 			}
-			p = withCerts(typed(p, in, req.Proxy, req.InsecureTLS, req.HTTP1), &p, req.ClientCert, req.ClientKey, req.ServerCA, req.ServerPin, req.Resolve, req.Addresses)
+			p = withCerts(typed(p, in, req.Proxy, req.InsecureTLS, req.HTTP1), &p, req.ClientCert, req.ClientKey, req.ServerCA, req.ServerPin, req.Resolve)
 			if strings.TrimSpace(req.Base) != "" {
 				// an API whose URL the form sent blank (the one the Base
 				// URL is typed for, which the editor leaves out) is asked
@@ -3828,7 +3770,7 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 			if old, err := provider.Find(in.ID); err == nil && in.ID != "" {
 				p = *old
 			}
-			p = withCerts(typed(p, in, req.Proxy, req.InsecureTLS, req.HTTP1), &p, req.ClientCert, req.ClientKey, req.ServerCA, req.ServerPin, req.Resolve, req.Addresses)
+			p = withCerts(typed(p, in, req.Proxy, req.InsecureTLS, req.HTTP1), &p, req.ClientCert, req.ClientKey, req.ServerCA, req.ServerPin, req.Resolve)
 			ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 			defer cancel()
 			seen, err := p.PeekServerCert(ctx)
@@ -3849,7 +3791,7 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 			if p.Name == "" {
 				p.Name = cmp.Or(strings.TrimSpace(in.Name), "the vendor")
 			}
-			p = withCerts(typed(p, in, req.Proxy, req.InsecureTLS, req.HTTP1), &p, req.ClientCert, req.ClientKey, req.ServerCA, req.ServerPin, req.Resolve, req.Addresses)
+			p = withCerts(typed(p, in, req.Proxy, req.InsecureTLS, req.HTTP1), &p, req.ClientCert, req.ClientKey, req.ServerCA, req.ServerPin, req.Resolve)
 			ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 			defer cancel()
 			all, err := p.ListAll(ctx)
@@ -3904,7 +3846,7 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 			defer cancel()
 			ask := *p
 			if req.Typed {
-				ask = withCerts(typed(*p, in, req.Proxy, req.InsecureTLS, req.HTTP1), p, req.ClientCert, req.ClientKey, req.ServerCA, req.ServerPin, req.Resolve, req.Addresses)
+				ask = withCerts(typed(*p, in, req.Proxy, req.InsecureTLS, req.HTTP1), p, req.ClientCert, req.ClientKey, req.ServerCA, req.ServerPin, req.Resolve)
 			}
 			// the list before, for how the fetched one differs from it
 			before, had := p.ListedIDs()
@@ -3919,7 +3861,7 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 			if q, err := provider.Find(p.ID); err == nil {
 				p = q
 			}
-			if p.IsRemoteMagpie() || p.IsPlugin() {
+			if p.IsPlugin() {
 				// and those set aside before it: another magpie's list
 				// is followed in the background, so an editor opened
 				// before still holds a pick that list dropped, and its
@@ -4709,7 +4651,7 @@ func typed(p, in provider.Provider, proxy *string, insecureTLS, http1 *bool) pro
 // Remote magpie's other addresses with them), each one left out kept from old (nil:
 // none); a ~ is taken as home, as a save keeps it, so an unsaved test
 // reads the same files.
-func withCerts(p provider.Provider, old *provider.Provider, cert, key, ca, pin *string, resolve *map[string][]string, addrs *[]string) provider.Provider {
+func withCerts(p provider.Provider, old *provider.Provider, cert, key, ca, pin *string, resolve *map[string][]string) provider.Provider {
 	var kept provider.Provider
 	if old != nil {
 		kept = *old
@@ -4734,10 +4676,6 @@ func withCerts(p provider.Provider, old *provider.Provider, cert, key, ca, pin *
 	p.Resolve = kept.Resolve
 	if resolve != nil {
 		p.Resolve = *resolve // Save keeps it as netproxy.CheckResolve has it, or says why
-	}
-	p.Addresses = kept.Addresses
-	if addrs != nil {
-		p.Addresses = *addrs // Save writes them as the base URL is, or says why
 	}
 	return p
 }

@@ -60,7 +60,7 @@ func ownCallID(id string) string {
 // every result's as ownCallID has them, the rest byte for byte. A remote
 // magpie gets the body as it came.
 func ownCallIDsOut(p provider.Provider, proto provider.Protocol, body []byte) []byte {
-	if p.IsRemoteMagpie() || !markedBody(body) {
+	if !markedBody(body) {
 		return body
 	}
 	// own puts the id under key of m as ownCallID has it; true when it

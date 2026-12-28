@@ -227,12 +227,6 @@ type Provider struct {
 	// old Codex configuration that had no such choice. It is kept on this
 	// computer with SwitchOnly, and lets false stay off after a restart.
 	AutoSwitchSet bool `json:"autoSwitchSet,omitempty"`
-	// KeepSelf, on a Remote magpie that turned out to be this magpie
-	// (SelfAnswered), keeps it in routing anyway: left alone, such a
-	// provider is left out (SelfLeftOut). It is this computer's own, as
-	// sync's copy of the provider on the other computer points at a
-	// magpie that is not that one (hanslin1666 on Discord).
-	KeepSelf bool `json:"keepSelf,omitempty"`
 	// ThisDevice keeps the provider on this computer: sync never sends it
 	// out, and what another computer's sync brings neither replaces nor
 	// removes it. For a local model that exists only here (treydtw on X).
@@ -404,14 +398,6 @@ type Provider struct {
 	// gateway's ark_flex.go).
 	Flex bool `json:"flex,omitempty"`
 
-	// UpstreamProviders, on a Remote magpie, `upstream-providers=on`, names each
-	// of its models in the agents' lists by the provider serving it on
-	// the other magpie, the first in a chain of them: "Claude Sonnet 5 ·
-	// Office › RelayA", whatever that magpie's own Provider in model names
-	// is, so one model from two of its providers is told apart here
-	// (lcc580 on X). Off, the default, names each as that magpie's list
-	// does. The ids stay as they are: office/relaya/claude-sonnet-5.
-	UpstreamProviders bool `json:"upstreamProviders,omitempty"`
 
 	// PromptAsWritten, on Antigravity's subscription, has the system prompt
 	// go to Google exactly as the agent wrote it. By default the few lines
@@ -596,14 +582,6 @@ type Provider struct {
 	// TakesResolve is; a plugin's requests are made by its host, which has
 	// no way to be told. See netproxy.WithResolve and CheckResolve.
 	Resolve map[string][]string `json:"resolve,omitempty"`
-	// Addresses are a Remote magpie's other addresses: the same
-	// computer's magpie reached another way (evjohnicu on X: at home its
-	// LAN address, from outside through Tailscale or EasyTier). A request
-	// goes to the one that last answered first, and to the next when it
-	// takes no connection; an answer, a refusal too, is the remote's own.
-	// Each is a root as the base URL is (remoteMagpieEndpoints). See
-	// netproxy.WithFailover.
-	Addresses []string `json:"addresses,omitempty"`
 
 	// Proxy is the proxy magpie's requests to this provider go through
 	// (#237: Codex through one, a vendor at home without): "" follows
@@ -1132,8 +1110,6 @@ func store(f file) error {
 	pruneIcons(f)
 	// what agents were handed of the catalog may be out of date now
 	catalog.Touched()
-	// and a request waiting to ask a provider again asks it as saved now
-	editedNow()
 	return nil
 }
 
@@ -1239,7 +1215,6 @@ func (p Provider) clone() Provider {
 		p.AccountModelsSeen = m
 	}
 	p.RateWindows = slices.Clone(p.RateWindows)
-	p.Addresses = slices.Clone(p.Addresses)
 	p.HiddenDrawers = slices.Clone(p.HiddenDrawers)
 	p.HiddenVideomakers = slices.Clone(p.HiddenVideomakers)
 	if p.Resolve != nil {
@@ -1624,23 +1599,20 @@ func save(p Provider, picked bool) error {
 			}
 			p.Resolve = r
 		}
-		if err := p.checkAddresses(); err != nil {
-			return err
-		}
 		if p.HTTP1 && !p.TakesHTTP1() {
-			return fmt.Errorf("%s: only a provider you added with your own base URL or Remote magpie can be held to HTTP/1.1", p.Name)
+			return fmt.Errorf("%s: only a provider you added with your own base URL can be held to HTTP/1.1", p.Name)
 		}
 		if v := strings.TrimSpace(p.ServerPin); v != "" {
 			if p.ServerPin = netproxy.NormalPin(v); p.ServerPin == "" {
 				return fmt.Errorf("%s: %q isn't a certificate's SHA-256 fingerprint (64 hex digits)", p.ID, v)
 			}
 			if !p.TakesServerPin() {
-				return fmt.Errorf("%s: a trusted server certificate is only for an https:// address of your own: a provider you added with a base URL of its own, Remote magpie, or a preset you pointed at your own server", p.ID)
+				return fmt.Errorf("%s: a trusted server certificate is only for an https:// address of your own: a provider you added with a base URL of its own, or a preset you pointed at your own server", p.ID)
 			}
 		}
 		if p.ClientCert != "" || p.ClientKey != "" || p.ServerCA != "" {
 			if !p.TakesClientCert() {
-				return fmt.Errorf("%s: a client certificate or server CA is only for a provider you added with a base URL of its own, or Remote magpie", p.ID)
+				return fmt.Errorf("%s: a client certificate or server CA is only for a provider you added with a base URL of its own", p.ID)
 			}
 			for _, f := range []*string{&p.ClientCert, &p.ClientKey, &p.ServerCA} {
 				v, err := CertPath(*f)
@@ -1750,18 +1722,11 @@ func goneKeptAside(p Provider, was *Provider) ([]string, []string) {
 	if was == nil || len(was.Delisted) == 0 || len(p.Models) == 0 {
 		return p.Models, p.Delisted
 	}
-	plugged := false
-	if !p.IsRemoteMagpie() {
-		q, err := Find(p.ID)
-		if err != nil || !q.IsPlugin() {
-			return p.Models, p.Delisted
-		}
-		plugged = true
+	q, err := Find(p.ID)
+	if err != nil || !q.IsPlugin() {
+		return p.Models, p.Delisted
 	}
-	now := liveIDs(p.ID)
-	if plugged {
-		now = pluginListedIDs(plugin.Cached())[p.ID]
-	}
+	now := pluginListedIDs(plugin.Cached())[p.ID]
 	if len(now) == 0 {
 		return p.Models, p.Delisted // no list to tell by
 	}
@@ -2378,7 +2343,6 @@ func normalize(p Provider) Provider {
 			p.Vertex = v.Normal()
 		}
 	}
-	p.remoteMagpieEndpoints()
 	for _, u := range []*string{&p.Chat, &p.Responses, &p.Anthropic, &p.Gemini, &p.Decide, &p.MediaURL, &p.Website, &p.KeysURL} {
 		// a scheme already there stays (WithScheme), whatever its case; one
 		// saved twice by an older editor is one again
@@ -2871,16 +2835,6 @@ func (p Provider) Native(model string) Protocol {
 	if len(out) == 0 {
 		return ""
 	}
-	// a remote magpie's own best API for it (magpie_prefers): its list
-	// names every API the model goes on as it is in the order its provider
-	// speaks them, Chat first, so a GPT its OpenAI key or ChatGPT sign-in
-	// serves best on Responses, and a routing group whose members are,
-	// was asked on Chat here — where OpenAI turns away the max effort
-	// Responses takes (OoopsHh on X: Pi's openai/* and auto/* on
-	// openai-completions, codex/* alone on openai-responses)
-	if pr := p.RemotePrefers(model); pr != "" && slices.Contains(out, pr) {
-		return pr
-	}
 	if p.ResponsesFirst(model) && slices.Contains(out, Responses) {
 		return Responses
 	}
@@ -3148,10 +3102,9 @@ func (p Provider) Ready() bool {
 	return p.Account != nil || p.Key != "" || keyOptional(p)
 }
 
-// On is whether the provider takes requests: ready, not switched off,
-// not kept to its agent's own sign-in (KeptToAgent) and not a Remote
-// magpie that is this magpie (SelfLeftOut).
-func (p Provider) On() bool { return p.Ready() && !p.Off && !p.KeptToAgent() && !p.SelfLeftOut() }
+// On is whether the provider takes requests: ready, not switched off and
+// not kept to its agent's own sign-in (KeptToAgent).
+func (p Provider) On() bool { return p.Ready() && !p.Off && !p.KeptToAgent() }
 
 // KeptToAgent is whether the provider is Claude's subscription with
 // SwitchOnly on: its accounts are Claude Code's own sign-in alone, which
@@ -3195,12 +3148,12 @@ func SetOff(id string, off bool) error {
 func SwitchedOff(id string) (Provider, bool) {
 	id = strings.TrimSuffix(strings.TrimSpace(id), "[1m]")
 	if pid, _, ok := strings.Cut(id, "/"); ok {
-		if p, err := Find(pid); err == nil && (p.Off || p.KeptToAgent() || p.SelfLeftOut()) {
+		if p, err := Find(pid); err == nil && (p.Off || p.KeptToAgent()) {
 			return *p, true
 		}
 	}
 	for _, p := range All() {
-		if !p.Off && !p.KeptToAgent() && !p.SelfLeftOut() || !p.Ready() {
+		if !p.Off && !p.KeptToAgent() || !p.Ready() {
 			continue
 		}
 		if slices.ContainsFunc(p.Exposed(), func(m catalog.Model) bool { return m.ID == id }) {

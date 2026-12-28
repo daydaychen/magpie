@@ -76,7 +76,7 @@ func arkDecides(base string) bool {
 // Agent Plans' paths answer System One nothing, and a signed-in account,
 // a plugin, a remote magpie and Vertex say their own.
 func (p Provider) arkSystemOne() string {
-	if p.Account != nil || p.IsRemoteMagpie() || p.IsVertex() {
+	if p.Account != nil || p.IsVertex() {
 		return ""
 	}
 	for _, raw := range []string{p.Chat, p.Responses} {
@@ -114,7 +114,7 @@ func googleDecides(base string) bool {
 // having no decision API); "" for any other. A signed-in account, a
 // plugin, a remote magpie and Vertex say their own.
 func (p Provider) googleDecisions() string {
-	if p.Account != nil || p.IsRemoteMagpie() || p.IsVertex() {
+	if p.Account != nil || p.IsVertex() {
 		return ""
 	}
 	if googleDecides(p.Chat) || googleDecides(p.Gemini) {
@@ -148,7 +148,7 @@ func openaiDecides(base string) bool {
 // unchanged, so gpt-6-luna stays a conversation model everywhere else,
 // and in groups.
 func (p Provider) OpenAIDecider(model string) (Provider, bool) {
-	if model != OpenAIDecision || p.Account != nil || p.IsPlugin() || p.IsRemoteMagpie() || p.IsAzure() || p.IsVertex() {
+	if model != OpenAIDecision || p.Account != nil || p.IsPlugin() || p.IsAzure() || p.IsVertex() {
 		return Provider{}, false
 	}
 	if p.Decides() {
@@ -265,9 +265,6 @@ func (p Provider) DecidesModel(model string) bool {
 	// decideListed's answer, without its list copied for each model
 	// asked about: a provider's every model was asked, a copy of the whole
 	// list each time (0.4 GB of a real config's 4 GB over 20 polls)
-	if p.IsRemoteMagpie() {
-		return slices.ContainsFunc(catalog.LiveByID(p.ID, model), func(m catalog.Model) bool { return m.Decides })
-	}
 	if p.listsDecisions() {
 		// OpenRouter's Jev Router (typesafe/jev-router) is a chat model
 		if id := decisionsID(p.ID); catalog.LiveListed(id) {
@@ -286,9 +283,6 @@ func (p Provider) DecidesModel(model string) bool {
 // isDecision uses a listed remote model's marker without reading its whole
 // list again. Other providers keep their endpoint and name-based rules.
 func (p Provider) isDecision(m catalog.Model) bool {
-	if p.IsRemoteMagpie() {
-		return m.Decides
-	}
 	if p.IsPlugin() && p.Decides() && m.Decides {
 		return true
 	}
@@ -379,7 +373,7 @@ func (p Provider) DecisionModels() []catalog.Model {
 		}
 		return p.decideModels()
 	}
-	if !p.IsRemoteMagpie() && (p.DecideOnly() || !p.listsDecisions() && !p.bailianApart() && !p.liveMarksDecisions()) {
+	if p.DecideOnly() || !p.listsDecisions() && !p.bailianApart() && !p.liveMarksDecisions() {
 		return nil
 	}
 	return p.decideModels()
@@ -467,9 +461,6 @@ const (
 // the gateway's own path (Vercel's /typesafe or /v4/ai, Cloudflare's
 // /client/v4).
 func (p Provider) DecideVia() string {
-	if p.IsRemoteMagpie() {
-		return ViaSystemOne
-	}
 	base := strings.TrimRight(p.Decide, "/")
 	u, _ := url.Parse(base)
 	switch h := HostOf(base); {
@@ -494,7 +485,7 @@ func (p Provider) DecideVia() string {
 // Jev is the model a decision provider is asked with when the user picked
 // none: TypeSafe's latest stable one, or the one Jev a gateway serves.
 func (p Provider) Jev() string {
-	if p.IsRemoteMagpie() || p.IsPlugin() {
+	if p.IsPlugin() {
 		if models := p.decideListed(); len(models) > 0 {
 			return models[0].ID
 		}
@@ -620,11 +611,6 @@ func withDecideFacts(ms []catalog.Model) []catalog.Model {
 }
 
 func (p Provider) decideListed() []catalog.Model {
-	if p.IsRemoteMagpie() {
-		live, _, _ := catalog.Live(p.ID)
-		// Live returns a filtered copy, so it can be compacted in place.
-		return slices.DeleteFunc(live, func(m catalog.Model) bool { return !m.Decides })
-	}
 	if p.bailianApart() {
 		return p.ownDecideModels()
 	}
@@ -867,7 +853,7 @@ func deciders(keep func(id string) bool) []Entry {
 			continue
 		}
 		ms := p.Exposed()
-		if !p.DecideOnly() && (len(p.Models) == 0 || p.listsDecisions() || p.bailianApart() || p.IsRemoteMagpie() || p.IsPlugin()) {
+		if !p.DecideOnly() && (len(p.Models) == 0 || p.listsDecisions() || p.bailianApart() || p.IsPlugin()) {
 			ms = p.decideModels() // the conversation picker's limit does not hide Jev
 			// a vendor's own one decision model (Bailian's, Ark's) is no
 			// list to pick from: its chat models picked, it is offered
@@ -880,15 +866,11 @@ func deciders(keep func(id string) bool) []Entry {
 		}
 		for _, m := range ms {
 			if p.isDecision(m) && !off(p.ID, m.ID) { // a disabled one isn't offered (#1867)
-				if p.IsRemoteMagpie() {
-					out = append(out, sharedEntry(&p, m, s))
-				} else {
-					// what it takes as an agent's list gives it (Pi's
-					// classifiers, #7521): Google's and a Clef's images too
-					images, imageInput := imagesIn(&p, m, s)
-					out = append(out, Entry{ID: p.ID + "/" + m.ID, Model: m.ID, Name: m.Name, Provider: &p,
-						Images: images, ImageInput: imageInput, Inputs: InputsOf(m)})
-				}
+				// what it takes as an agent's list gives it (Pi's
+				// classifiers, #7521): Google's and a Clef's images too
+				images, imageInput := imagesIn(&p, m, s)
+				out = append(out, Entry{ID: p.ID + "/" + m.ID, Model: m.ID, Name: m.Name, Provider: &p,
+					Images: images, ImageInput: imageInput, Inputs: InputsOf(m)})
 			}
 		}
 	}
@@ -1062,12 +1044,6 @@ func deciderByID(id string) (Provider, bool) {
 // account's Workers AI models, or by finding its account) and Jev is the
 // model.
 func (p Provider) fetchDecide(ctx context.Context) ([]catalog.Model, error) {
-	if p.IsRemoteMagpie() {
-		if _, err := p.fetch(ctx); err != nil {
-			return nil, err
-		}
-		return p.decideModels(), nil
-	}
 	if p.IsPlugin() {
 		// a plugin lists its decision models with its others and answers
 		// no list of its own at the decision base: the first is asked the

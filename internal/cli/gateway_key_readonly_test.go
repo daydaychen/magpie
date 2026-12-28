@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/yetone/magpie/internal/access"
-	"github.com/yetone/magpie/internal/settings"
 )
 
 // gateway-key add --read-only and gateway-key access (Steven on Discord: a
@@ -16,9 +15,6 @@ func TestGatewayKeyCLIReadOnly(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	if err := settings.Save(settings.Settings{LAN: true}); err != nil {
-		t.Fatal(err)
-	}
 	call := func(args ...string) string {
 		t.Helper()
 		var out bytes.Buffer

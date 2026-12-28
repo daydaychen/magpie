@@ -201,13 +201,6 @@ func TestKeyReadsEightAtOnce(t *testing.T) {
 	if most > keyReadsAtOnce {
 		t.Errorf("plans: %d asked at once, want at most %d", most, keyReadsAtOnce)
 	}
-	remote := Provider{ID: "office", Name: "Office", Anthropic: "http://office.example", Key: p.Key, Keys: p.Keys}
-	most = heldAtOnce(t, func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(`{"limited":false}`)) }, func() {
-		cards = len(remoteKeyCards(context.Background(), remote, true, ""))
-	})
-	if most > keyReadsAtOnce || cards != 31 {
-		t.Errorf("remote limits: %d cards, %d asked at once, want 31 cards and at most %d", cards, most, keyReadsAtOnce)
-	}
 }
 
 // One read given up on goes on without a slot; another provider's keys

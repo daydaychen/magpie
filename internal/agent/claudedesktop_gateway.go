@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/yetone/magpie/internal/access"
 	"github.com/yetone/magpie/internal/gateway"
 	"github.com/yetone/magpie/internal/settings"
 )
@@ -29,16 +28,7 @@ import (
 // loopback: this computer's https:// ones, while the gateway is shared (its
 // key beyond loopback is the sharing key, keyAt).
 func desktopLANURLs() []string {
-	if access.LANSecret() == "" {
-		return nil
-	}
-	var out []string
-	for _, u := range gateway.LANURLs() {
-		if strings.HasPrefix(u, "https://") {
-			out = append(out, u)
-		}
-	}
-	return out
+	return nil
 }
 
 // desktopGateway is the address Desktop's profile gets: the one picked in

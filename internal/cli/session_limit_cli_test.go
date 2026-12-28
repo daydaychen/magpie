@@ -8,7 +8,6 @@ import (
 
 	"github.com/yetone/magpie/internal/access"
 	"github.com/yetone/magpie/internal/provider"
-	"github.com/yetone/magpie/internal/settings"
 )
 
 // gakiclin1 on X: a key's limit on conversations at once is set, shown
@@ -18,9 +17,6 @@ func TestGatewayKeySessionsCLI(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	if err := settings.Save(settings.Settings{LAN: true}); err != nil {
-		t.Fatal(err)
-	}
 	call := func(args ...string) (string, error) {
 		var out bytes.Buffer
 		err := gatewayKeysTo(&out, append([]string{"gateway-key"}, args...))

@@ -54,7 +54,7 @@ var isArk = func(p provider.Provider) bool {
 func arkMedia(p provider.Provider) bool {
 	switch p.MediaAPI {
 	case provider.MediaArk:
-		return !p.IsRemoteMagpie()
+		return true
 	case provider.MediaOpenAI:
 		return false
 	}

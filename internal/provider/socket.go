@@ -64,10 +64,9 @@ func (p Provider) SocketMode() string {
 
 // SocketByDefault says p's turns go over the Responses WebSocket with
 // Socket unset (SocketMode): a key's provider at an https Responses URL,
-// but another magpie, whose turns go as deltas over HTTP already
-// (remote_delta.go in the gateway), and a plugin's.
+// not a plugin's.
 func (p Provider) SocketByDefault() bool {
-	if !p.TakesSocket() || p.PluginProvider() != "" || p.IsRemoteMagpie() {
+	if !p.TakesSocket() || p.PluginProvider() != "" {
 		return false
 	}
 	u, err := url.Parse(strings.TrimSpace(p.Responses))

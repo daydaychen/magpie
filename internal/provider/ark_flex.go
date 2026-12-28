@@ -21,7 +21,7 @@ const ArkFlexTier = "flex"
 // Volcengine provider at another host (a mirror, a test's fake vendor) is
 // judged by its path alone.
 func (p Provider) ArkFlexAt(to Protocol) bool {
-	if p.Account != nil || p.IsPlugin() || p.IsRemoteMagpie() {
+	if p.Account != nil || p.IsPlugin() {
 		return false
 	}
 	if to != Chat && to != Responses && to != Anthropic {

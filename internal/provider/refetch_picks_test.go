@@ -48,7 +48,7 @@ func TestRefreshDropsPicksTheListNoLongerHas(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	if err := Save(Provider{ID: "remote", Name: "Remote", Preset: RemoteMagpiePreset, Chat: srv.URL, Key: "sk-remote"}); err != nil {
+	if err := Save(Provider{ID: "remote", Name: "Remote", Chat: srv.URL, Key: "sk-remote"}); err != nil {
 		t.Fatal(err)
 	}
 	fetch := func() error {

@@ -151,9 +151,6 @@ func TestBareModelIDsShared(t *testing.T) {
 		if secret != "" {
 			r.Header.Set("Authorization", "Bearer "+secret)
 		}
-		if magpie {
-			r.Header.Set(provider.DrawersHeader, "1")
-		}
 		return listedIDs(t, r)
 	}
 	bare := func(ids []string) []string {
@@ -191,9 +188,6 @@ func TestBareModelIDsShared(t *testing.T) {
 		}
 	}
 
-	if got := bare(get("", true)); len(got) != 0 {
-		t.Fatalf("another magpie was listed bare ids %v", got)
-	}
 	// held to b/*: glm-5.3 bare reaches a first, which the key may not use
 	if got, want := bare(get(secrets[0], false)), []string{"only-b"}; !slices.Equal(got, want) {
 		t.Fatalf("held key's bare ids %v, want %v", got, want)
@@ -233,9 +227,6 @@ func TestBareModelIDsOnly(t *testing.T) {
 		r := httptest.NewRequest("GET", "/v1/models", nil)
 		if secret != "" {
 			r.Header.Set("Authorization", "Bearer "+secret)
-		}
-		if magpie {
-			r.Header.Set(provider.DrawersHeader, "1")
 		}
 		return listedIDs(t, r)
 	}
@@ -305,9 +296,6 @@ func TestBareModelIDsOnly(t *testing.T) {
 	r.Header.Set("anthropic-version", "2023-06-01")
 	if got, all := listedIDs(t, r), get("", false); len(got) != len(all) {
 		t.Fatalf("Claude Code's discovery listed %v of %v", got, all)
-	}
-	if got := get("", true); !slices.Contains(got, "a/glm-5.3") || slices.Contains(got, "glm-5.3") {
-		t.Fatalf("another magpie was listed %v", got)
 	}
 	if got := provided(get(secrets[0], false)); !slices.Equal(got, []string{"b/glm-5.3", "b/vendor/m9"}) {
 		t.Fatalf("held key's provider rows %v", got)

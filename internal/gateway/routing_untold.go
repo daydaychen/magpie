@@ -44,8 +44,6 @@ func routingUntold(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case ownCaller(r):
-		case magpieAsks(r):
-			w = &untoldWriter{ResponseWriter: w, notes: ownerNotes}
 		default:
 			w = &untoldWriter{ResponseWriter: w, notes: untoldNotes}
 		}

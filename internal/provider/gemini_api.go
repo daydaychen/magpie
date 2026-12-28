@@ -154,7 +154,7 @@ func (p Provider) AIStudioPair() bool {
 // before (TestOmpGeminiModelsAskedOnGeminisAPI's hybrid), and so does a
 // model the user set to an API of its own (APIs names that one alone).
 func (p Provider) AgentGemini(model string) bool {
-	if p.Gemini == "" || p.Account != nil || p.IsVertex() || p.IsRemoteMagpie() || p.NamedOnlyOn(Gemini) || !geminiNamed(model) {
+	if p.Gemini == "" || p.Account != nil || p.IsVertex() || p.NamedOnlyOn(Gemini) || !geminiNamed(model) {
 		return false
 	}
 	if apis := p.APIs(model); apis != nil && !slices.Contains(apis, Gemini) {

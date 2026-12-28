@@ -365,8 +365,6 @@ func TestGatewayKeyModelsHoldTheImageAndVideoLists(t *testing.T) {
 		if secret != "" {
 			r.Header.Set("Authorization", "Bearer "+secret)
 		}
-		r.Header.Set(provider.DrawersHeader, "1")
-		r.Header.Set(provider.VideomakersHeader, "1")
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, r)
 		var l struct{ Data []struct{ ID, Kind string } }
@@ -427,8 +425,6 @@ func TestGatewayKeyAccountsHoldTheImageAndVideoLists(t *testing.T) {
 		if secret != "" {
 			r.Header.Set("Authorization", "Bearer "+secret)
 		}
-		r.Header.Set(provider.DrawersHeader, "1")
-		r.Header.Set(provider.VideomakersHeader, "1")
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, r)
 		var l struct{ Data []struct{ ID, Kind string } }
@@ -491,24 +487,14 @@ func TestGatewayKeyHeldToAGroupKeepsItsDecider(t *testing.T) {
 		t.Fatalf("the group's Jev wasn't asked for the held key: %+v, %d asks", r.Rule, len(j.turns()))
 	}
 	const ask = `{"model":"ts/jev-latest","state":{"message":"hi"},"questions":{"intent":{"type":"choice"}}}`
-	listed := func() bool {
-		w := do("/v1/models", "", provider.DecidersHeader, "1")
-		return strings.Contains(w.Body.String(), `"ts/jev-latest"`)
-	}
 	if w := do("/v1/systemone", ask); w.Code != 403 || len(j.turns()) != 1 {
 		t.Fatalf("Jev asked by a key held to a group alone: %d %s", w.Code, w.Body.String())
-	}
-	if listed() {
-		t.Fatal("Jev listed to a key held to a group alone")
 	}
 	if _, err := access.Update("models-key", access.Change{Key: keys[0].ID, Models: []string{"group/r", "ts/jev-latest"}}); err != nil {
 		t.Fatal(err)
 	}
 	if w := do("/v1/systemone", ask); w.Code != 200 || len(j.turns()) != 2 {
 		t.Fatalf("Jev picked for the key: %d %s", w.Code, w.Body.String())
-	}
-	if !listed() {
-		t.Fatal("Jev picked for the key isn't listed to it")
 	}
 }
 

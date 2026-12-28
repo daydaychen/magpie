@@ -310,7 +310,7 @@ func TestSettingsPageSaveKeepsWhatOtherPagesSet(t *testing.T) {
 	var want Settings
 	names := setPerModel(t, &want, "openai/gpt-5-mini")
 	want.Visible = map[string][]string{"code": {"openai/gpt-5-mini"}}
-	want.LANKey, want.TextSize = "magpie-lan", 125
+	want.TextSize = 125
 	if err := Save(want); err != nil {
 		t.Fatal(err)
 	}
@@ -325,7 +325,6 @@ func TestSettingsPageSaveKeepsWhatOtherPagesSet(t *testing.T) {
 	in.Window = cur.Window
 	in.Visible = cur.Visible
 	CarryPerModel(&in, &cur)
-	in.LAN, in.LANKey = cur.LAN, cur.LANKey
 	in.RedactRules = cur.RedactRules
 	in.QuotaLeft = cur.QuotaLeft
 	in.TextSize = cur.TextSize
@@ -346,7 +345,7 @@ func TestSettingsPageSaveKeepsWhatOtherPagesSet(t *testing.T) {
 			t.Errorf("%s was lost: %v", name, g.Interface())
 		}
 	}
-	if !reflect.DeepEqual(got.Visible, want.Visible) || got.LANKey != want.LANKey || got.TextSize != want.TextSize {
+	if !reflect.DeepEqual(got.Visible, want.Visible) || got.TextSize != want.TextSize {
 		t.Fatalf("the rest of what other pages keep was lost: %+v", got)
 	}
 }

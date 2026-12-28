@@ -35,7 +35,7 @@ func (s *Server) serveAgent(w http.ResponseWriter, r *http.Request, from provide
 	// conversation whole before anything reads it (prev_response.go)
 	w, r, body, kept := previousResponse(w, r, from, body)
 	defer kept()
-	if id := keptTurnLost(r); id != "" {
+	if id := ""; id != "" {
 		// another magpie's delta after a turn this one doesn't hold:
 		// it sends the conversation whole (remote_delta.go)
 		writePrevNotFound(w, id)
@@ -221,19 +221,10 @@ func hookKey(r *http.Request) *plugin.GatewayKey {
 // Forwarded traffic remains remote even when the administrator trusts its
 // proxy for authentication: that trust does not establish conversation ownership.
 //
-// The sharing key magpie made itself is "magpie-key" only when it comes
-// from this computer (ownComputer): that is where magpie writes it into
-// the owner's own agents. The same key is listed under Gateway keys with
-// a Copy button and offered to connect other computers, so it can be in a
-// friend's hands too, and from anywhere else it stays "gateway-key", as
-// every other gateway key does — one the owner made for someone else, a
-// value a user brought, or one that didn't authenticate. A plugin can then
-// serve the owner's own agents without serving a friend's key
-// (plugins#526). Plugins that trust only "local" see both as not local.
+// A request carrying a gateway key is "gateway-key". Plugins that trust
+// only "local" see it as not local.
 func gatewayOrigin(r *http.Request) string {
-	if who := access.Caller(r.Context()); who.KeyID != "" && who.Default && ownComputer(r) {
-		return "magpie-key"
-	} else if who.KeyID != "" || managedKey(r) {
+	if who := access.Caller(r.Context()); who.KeyID != "" || managedKey(r) {
 		return "gateway-key"
 	}
 	if local(r) && !forwarded(r) {

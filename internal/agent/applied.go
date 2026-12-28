@@ -795,13 +795,6 @@ func (a *Agent) connect() (Connection, error) {
 			return Connection{How: "joined"}, err
 		}
 	}
-	// the models the Remote magpie's same agent is on (remote_picks.go);
-	// not for files made for another computer (gen.go)
-	if !isGenKey(a.ID) {
-		if c, ok, err := a.connectRemote(); ok || err != nil {
-			return c, err
-		}
-	}
 	// the field magpie is picked in: the one listing magpie's models (for
 	// Gemini CLI its model, its first field being how it signs in), else one
 	// whose value is magpie itself

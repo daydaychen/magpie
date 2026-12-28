@@ -87,7 +87,7 @@ func TestGatewayKeyKeptOutAccountsKeyedRoutes(t *testing.T) {
 	if err := provider.Save(relay); err != nil {
 		t.Fatal(err)
 	}
-	office := provider.Provider{ID: "office", Name: "Office", Preset: provider.RemoteMagpiePreset,
+	office := provider.Provider{ID: "office", Name: "Office",
 		Chat: up.URL + "/v1", Key: "oA", Keys: []provider.KeyAccount{{Key: "oB"}}, Models: []string{"grok-imagine-video"}}
 	if err := provider.Save(office); err != nil {
 		t.Fatal(err)

@@ -12,8 +12,7 @@ func (p Provider) PassesUserAgent() bool {
 
 // OwnClient says magpie's requests to p go as a client the vendor serves,
 // whatever agent sent them: OpenCode's gateway is sent OpenCode's
-// User-Agent, Cline's Cline's, Kilo's the Kilo CLI's, and another magpie
-// magpie's.
+// User-Agent, Cline's Cline's, Kilo's the Kilo CLI's.
 func (p Provider) OwnClient() bool {
-	return p.IsOpenCode() || p.IsCline() || p.IsKilo() || p.IsRemoteMagpie()
+	return p.IsOpenCode() || p.IsCline() || p.IsKilo()
 }

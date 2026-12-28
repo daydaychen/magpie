@@ -366,26 +366,6 @@ func TestRuleEffortAndAgent(t *testing.T) {
 	}
 }
 
-// Group rules use the caller's agent when another magpie passes a request on.
-// The direct sender is magpie, while the usage row and caller metadata keep
-// the original agent (Claude Code).
-func TestRulePauseUsesPassedOnCallerAgent(t *testing.T) {
-	whenNotClaude := provider.Cond{Field: "agent", Op: "not", Value: "claude"}
-	s, a, b := ruled(t, provider.Rule{Use: "a/small", Pause: true, Where: []provider.Cond{whenNotClaude}})
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest("POST", "/v1/chat/completions", strings.NewReader(chat("hello", nil, 0, "")))
-	req.Header.Set("User-Agent", "magpie/0.1.0")
-	req.Header.Set(AgentHeader, "claude")
-	req.Header.Set(ViaHeader, "laptop")
-	s.Handler().ServeHTTP(rec, req)
-	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "from ka") {
-		t.Fatalf("%d %s; want the caller's Claude agent to bypass the pause", rec.Code, rec.Body)
-	}
-	if a.n() != 1 || b.n() != 0 {
-		t.Fatalf("upstream calls a=%d b=%d; want a=1 b=0", a.n(), b.n())
-	}
-}
-
 // A request no magpie passed on is matched by the agent that sent it, as
 // before #8885: magpie's own User-Agent with no caller named is magpie,
 // an agent's own is that agent, and an agent's headers naming a caller
@@ -394,19 +374,13 @@ func TestRulePauseUsesPassedOnCallerAgent(t *testing.T) {
 func TestRuleDirectSenderStillMatches(t *testing.T) {
 	whenNotClaude := provider.Cond{Field: "agent", Op: "not", Value: "claude"}
 	pause, _, _ := ruled(t, provider.Rule{Use: "a/small", Pause: true, Where: []provider.Cond{whenNotClaude}})
-	type ask struct{ name, ua, agent, via, want, key string }
+	type ask struct{ name, ua, want, key string }
 	run := func(s *Server, cases []ask) {
 		for _, tc := range cases {
 			req := httptest.NewRequest("POST", "/v1/chat/completions", strings.NewReader(chat("hello "+tc.name, nil, 0, "")))
 			req.Header.Set("User-Agent", tc.ua)
 			if tc.key != "" {
 				req.Header.Set("Authorization", "Bearer "+tc.key)
-			}
-			if tc.agent != "" {
-				req.Header.Set(AgentHeader, tc.agent)
-			}
-			if tc.via != "" {
-				req.Header.Set(ViaHeader, tc.via)
 			}
 			rec := httptest.NewRecorder()
 			s.Handler().ServeHTTP(rec, req)
@@ -416,16 +390,13 @@ func TestRuleDirectSenderStillMatches(t *testing.T) {
 		}
 	}
 	run(pause, []ask{
-		{"claude code directly", "claude-cli/2.1.0 (external, cli)", "", "", "ka", TokenFor("claude")},
-		{"another agent directly", "other/1.0", "", "", "kb", ""},
-		{"magpie naming no caller", "magpie/0.1.0", "", "", "kb", ""},
-		{"an agent's headers naming claude", "other/1.0", "claude", "laptop", "kb", ""},
+		{"claude code directly", "claude-cli/2.1.0 (external, cli)", "ka", TokenFor("claude")},
+		{"another agent directly", "other/1.0", "kb", ""},
+		{"magpie naming no caller", "magpie/0.1.0", "kb", ""},
 	})
 	sendTo, _, _ := ruled(t, provider.Rule{Use: "b/big", Agents: []string{"ruletester"}})
 	run(sendTo, []ask{
-		{"passed on for the agent the rule names", "magpie/0.1.0", "ruletester", "laptop", "kb", ""},
-		{"passed on for another agent", "magpie/0.1.0", "other", "laptop", "ka", ""},
-		{"the agent the rule names directly", "RuleTester/1.0", "", "", "kb", ""},
+		{"the agent the rule names directly", "RuleTester/1.0", "kb", ""},
 	})
 }
 

@@ -1,10 +1,8 @@
 package access
 
 import (
-	"strings"
 	"testing"
 
-	"github.com/yetone/magpie/internal/settings"
 )
 
 // A read-only key (Steven on Discord: a desk display's) is made so by
@@ -45,18 +43,4 @@ func TestReadOnlyKey(t *testing.T) {
 		t.Fatal("access-key full:", who)
 	}
 
-	s := settings.Load()
-	s.LANKeyID = id
-	if err := settings.Save(s); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := Update("access-key", Change{Key: id, ReadOnly: true}); err == nil || !strings.Contains(err.Error(), "sharing key") {
-		t.Fatal("the sharing key made read-only:", err)
-	}
-	if who, _ := Authenticate(laptop); who.ReadOnly {
-		t.Fatal("the sharing key is read-only:", who)
-	}
-	if _, err := Update("access-key", Change{Key: id}); err != nil {
-		t.Fatal("the sharing key given full access:", err)
-	}
 }

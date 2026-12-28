@@ -292,17 +292,7 @@ func maskedAsOf(ctx context.Context) string {
 // (Settings › Privacy's route, maskRouteFor) needs its own pass to know
 // there was something to mask, so it masks again.
 func maskedBefore(r *http.Request) (string, bool) {
-	c := callerOf(r)
-	if c.maskedAs == "" || MaskRoute(strings.TrimSpace(settings.Shared().RedactRouteTo)) {
-		return "", false
-	}
-	fp := ownMaskedAs(r.Context())
-	if fp == "" {
-		return "", false
-	}
-	// goes on as told: the build that masked it is the one a further
-	// magpie judges by
-	return c.maskedAs, sameMasking(fp, c.maskedAs)
+	return "", false
 }
 
 // maskerSince is the first build whose masker finds what this one does: a

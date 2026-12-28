@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/yetone/magpie/internal/access"
@@ -80,7 +79,6 @@ func withLimits(keys []access.Key) []keyRow {
 func callerKeyRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/caller-keys", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
-		access.MigrateLegacyLANKeyBestEffort()
 		keys, err := access.List()
 		if err != nil {
 			fail(w, err)
@@ -89,7 +87,6 @@ func callerKeyRoutes(mux *http.ServeMux) {
 		if namesRemote(keys) {
 			// a Remote magpie's accounts' names, for the next read: none
 			// is waited for here
-			go remoteAccountsJSON(context.Background())
 		}
 		writeJSON(w, map[string]any{"keys": withLimits(keys), "accountNames": provider.AccountNames(), "accountGroups": accountGroupsJSON()})
 	})
@@ -255,7 +252,6 @@ func callerKeyRoutes(mux *http.ServeMux) {
 				accounts = append(accounts, keyModelJSON{ID: p.ID + "/" + a.ID, Name: a.Shown(p), Provider: p.ID, ProviderName: name, Account: !a.Key, Key: a.Key, Plan: a.Plan})
 			}
 		}
-		accounts = append(accounts, remoteAccountsJSON(r.Context())...)
 		// the account groups a key's accounts may name, "@<id>" or "!@<id>"
 		// (LeiWang_2000 on X), each with its accounts
 		// named as magpie's own pickers name them: by their ids with
@@ -287,7 +283,6 @@ func callerKeyRoutes(mux *http.ServeMux) {
 			fail(w, err)
 			return
 		}
-		access.MigrateLegacyLANKeyBestEffort()
 		secret, err := access.Update(r.PathValue("action"), in)
 		if err != nil {
 			fail(w, err)
@@ -324,7 +319,6 @@ func callerKeyRoutes(mux *http.ServeMux) {
 			fail(w, err)
 			return
 		}
-		access.MigrateLegacyLANKeyBestEffort()
 		// a key on every model, unticked, keeps every other provider
 		var ids []string
 		for _, p := range provider.All() {
@@ -454,49 +448,6 @@ func groupRefs(pid string) []access.GroupRef {
 			refs = append(refs, ref)
 		}
 		out = append(out, access.GroupRef{Refs: refs, Found: g.Auto || strings.HasPrefix(g.ID, "auto-"), Reaches: reaches(g, map[string]bool{})})
-	}
-	return out
-}
-
-// remoteAccountsJSON are the accounts and keys each Remote magpie that is
-// on lists to its key here (equinox0253 on Discord: A's ChatGPT accounts,
-// shown on B's Usage, which B shares on by account), "<remote>/<its
-// provider>/<id>", read at once and waited for a few seconds at most. A
-// remote that can't be read, or doesn't hold a request to its accounts
-// (a magpie from before), lists none.
-func remoteAccountsJSON(ctx context.Context) []keyModelJSON {
-	var ps []provider.Provider
-	for _, p := range provider.All() {
-		if p.IsRemoteMagpie() && p.On() && p.Key != "" {
-			ps = append(ps, p)
-		}
-	}
-	if len(ps) == 0 {
-		return nil
-	}
-	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
-	defer cancel()
-	lists := make([][]keyModelJSON, len(ps))
-	var wg sync.WaitGroup
-	for i, p := range ps {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			as, holds, err := provider.RemoteAccounts(ctx, p)
-			if err != nil || !holds {
-				return
-			}
-			name := cmp.Or(p.Name, p.ID)
-			for _, a := range as {
-				lists[i] = append(lists[i], keyModelJSON{ID: p.ID + "/" + a.Provider + "/" + a.ID, Name: cmp.Or(a.Label, a.ID), Provider: p.ID + "/" + a.Provider,
-					ProviderName: name + " · " + cmp.Or(a.ProviderName, a.Provider), Account: a.Kind != "key", Key: a.Kind == "key", Plan: a.Plan, Remote: p.ID})
-			}
-		}()
-	}
-	wg.Wait()
-	var out []keyModelJSON
-	for _, l := range lists {
-		out = append(out, l...)
 	}
 	return out
 }

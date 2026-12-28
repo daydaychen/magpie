@@ -13,7 +13,6 @@ import (
 	"github.com/tidwall/gjson"
 	"github.com/yetone/magpie/internal/access"
 	"github.com/yetone/magpie/internal/provider"
-	"github.com/yetone/magpie/internal/settings"
 )
 
 // ollamaPlan is a provider with a model that sees, thinks and has a
@@ -252,7 +251,6 @@ func TestOllamaRoutesGuarded(t *testing.T) {
 			t.Errorf("%s from Origin null with a key: %d %s", at, w.Code, w.Body)
 		}
 	}
-	settings.Save(settings.Settings{LAN: false})
 }
 
 // VS Code's Copilot chats with a model it listed from /api/tags on

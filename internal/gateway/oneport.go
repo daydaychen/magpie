@@ -36,8 +36,6 @@ var clientPrefixes = []string{
 	KeyPagePath,
 	// DeepSeek's chat page (ChatPagePath), at the same address
 	ChatPagePath,
-	// and the join page (JoinPagePath), at the same address
-	JoinPagePath,
 	// and magpie's CA (CAPath), which the other computer fetches from the
 	// address it gives its agents
 	CAPath,

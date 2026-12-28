@@ -966,11 +966,7 @@ func quotaHistoryCmd(args []string) error {
 	}
 	now := time.Now()
 	hs := []provider.QuotaHistory{}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
 	all := provider.QuotaHistories(provider.QuotaHistorySince(days, now), "", "")
-	// and each remote magpie's, as it keeps them (office/codex)
-	all = append(all, provider.RemoteQuotaHistories(ctx, days)...)
 	for _, h := range all {
 		rid, there, _ := strings.Cut(h.Provider, "/")
 		if len(only) == 0 || slices.ContainsFunc(only, func(o string) bool {

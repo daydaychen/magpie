@@ -183,7 +183,7 @@ func KeyWindows(ctx context.Context, now time.Time) []KeyWindow {
 	var out []KeyWindow
 	names := AccountNames()
 	for _, q := range SubscriptionUsage(ctx) {
-		if q.User == "" || q.From != "" || q.GatewayKey != nil {
+		if q.User == "" || q.From != "" {
 			continue
 		}
 		account := q.Provider + "/" + q.User

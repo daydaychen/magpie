@@ -1386,8 +1386,6 @@ func narrowWhenRead(c candidate, r Rest, await func(context.Context, string, str
 var (
 	keyAllowance      = provider.KeyAllowance
 	staleKeyAllowance = provider.StaleKeyAllowance
-	// remoteSeat is provider.RemoteSeat, swapped in tests
-	remoteSeat = provider.RemoteSeat
 )
 
 // RestOf is why what rests by key — a provider's id, or its id#key — is
@@ -1953,12 +1951,6 @@ func (s *Server) restAfterMarked(c candidate, status int, header http.Header, bo
 		// turn sat out a minute and more for the network's doing (Conan
 		// on Discord: six ChatGPT Team accounts "502 · failed" on EOF)
 		return Rest{Why: failUnreached, Status: status, By: "off", Until: now}
-	}
-	if lanUnreached(c, status, body) {
-		// a Remote magpie on a network this computer isn't on now: it
-		// is passed over while it can't be reached, and asked again the
-		// moment it can (lan_reach.go)
-		return Rest{Why: why, Status: status, By: "off", Until: now}
 	}
 	if regionRefused(status, wordsOf(body)) {
 		// the vendor refused where the request came from (regionWords):
@@ -2706,12 +2698,7 @@ func namesModel(words []byte, name string) bool {
 // answeredThereHeader), as no vendor's does (lagrangepoint1813
 // on Discord: "Remote Magpie: Claude Code: You've hit your session
 // limit" answered every model of it for the five hours it named).
-func remoteModelRest(c candidate, why string, header http.Header) bool {
-	if !c.p.IsRemoteMagpie() && header.Get(answeredThereHeader) == "" || header.Get(remoteKeyLimitHeader) != "" || header.Get(keyLimitThereHeader) != "" {
-		return false
-	}
-	return why == failQuota || why == failCredit || why == failRate || why == failRestricted || why == failVerify
-}
+func remoteModelRest(c candidate, why string, header http.Header) bool { return false }
 
 // restSlow counts a slow start — let go for no first token in its group's
 // FirstToken — against the candidate's model on its account or key
@@ -3363,13 +3350,7 @@ func weighRouted(p provider.Provider, cs []candidate, model string, from provide
 		var ok, free bool
 		whose := c.p.ID // whose wallet a balance is in
 		m := c.model    // the model as its allowance counts it
-		if c.p.IsRemoteMagpie() {
-			// another magpie's: by the card of its provider serving the
-			// model there, as last read from it (#6708, zzh11223311 on X);
-			// read again in the background only when there is another to
-			// weigh it against
-			a, m, free, ok = remoteSeat(c.p, c.model, len(cs) > 1 && !dry)
-		} else if c.p.Account == nil {
+		if c.p.Account == nil {
 			// a key that reads its own windows is weighed by them as an
 			// account is; any other key isn't known
 			a, ok = keyAllowance(c.p)

@@ -35,7 +35,7 @@ func TestServerPinRemoteMagpie(t *testing.T) {
 	srv := selfSignedVendor(t)
 	other := freshVendor(t)
 	ctx := context.Background()
-	if err := Save(Provider{ID: "home", Preset: RemoteMagpiePreset, Key: "remote-key", Chat: srv.URL}); err != nil {
+	if err := Save(Provider{ID: "home", Preset: "openai", Key: "remote-key", Chat: srv.URL}); err != nil {
 		t.Fatal(err)
 	}
 	p, _ := Find("home")
@@ -178,9 +178,6 @@ func TestServerPinNoVendorHost(t *testing.T) {
 			ps = append(ps, Provider{Preset: pr.ID, Chat: r.Chat, Responses: r.Responses, Anthropic: r.Anthropic})
 		}
 		for _, p := range ps {
-			if p.IsRemoteMagpie() {
-				continue
-			}
 			if hs := p.PinHosts(); len(hs) > 0 {
 				t.Errorf("%s pins its vendor's %v", pr.ID, hs)
 			}
@@ -204,7 +201,7 @@ func TestServerPinPeekTakesItsCA(t *testing.T) {
 	if err := os.WriteFile(ca, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: srv.Certificate().Raw}), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	p := Provider{ID: "home", Preset: RemoteMagpiePreset, Key: "remote-key", Chat: srv.URL}
+	p := Provider{ID: "home", Preset: "openai", Key: "remote-key", Chat: srv.URL}
 	seen, err := p.PeekServerCert(context.Background())
 	if err != nil || seen.Checks {
 		t.Fatalf("without its CA: %+v %v", seen, err)

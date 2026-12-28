@@ -37,8 +37,6 @@ func TestSkipsRedaction(t *testing.T) {
 		{"an account", Provider{Unredacted: true, Account: &Account{Agent: "codex"}}, true},
 		{"an account, off", Provider{Account: &Account{Agent: "codex"}}, false},
 		{"a plugin's provider", Provider{Unredacted: true, Chat: "plugin://translate", Account: &Account{Agent: "translate"}}, true},
-		{"another magpie, which masks by its own settings", Provider{Unredacted: true, Preset: RemoteMagpiePreset, Anthropic: "http://192.168.1.5:3425"}, true},
-		{"another magpie, left masked", Provider{Preset: RemoteMagpiePreset, Anthropic: "http://192.168.1.5:3425"}, false},
 	}
 	for _, tc := range cases {
 		if got := tc.p.SkipsRedaction(); got != tc.want {

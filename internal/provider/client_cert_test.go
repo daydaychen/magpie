@@ -1,14 +1,12 @@
 package provider
 
 import (
-	"context"
 	"crypto/tls"
 	"io"
 	"log"
 	"net"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -44,63 +42,6 @@ func mtlsMagpie(t *testing.T, st mtls.Store) *httptest.Server {
 	s.StartTLS()
 	t.Cleanup(s.Close)
 	return s
-}
-
-// Remote magpie with a client certificate, its key and the server's CA
-// lists the other magpie's models and passes its connection test; without
-// them both fail on the certificate. The paths are kept whole, a ~ taken
-// as home.
-func TestRemoteMagpieClientCert(t *testing.T) {
-	azureHome(t)
-	dialsOut(t)
-	st := mtls.Store{Dir: t.TempDir()}
-	srv := mtlsMagpie(t, st)
-	iss, err := st.Issue("office")
-	if err != nil {
-		t.Fatal(err)
-	}
-	home, _ := os.UserHomeDir()
-	dir, err := mtls.Export(iss, home)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx := context.Background()
-	if err := Save(Provider{ID: "office", Preset: RemoteMagpiePreset, Key: "remote-key", Chat: srv.URL}); err != nil {
-		t.Fatal(err)
-	}
-	p, _ := Find("office")
-	if _, err := p.List(ctx); err == nil {
-		t.Fatal("without a certificate: listed")
-	}
-	if rs := p.Test(ctx); len(rs) == 0 || rs[0].OK {
-		t.Fatalf("its test without a certificate: %+v", rs)
-	}
-	base := "~/" + filepath.Base(dir) + "/"
-	p.ClientCert, p.ClientKey, p.ServerCA = base+"client.pem", base+"client-key.pem", base+"ca.pem"
-	if err := Save(*p); err != nil {
-		t.Fatal(err)
-	}
-	p, _ = Find("office")
-	if p.ClientCert != filepath.Join(dir, "client.pem") || p.ServerCA != filepath.Join(dir, "ca.pem") {
-		t.Fatalf("paths kept as %q %q", p.ClientCert, p.ServerCA)
-	}
-	ms, err := p.List(ctx)
-	if err != nil || len(ms) != 1 {
-		t.Fatalf("with a certificate: %v %v", ms, err)
-	}
-	if rs := p.Test(ctx); len(rs) == 0 || !rs[0].OK {
-		t.Fatalf("its test with a certificate: %+v", rs)
-	}
-	// the server's CA alone: the server is trusted, the handshake still
-	// refused for want of a certificate
-	p.ClientCert, p.ClientKey = "", ""
-	if err := Save(*p); err != nil {
-		t.Fatal(err)
-	}
-	p, _ = Find("office")
-	if _, err := p.List(ctx); err == nil || certError(err) && strings.Contains(err.Error(), "unknown authority") {
-		t.Fatalf("CA alone: %v, want the handshake refused, not the server", err)
-	}
 }
 
 // What Save refuses: a certificate for a preset's provider, one without

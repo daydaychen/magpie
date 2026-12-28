@@ -109,7 +109,7 @@ func (s *Server) native(w http.ResponseWriter, r *http.Request) {
 	}
 	// on the account or key its agent is set to use (agentHeld)
 	p := nativeAgentAccount(r, *found)
-	if !p.IsRemoteMagpie() && arkMedia(p) && nativeArkPath(r.Method, path) {
+	if arkMedia(p) && nativeArkPath(r.Method, path) {
 		s.nativeArk(w, r, p, call, fail)
 		return
 	}
@@ -229,7 +229,7 @@ func (s *Server) nativeArk(w http.ResponseWriter, r *http.Request, p provider.Pr
 // (Account), no Vertex AI (a Google token, not a key) and no remote
 // magpie (its key is a gateway key, and its own routes are magpie's).
 func nativeKeyed(p provider.Provider) bool {
-	return p.Account == nil && p.Key != "" && !p.IsRemoteMagpie() && !p.IsVertex()
+	return p.Account == nil && p.Key != "" && !p.IsVertex()
 }
 
 // nativeProto is the protocol whose base names p's host and whose

@@ -49,7 +49,7 @@ func dropsBillingLine(p provider.Provider, to provider.Protocol, model, wire str
 	if to == provider.CodeAssist {
 		return accountAgent(p) == "gemini"
 	}
-	return !p.IsRemoteMagpie() && !keepsBillingLine(to, model, wire)
+	return !keepsBillingLine(to, model, wire)
 }
 
 // withoutBillingLine is an Anthropic Messages body without Claude Code's

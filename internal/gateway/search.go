@@ -224,12 +224,11 @@ func searchesFor(p provider.Provider, proto provider.Protocol, model string, req
 	return codeAssistSearches(p, proto, model) && (len(req.Tools) == 0 || req.ToolChoice == "none")
 }
 
-// searchesModel is searchesItself for one model: a Remote magpie searches
-// for the models its list says it does, on any API (search_remote.go), and
-// a plugin's upstream for the models it marks (searchTool: the Command
-// Code plan's, #1836), on their Anthropic or Responses API.
+// searchesModel is searchesItself for one model: a plugin's upstream for
+// the models it marks (searchTool: the Command Code plan's, #1836), on
+// their Anthropic or Responses API.
 func searchesModel(p provider.Provider, proto provider.Protocol, model string) bool {
-	return searchesItself(p, proto) || proto != provider.Gemini && remoteSearch(p, model) != "" || modelSearches(p, proto, model) ||
+	return searchesItself(p, proto) || modelSearches(p, proto, model) ||
 		provider.PluginSearchTool(p, proto, model)
 }
 
@@ -348,7 +347,7 @@ func searchAsked(proto provider.Protocol, body []byte) bool {
 // first: Codex offers web_search on every turn, and each relayed turn was
 // parsed whole to learn it, for a provider that searches by itself.
 func searchedForIt(ctx context.Context, p provider.Provider, from provider.Protocol, model string, body []byte) bool {
-	return (from == provider.Chat && !p.IsRemoteMagpie() || !searchesModel(p, from, model) || magpieSearches(ctx, p)) && searchAsked(from, body)
+	return (from == provider.Chat || !searchesModel(p, from, model) || magpieSearches(ctx, p)) && searchAsked(from, body)
 }
 
 // searcher is the model magpie searches with: the one Settings names, while
@@ -404,9 +403,6 @@ func searchRank(p provider.Provider) int {
 	case googleAccount(p), geminiKeySearches(p):
 		// Gemini on a Google sign-in (#757) or an AI Studio key
 		// (cocoasoda on Discord), by googleSearch
-		return 5
-	case remoteSearchesAny(p):
-		// another magpie, with the models it searches natively for
 		return 5
 	}
 	return -1
@@ -844,7 +840,7 @@ func searcherCand(p provider.Provider) (smallCand, bool) {
 	// what searchableModel says of a model is the model's and the
 	// provider's list's, which keptSmallCands is kept by
 	var keep func(catalog.Model) bool
-	if googleAccount(p) || geminiKeySearches(p) || p.IsRemoteMagpie() || partSearcher(p) {
+	if googleAccount(p) || geminiKeySearches(p) || partSearcher(p) {
 		keep = func(m catalog.Model) bool { return searchableModel(p, m.ID) }
 	}
 	return smallReadyOf(p, keptSmallCands(p, "search", keep), provider.Anthropic)

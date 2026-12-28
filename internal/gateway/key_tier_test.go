@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/yetone/magpie/internal/access"
-	"github.com/yetone/magpie/internal/settings"
 )
 
 // JackyFill on X: a gateway key carries a service tier. Its requests go at
@@ -16,11 +15,7 @@ import (
 func TestGatewayKeyServiceTier(t *testing.T) {
 	tried := tierAccounts(t, nil, nil)
 	s := New()
-	cfg := settings.Load()
-	cfg.LAN = true
-	if err := settings.Save(cfg); err != nil {
-		t.Fatal(err)
-	}
+	t.Setenv("MAGPIE_ADDR", "0.0.0.0:3425")
 	secret, err := access.Update("add-key", access.Change{Name: "Tiered"})
 	if err != nil {
 		t.Fatal(err)

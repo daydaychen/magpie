@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/yetone/magpie/internal/access"
 	"github.com/yetone/magpie/internal/codexcat"
 	"github.com/yetone/magpie/internal/edit"
 	"github.com/yetone/magpie/internal/lastgood"
@@ -59,7 +58,7 @@ func codexProviderTable(v1, token string) []edit.KV {
 // takes, else tok: see keptBearerToken's note in codexIn.
 func codexKeptToken(path, table, tok string) string {
 	if t, err := edit.GetTOMLTable(path, table); err == nil {
-		if v := t["experimental_bearer_token"]; v != tok && keyHolds(v, tok) && !access.Default(v) {
+		if v := t["experimental_bearer_token"]; v != tok && keyHolds(v, tok) {
 			return v
 		}
 	}

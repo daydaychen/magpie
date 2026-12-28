@@ -160,9 +160,6 @@ func TestAgyTUIUsageReadWhenAsked(t *testing.T) {
 	if q == nil || !isAgyCard(*q) {
 		t.Fatalf("isAgyCard doesn't tell agy-tui's card: %+v", q)
 	}
-	if cs := ToldRouting([]SubscriptionQuota{*q}); cs[0].Routing != nil {
-		t.Fatalf("agy-tui's card is told to another magpie for routing: %+v", cs[0])
-	}
 	if !UsageReadWhenAsked(card) || UsageReadWhenAsked(PluginID("antigravity")) {
 		t.Fatal("UsageReadWhenAsked doesn't tell agy-tui's card")
 	}

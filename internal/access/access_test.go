@@ -3,14 +3,12 @@ package access
 import (
 	"encoding/json"
 	"os"
-	"reflect"
 	"runtime"
 	"strings"
 	"sync"
 	"testing"
 
 	"github.com/yetone/magpie/internal/provider"
-	"github.com/yetone/magpie/internal/settings"
 )
 
 func TestNamedKeys(t *testing.T) {
@@ -97,144 +95,6 @@ func TestConcurrentKeyCreationAndCorruptStore(t *testing.T) {
 	}
 }
 
-func TestLegacyLANKeyMigrationIsIdempotentAndRevocable(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	s := settings.Load()
-	s.LAN, s.LANKey = true, "sk-magpie-legacy-lan-secret"
-	if err := settings.Save(s); err != nil {
-		t.Fatal(err)
-	}
-	if err := MigrateLegacyLANKey(); err != nil {
-		t.Fatal(err)
-	}
-	keys, err := List()
-	if err != nil || len(keys) != 1 || keys[0].Name != "Magpie" || !strings.HasPrefix(keys[0].Masked, "sk-magpie-…") {
-		t.Fatal(keys, err)
-	}
-	if settings.Load().LANKey != s.LANKey || !settings.Load().LAN {
-		t.Fatal("migration broke older Magpie's sharing settings")
-	}
-	if who, ok := Authenticate(s.LANKey); !ok || who.KeyID != keys[0].ID {
-		t.Fatal(who, ok)
-	}
-	if err := MigrateLegacyLANKey(); err != nil {
-		t.Fatal(err)
-	}
-	keys, _ = List()
-	if len(keys) != 1 {
-		t.Fatal("duplicate migration", keys)
-	}
-	if _, err := Update("off-key", Change{Key: keys[0].ID}); err != nil {
-		t.Fatal(err)
-	}
-	if _, ok := Authenticate(s.LANKey); ok {
-		t.Fatal("disabled LAN key still works")
-	}
-	if _, err := Update("remove-key", Change{Key: keys[0].ID}); err != nil {
-		t.Fatal(err)
-	}
-	if _, ok := Authenticate(s.LANKey); ok {
-		t.Fatal("removed LAN key still works")
-	}
-	if err := MigrateLegacyLANKey(); err != nil {
-		t.Fatal(err)
-	}
-	if keys, _ := List(); len(keys) != 0 {
-		t.Fatal("retained legacy credential resurrected a removed key", keys)
-	}
-}
-
-func TestLegacyLANKeyMigrationPreservesNamedKeys(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	secret, err := Update("add-key", Change{Name: "Client"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	keys, _ := List()
-	id := keys[0].ID
-	s := settings.Load()
-	s.LANKey = "sk-magpie-legacy"
-	if err := settings.Save(s); err != nil {
-		t.Fatal(err)
-	}
-	if err := MigrateLegacyLANKey(); err != nil {
-		t.Fatal(err)
-	}
-	keys, _ = List()
-	if len(keys) != 2 || keys[0].ID != id || keys[1].Name != "Magpie" {
-		t.Fatal(keys)
-	}
-	if _, ok := Authenticate(secret); !ok {
-		t.Fatal("lost named key")
-	}
-	if _, ok := Authenticate(s.LANKey); !ok {
-		t.Fatal("lost LAN key")
-	}
-}
-
-func TestLegacyLANKeyMigrationRetryAndFailure(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	s := settings.Load()
-	s.LANKey = "sk-magpie-test-legacy-lan"
-	if err := settings.Save(s); err != nil {
-		t.Fatal(err)
-	}
-	// The key write succeeded but saving the migration marker was interrupted.
-	mu.Lock()
-	err := save([]Key{{ID: "migrated", Name: "Remote", Off: true, Secret: s.LANKey}})
-	mu.Unlock()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := MigrateLegacyLANKey(); err != nil {
-		t.Fatal(err)
-	}
-	keys, err := List()
-	if err != nil || len(keys) != 1 || keys[0].ID != "migrated" || !keys[0].Off || settings.Load().LANKeyID != "migrated" {
-		t.Fatal("retry duplicated or re-enabled a key", keys, err)
-	}
-	if err := settings.Save(s); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(Path(), []byte("broken"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := MigrateLegacyLANKey(); err == nil {
-		t.Fatal("migration accepted a corrupt store")
-	}
-	if settings.Load().LANKey != s.LANKey {
-		t.Fatal("failed migration cleared the old credential")
-	}
-}
-
-func TestNamedLANKeyKeepsItsName(t *testing.T) {
-	for _, name := range []string{"Local network", "Magpie", "Desk"} {
-		t.Run(name, func(t *testing.T) {
-			t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-			s := settings.Load()
-			s.LANKeyID = "lan"
-			if err := settings.Save(s); err != nil {
-				t.Fatal(err)
-			}
-			original := []Key{{ID: "lan", Name: name, Off: true, Secret: Prefix + "original"},
-				{ID: "other", Name: "Other", Secret: Prefix + "other"},
-				{ID: "named", Name: "Local network", Secret: Prefix + "named"}}
-			if err := save(original); err != nil {
-				t.Fatal(err)
-			}
-			for range 2 {
-				if err := MigrateLegacyLANKey(); err != nil {
-					t.Fatal(err)
-				}
-			}
-			keys, err := load()
-			if err != nil || !reflect.DeepEqual(keys, original) {
-				t.Fatal("migration changed an existing named key", keys, err)
-			}
-		})
-	}
-}
-
 func TestCallerKeyRotationPreservesIdentityAndState(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	old, err := Update("add-key", Change{Name: "Desk"})
@@ -274,33 +134,6 @@ func TestCallerKeyRotationPreservesIdentityAndState(t *testing.T) {
 	}
 	if _, err := Update("rotate-key", Change{Key: "missing"}); err == nil {
 		t.Fatal("rotated a missing key")
-	}
-}
-
-func TestLANRotationKeepsOlderMagpieWorking(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	if err := ConfigureLAN(true, false); err != nil {
-		t.Fatal(err)
-	}
-	before := settings.Load()
-	if before.LANKey == "" {
-		t.Fatal("older Magpie has no sharing key")
-	}
-	next, err := Update("rotate-key", Change{Key: before.LANKeyID})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if settings.Load().LANKey != next {
-		t.Fatal("rotation left the old version with a stale key")
-	}
-	if err := MigrateLegacyLANKey(); err != nil {
-		t.Fatal(err)
-	}
-	if keys, _ := List(); len(keys) != 1 || keys[0].ID != before.LANKeyID {
-		t.Fatal("rotation duplicated the default key", keys)
-	}
-	if _, ok := Authenticate(before.LANKey); ok {
-		t.Fatal("old key resurrected")
 	}
 }
 
@@ -350,64 +183,6 @@ func TestOwnKeyValue(t *testing.T) {
 	if keys, _ := List(); keys[1].Masked != "…" {
 		t.Fatal("a short key shows its end", keys[1].Masked, short)
 	}
-}
-
-// Authenticate tells the sharing key magpie made itself (the one it writes
-// into this computer's own agents) from every other gateway key, so a
-// plugin's ctx.origin can tell the owner's agents from a friend's key
-// (plugins#526): marked LAN, named by LANKeyID only, or the older
-// settings-only key the fallback takes.
-func TestAuthenticateTellsTheDefaultKey(t *testing.T) {
-	t.Run("made by ConfigureLAN", func(t *testing.T) {
-		t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-		friend, err := Update("add-key", Change{Name: "Friend"})
-		if err != nil {
-			t.Fatal(err)
-		}
-		brought, err := Update("add-key", Change{Name: "Brought", Secret: "a-much-longer-key-of-my-own"})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := ConfigureLAN(true, false); err != nil {
-			t.Fatal(err)
-		}
-		if who, ok := Authenticate(LANSecret()); !ok || !who.Default {
-			t.Fatal("the default sharing key isn't Default", who, ok)
-		}
-		for _, k := range []string{friend, brought} {
-			if who, ok := Authenticate(k); !ok || who.Default {
-				t.Fatal("a named key reads as the default one", who, ok)
-			}
-		}
-	})
-	t.Run("named by LANKeyID only", func(t *testing.T) {
-		t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-		s := settings.Load()
-		s.LANKeyID = "lan"
-		if err := settings.Save(s); err != nil {
-			t.Fatal(err)
-		}
-		if err := save([]Key{{ID: "lan", Name: "Desk", Secret: Prefix + "lan"}, {ID: "other", Name: "Other", Secret: Prefix + "other"}}); err != nil {
-			t.Fatal(err)
-		}
-		if who, ok := Authenticate(Prefix + "lan"); !ok || !who.Default {
-			t.Fatal(who, ok)
-		}
-		if who, ok := Authenticate(Prefix + "other"); !ok || who.Default {
-			t.Fatal(who, ok)
-		}
-	})
-	t.Run("older magpie's settings key", func(t *testing.T) {
-		t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-		s := settings.Load()
-		s.LAN, s.LANKey = true, "sk-magpie-legacy-lan-secret"
-		if err := settings.Save(s); err != nil {
-			t.Fatal(err)
-		}
-		if who, ok := Authenticate(s.LANKey); !ok || !who.Default {
-			t.Fatal(who, ok)
-		}
-	})
 }
 
 // A key magpie made can be given a value of the user's own when it is

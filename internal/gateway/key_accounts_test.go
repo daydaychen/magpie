@@ -526,7 +526,7 @@ func TestGatewayKeyAccountsVideoOnAnAllowedKey(t *testing.T) {
 		io.WriteString(w, `{"id":"vid-1"}`)
 	}))
 	t.Cleanup(up.Close)
-	if err := provider.Save(provider.Provider{ID: "office", Name: "Office", Preset: provider.RemoteMagpiePreset,
+	if err := provider.Save(provider.Provider{ID: "office", Name: "Office",
 		Chat: up.URL + "/v1", Key: "kA", Keys: []provider.KeyAccount{{Key: "kB"}}, Models: []string{"grok-imagine-video"}}); err != nil {
 		t.Fatal(err)
 	}

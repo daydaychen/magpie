@@ -44,15 +44,12 @@ func Restore(ps []Provider) (added, replaced int, err error) {
 			}
 		}
 		if i < 0 {
-			p.KeepSelf = false
 			f.Providers = append(f.Providers, p)
 			added++
 			continue
 		}
-		keepSelf := f.Providers[i].KeepSelf // this computer's own (Mirror)
 		keepThis := f.Providers[i].ThisDevice
 		f.Providers[i] = KeepSecrets(p, f.Providers[i], p.Key == "" && len(p.Keys) == 0)
-		f.Providers[i].KeepSelf = keepSelf
 		f.Providers[i].ThisDevice = f.Providers[i].ThisDevice || keepThis // a restore doesn't send it away
 		replaced++
 	}
@@ -98,8 +95,7 @@ func RestoreGroups(gs []Group) error {
 // keys keeps the keys it has here, and an access key or balance token it
 // came without is kept too (KeepSecrets). Which account an agent is kept
 // signed in to (KeepLogin, KeepLoginAs, SwitchOnly, AutoSwitch), whether its app is
-// restarted to follow (RestartApp), and whether a Remote magpie that is
-// this magpie is used anyway (KeepSelf), is this computer's own:
+// restarted to follow (RestartApp), is this computer's own:
 // one person signs in to a personal account at home and a work account at
 // the office, and sync set each computer to the other's every day. A
 // provider kept on this computer (ThisDevice) is neither replaced nor
@@ -137,13 +133,12 @@ func mirror(ps []Provider, gs []Group, settingsHere bool) error {
 		if h, ok := here[p.ID]; ok {
 			p = KeepSecrets(p, h, p.Key == "" && len(p.Keys) == 0)
 			p.KeepLogin, p.KeepLoginAs, p.SwitchOnly, p.RestartApp = h.KeepLogin, h.KeepLoginAs, h.SwitchOnly, h.RestartApp
-			p.KeepSelf, p.AutoSwitch, p.AutoSwitchSet = h.KeepSelf, h.AutoSwitch, h.AutoSwitchSet
+			p.AutoSwitch, p.AutoSwitchSet = h.AutoSwitch, h.AutoSwitchSet
 			if settingsHere {
 				p = WithSettingsOf(p, h)
 			}
 		} else {
 			p.KeepLoginAs = "" // an account signed in on the other computer
-			p.KeepSelf = false // kept on the other computer, of a magpie that isn't this one
 			// automatic switching is turned on here only by a word given here
 			p.AutoSwitch, p.AutoSwitchSet = false, false
 		}

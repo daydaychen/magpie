@@ -4,10 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"io"
-	"net"
 	"net/http"
 	"net/http/httptest"
-	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
@@ -296,20 +294,6 @@ func TestAsyncGatewayOrigin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// the sharing key magpie makes and writes into this computer's agents
-	if err := access.ConfigureLAN(true, false); err != nil {
-		t.Fatal(err)
-	}
-	mine := access.LANSecret()
-	if mine == "" || mine == key {
-		t.Fatalf("no default sharing key: %q", mine)
-	}
-	// this computer's own network address, and a WSL distro's NAT network
-	oldOwn, oldNets := ownAddr, WSLNets
-	ownAddr = func(a netip.Addr) bool { return a == netip.MustParseAddr("192.168.50.7") }
-	_, wslNet, _ := net.ParseCIDR("172.28.80.1/20")
-	WSLNets = func() []*net.IPNet { return []*net.IPNet{wslNet} }
-	t.Cleanup(func() { ownAddr, WSLNets = oldOwn, oldNets })
 	abs := filepath.Join(t.TempDir(), "origin.hooks.mjs")
 	// ctx.key names the key (plugins#1772), and the whole context, as a
 	// hook sees it, is sent back to look for the key's secret in it
@@ -322,7 +306,7 @@ export async function onResponse(reply,ctx){await fetch(ctx.options.url,{method:
 		}
 		return who.KeyID + "|" + who.KeyName
 	}
-	keyName := map[string]string{key: named(key), friend: named(friend), mine: named(mine)}
+	keyName := map[string]string{key: named(key), friend: named(friend)}
 	if keyName[key] != keyName[key][:strings.Index(keyName[key], "|")]+"|Shared" || keyName[friend] == keyName[key] {
 		t.Fatalf("key names: %v", keyName)
 	}
@@ -350,14 +334,8 @@ export async function onResponse(reply,ctx){await fetch(ctx.options.url,{method:
 		{"remote", "10.0.0.1:1234", "", key, "0", "gateway-key"},
 		{"proxy", "127.0.0.1:1234", "X-Forwarded-For", key, "0", "gateway-key"},
 		{"friend-own-value", "10.0.0.1:1234", "", friend, "0", "gateway-key"},
-		{"magpie-key-loopback", "127.0.0.1:1234", "", mine, "0", "magpie-key"},
-		{"magpie-key-own-address", "192.168.50.7:1234", "", mine, "0", "magpie-key"},
-		{"magpie-key-wsl-nat", "172.28.80.9:1234", "", mine, "0", "magpie-key"},
 		// the same key copied to another computer (Gateway keys' Copy) or
 		// handed to a friend is not the owner's own agent
-		{"magpie-key-elsewhere", "10.0.0.1:1234", "", mine, "0", "gateway-key"},
-		{"magpie-key-proxied", "127.0.0.1:1234", "X-Forwarded-For", mine, "0", "gateway-key"},
-		{"magpie-key-trusted-proxy", "127.0.0.1:1234", "Forwarded", mine, "1", "gateway-key"},
 		{"trusted-proxy", "127.0.0.1:1234", "Forwarded", "", "1", "remote"},
 		{"trusted-tunnel", "127.0.0.1:1234", "Tailscale-User-Login", "", "1", "remote"},
 		{"unknown-peer", "malformed", "", "", "0", "remote"},
@@ -718,7 +696,6 @@ export async function onResponse(body,ctx){await fetch(ctx.options.url,{method:"
 		return ""
 	}
 	alma := `{"agent":"alma","name":"Alma","via":[]}`
-	chained := `{"agent":"alma","name":"Alma","via":["MacBook-Pro","office-mini"]}`
 	other := `{"agent":"other","name":"other","via":[]}`
 	for _, c := range []struct {
 		name string
@@ -726,7 +703,6 @@ export async function onResponse(body,ctx){await fetch(ctx.options.url,{method:"
 		want string
 	}{
 		{"an agent here, by its token", map[string]string{"Authorization": "Bearer " + TokenFor("alma")}, `{"agent":"alma","request":` + alma + `,"response":` + alma + `}`},
-		{"passed on through two magpies", map[string]string{"Authorization": "Bearer magpie", "User-Agent": "magpie/0.1.0", AgentHeader: "alma", ViaHeader: "MacBook-Pro", ViaChainHeader: "MacBook-Pro,office-mini", HopsHeader: "2"}, `{"agent":"magpie","request":` + chained + `,"response":` + chained + `}`},
 		// as a plugin's chat.headers is told it: the gateway's "other"
 		{"an agent magpie doesn't know", map[string]string{"Authorization": "Bearer magpie", "User-Agent": ""}, `{"agent":"other","request":` + other + `,"response":` + other + `}`},
 	} {

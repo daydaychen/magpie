@@ -51,13 +51,13 @@ const heldRefused = "this gateway key is held to a budget, models or accounts, s
 const heldQuotasOff = "this gateway key is held to a budget, models or accounts, so it is told nothing of this magpie's accounts until its owner turns on Quotas for it (Gateway → Gateway keys, or magpie gateway-key quotas <id> on); it is then told the accounts it may use of each provider whose every model it may use. GET /v1/magpie/limit tells it its own limit and what holds it"
 
 // refuseHeld answers a held key 403 with msg, marked with
-// provider.KeyHeldCode so another magpie shows the key's own card alone
+// "gateway_key_held" so another magpie shows the key's own card alone
 // rather than "isn't shared", and says whether it did.
 func refuseHeld(w http.ResponseWriter, r *http.Request, msg string) bool {
 	if !heldKey(access.Caller(r.Context())) {
 		return false
 	}
-	writeJSON(w, http.StatusForbidden, map[string]any{"error": map[string]any{"message": msg, "type": "permission_error", "code": provider.KeyHeldCode}})
+	writeJSON(w, http.StatusForbidden, map[string]any{"error": map[string]any{"message": msg, "type": "permission_error", "code": "gateway_key_held"}})
 	return true
 }
 

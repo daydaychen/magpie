@@ -61,7 +61,7 @@ func TestLANDraws(t *testing.T) {
 	}
 
 	// a magpie with it as a Remote magpie, signed with the key
-	id, err := provider.Add(provider.Provider{ID: "office", Name: "Office", Key: secrets[0], Preset: provider.RemoteMagpiePreset, Chat: strings.TrimPrefix(host.URL, "http://")})
+	id, err := provider.Add(provider.Provider{ID: "office", Name: "Office", Key: secrets[0], Chat: strings.TrimPrefix(host.URL, "http://")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +102,7 @@ func TestRemoteMagpieVideos(t *testing.T) {
 		h.ServeHTTP(w, r)
 	}))
 	t.Cleanup(host.Close)
-	id, err := provider.Add(provider.Provider{ID: "office", Name: "Office", Key: secrets[0], Preset: provider.RemoteMagpiePreset, Chat: strings.TrimPrefix(host.URL, "http://")})
+	id, err := provider.Add(provider.Provider{ID: "office", Name: "Office", Key: secrets[0], Chat: strings.TrimPrefix(host.URL, "http://")})
 	if err != nil {
 		t.Fatal(err)
 	}

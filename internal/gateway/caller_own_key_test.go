@@ -11,7 +11,6 @@ import (
 	"github.com/yetone/magpie/internal/access"
 	"github.com/yetone/magpie/internal/budget"
 	"github.com/yetone/magpie/internal/provider"
-	"github.com/yetone/magpie/internal/settings"
 	"github.com/yetone/magpie/internal/usage"
 )
 
@@ -31,11 +30,7 @@ func TestOwnKeyValueIsTheKey(t *testing.T) {
 	if err := provider.Save(provider.Provider{ID: "plan", Name: "Plan", Key: "upstream-secret", Chat: up.URL + "/v1", Models: []string{"m1"}}); err != nil {
 		t.Fatal(err)
 	}
-	s := settings.Load()
-	s.LAN = true
-	if err := settings.Save(s); err != nil {
-		t.Fatal(err)
-	}
+	t.Setenv("MAGPIE_ADDR", "0.0.0.0:3425")
 	const own = "cpa-family-key-0042"
 	if _, err := access.Update("add-key", access.Change{Name: "Family", Secret: own}); err != nil {
 		t.Fatal(err)

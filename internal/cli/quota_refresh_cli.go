@@ -39,9 +39,8 @@ func quotaRefreshCmd(args []string) error {
 	switch len(names) {
 	case 1:
 		id = names[0]
-		// <provider>/<account>, unless the whole of it is a provider (a
-		// remote magpie's card, office/codex)
-		if p, u, ok := strings.Cut(id, "/"); ok && !provider.IsRemoteCard(id) {
+		// <provider>/<account>, unless the whole of it is a provider
+		if p, u, ok := strings.Cut(id, "/"); ok {
 			if _, err := provider.Find(p); err == nil {
 				id, user = p, u
 			}
@@ -51,7 +50,7 @@ func quotaRefreshCmd(args []string) error {
 	default:
 		return fmt.Errorf("usage: magpie quota refresh <provider> [<account>] [--json]")
 	}
-	if p, err := provider.Find(id); err == nil && !provider.IsRemoteCard(id) {
+	if p, err := provider.Find(id); err == nil {
 		id = p.ID
 	} else {
 		id = strings.ToLower(id)

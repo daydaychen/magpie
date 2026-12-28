@@ -295,7 +295,7 @@ func seedreamSize(model, size, t string) (string, error) {
 // d's own, or with a tier, the WIDTHxHEIGHT the tier is at d's ratio
 // for a model that takes it.
 func imagesAPISize(p provider.Provider, model string, d drawing) string {
-	if d.Tier == "" || p.IsRemoteMagpie() {
+	if d.Tier == "" {
 		return d.Size
 	}
 	m := strings.ToLower(model)

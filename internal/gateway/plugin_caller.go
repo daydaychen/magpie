@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http"
 	"net/url"
-	"slices"
 	"strings"
 
 	"github.com/yetone/magpie/internal/gwmw"
@@ -49,12 +48,5 @@ func pluginCaller(ctx context.Context) *gwmw.Caller {
 	if !ok || c.agent == "" {
 		return nil
 	}
-	via := slices.Clone(c.chain)
-	if len(via) == 0 && c.via != "" {
-		via = []string{c.via}
-	}
-	if via == nil {
-		via = []string{}
-	}
-	return &gwmw.Caller{Agent: c.agent, Name: usage.AgentName(c.agent), Via: via}
+	return &gwmw.Caller{Agent: c.agent, Name: usage.AgentName(c.agent), Via: []string{}}
 }

@@ -165,16 +165,12 @@ func TestImagesRedacted(t *testing.T) {
 		{name: "edit_multipart", model: "gpt-image-1", path: "/v1/images/edits", upstream: "/v1/images/edits", reply: "data.0.revised_prompt", form: true},
 		{name: "chat", model: "painter-image-preview", path: "/v1/images/edits", upstream: "/v1/chat/completions", reply: "text"},
 		{name: "gemini", model: "gemini-2.5-flash-image", path: "/v1/images/edits", upstream: "/v1beta/models/gemini-2.5-flash-image:generateContent", reply: "text", google: true},
-		{name: "remote", model: "gpt-image-1", path: "/v1/images/generations", upstream: "/v1/images/generations", reply: "data.0.revised_prompt", remote: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			fresh(t)
 			p := provider.Provider{ID: "art", Name: "Art", Chat: "https://art.test/v1", Key: "key", Models: []string{tc.model}}
 			if tc.google {
 				p.Chat = "https://generativelanguage.googleapis.com/v1beta/openai"
-			}
-			if tc.remote {
-				p.Preset = provider.RemoteMagpiePreset
 			}
 			if err := provider.Save(p); err != nil {
 				t.Fatal(err)
@@ -222,7 +218,7 @@ func TestVideosRedacted(t *testing.T) {
 				model, upstream := "grok/grok-imagine-video", "/v1/videos/generations"
 				if remote {
 					model, upstream = "office/grok-imagine-video", "/v1/videos"
-					if err := provider.Save(provider.Provider{ID: "office", Name: "Office", Preset: provider.RemoteMagpiePreset,
+					if err := provider.Save(provider.Provider{ID: "office", Name: "Office",
 						Chat: "https://office.test/v1", Key: "key", Models: []string{"grok-imagine-video"}}); err != nil {
 						t.Fatal(err)
 					}
@@ -372,7 +368,7 @@ func TestGrokVideoPollRedacted(t *testing.T) {
 
 func TestRemoteVideoPollRedacted(t *testing.T) {
 	fresh(t)
-	if err := provider.Save(provider.Provider{ID: "office", Name: "Office", Preset: provider.RemoteMagpiePreset,
+	if err := provider.Save(provider.Provider{ID: "office", Name: "Office",
 		Chat: "https://office.test/v1", Key: "key", Models: []string{"grok-imagine-video"}}); err != nil {
 		t.Fatal(err)
 	}

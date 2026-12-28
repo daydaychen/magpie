@@ -12,7 +12,6 @@ import (
 	"github.com/yetone/magpie/internal/access"
 	"github.com/yetone/magpie/internal/catalog"
 	"github.com/yetone/magpie/internal/provider"
-	"github.com/yetone/magpie/internal/settings"
 )
 
 // listedBefore is keyAllowed as it was before #1762, every group read
@@ -221,11 +220,7 @@ func BenchmarkHeldKeyListsModels(b *testing.B) {
 			b.Fatal(err)
 		}
 	}
-	s := settings.Load()
-	s.LAN = true
-	if err := settings.Save(s); err != nil {
-		b.Fatal(err)
-	}
+	b.Setenv("MAGPIE_ADDR", "0.0.0.0:3425")
 	var secrets []string
 	for _, name := range []string{"Models", "Accounts", "Free"} {
 		secret, err := access.Update("add-key", access.Change{Name: name})

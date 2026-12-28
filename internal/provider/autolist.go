@@ -99,8 +99,6 @@ func (p Provider) RefreshSchedule() string {
 	}
 	if strings.TrimSpace(p.RefreshEvery) == "" {
 		switch {
-		case p.IsRemoteMagpie():
-			return RemoteMagpieEvery
 		case p.followsByRule():
 			return LiveFilterEvery
 		case p.openCodeCatalog() != "":
@@ -160,7 +158,7 @@ func SetRefreshEvery(id, every string) error {
 	p.RefreshEvery = ""
 	if d > 0 {
 		p.RefreshEvery = strings.ToLower(strings.TrimSpace(every))
-	} else if p.IsRemoteMagpie() || p.followsByRule() || p.openCodeCatalog() != "" {
+	} else if p.followsByRule() || p.openCodeCatalog() != "" {
 		// kept as said: none set is RemoteMagpieEvery for a Remote magpie,
 		// LiveFilterEvery under Free only or Best in family,
 		// OpenCodeListEvery at OpenCode Go or Zen

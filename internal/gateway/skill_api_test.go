@@ -359,7 +359,7 @@ func TestMagpieAPISkillMatchesTheHandlers(t *testing.T) {
 		// a held key is refused the quotas, with the code the skill names,
 		// and told its own limit
 		code, out := do("GET", lan, "/v1/magpie/quotas?kept=1", "", "Authorization", "Bearer "+secrets[1])
-		if code != 403 || field(out, "error", "code") != provider.KeyHeldCode || !strings.Contains(doc, "`error.code` `"+provider.KeyHeldCode+"`") {
+		if code != 403 || field(out, "error", "code") != "gateway_key_held" || !strings.Contains(doc, "`error.code` `"+"gateway_key_held"+"`") {
 			t.Errorf("a held key: %d %v", code, out)
 		}
 		if code, out := do("GET", lan, "/v1/magpie/limit", "", "Authorization", "Bearer "+secrets[1]); code != 200 || !strings.Contains(doc, "`GET /v1/magpie/limit`") {

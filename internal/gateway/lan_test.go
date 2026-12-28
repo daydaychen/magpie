@@ -12,7 +12,6 @@ import (
 
 	"github.com/yetone/magpie/internal/access"
 	"github.com/yetone/magpie/internal/provider"
-	"github.com/yetone/magpie/internal/settings"
 )
 
 // Sharing gates remote access; each authorized remote call carries the same
@@ -48,11 +47,7 @@ func TestLANGuard(t *testing.T) {
 	if c := call("127.0.0.1:5000", "Authorization", "Bearer anything"); c != 200 {
 		t.Fatal("loopback", c)
 	}
-	s := settings.Load()
-	s.LAN = true
-	if err := settings.Save(s); err != nil {
-		t.Fatal(err)
-	}
+	t.Setenv("MAGPIE_ADDR", "0.0.0.0:3425")
 	if addr := listenAddr(); addr != "0.0.0.0:"+Port() {
 		t.Fatal(addr)
 	}
@@ -76,10 +71,8 @@ func TestLANGuard(t *testing.T) {
 	if c := call("192.168.1.9:5000", "x-api-key", secret); c != http.StatusUnauthorized {
 		t.Fatal("removed key", c)
 	}
-	s.LAN = false
-	settings.Save(s)
-	// MAGPIE_ADDR on the network, not shared (the Docker image): another
-	// machine, a container's host among them, needs an enabled key too
+	// MAGPIE_ADDR on the network (the Docker image): another machine, a
+	// container's host among them, needs an enabled key too
 	t.Setenv("MAGPIE_ADDR", "0.0.0.0:3499")
 	for _, hdr := range [][]string{nil, {"Authorization", "Bearer magpie"}, {"x-api-key", "wrong"}} {
 		for _, from := range []string{"192.168.1.9:5000", "172.17.0.1:40312", "[fd00::1]:5000"} {
@@ -439,9 +432,6 @@ func TestNetworkGatewayGuardsEveryRoute(t *testing.T) {
 	fresh(t)
 	t.Setenv("MAGPIE_ADDR", "0.0.0.0:3425")
 	t.Setenv("MAGPIE_TRUST_PROXY", "")
-	if err := settings.Save(settings.Settings{LAN: false}); err != nil {
-		t.Fatal(err)
-	}
 	h := lanGuard(New().Handler())
 	// a Claude subscription run is live: its callback token lets in its
 	// own callback alone (TestOnlyALiveRunsCallbackSkipsTheKey)
@@ -453,8 +443,6 @@ func TestNetworkGatewayGuardsEveryRoute(t *testing.T) {
 		{"GET", "/muse-code/models"}, {"GET", "/api/hello"},
 		{"GET", "/api/version"}, {"GET", "/api/tags"}, {"POST", "/api/show"},
 		{"GET", "/v1/magpie/quotas"}, {"GET", "/v1/magpie/quotas/history"}, {"GET", AccountsPath},
-		{"GET", provider.RemoteCardsPath}, {"POST", provider.RemoteRefreshPath}, {"GET", provider.RemoteAgentModelsPath},
-		{"POST", provider.RemoteCodexResetPath + "?user=me@example.com"},
 		{"GET", "/v1/magpie/route?session=s"}, {"GET", "/v1/magpie/concurrency"}, {"GET", "/v1/magpie/limit"},
 		{"POST", "/v1/chat/completions"}, {"POST", "/chat/completions"},
 		{"POST", "/v1/responses"}, {"POST", "/responses"}, {"GET", "/v1/responses"}, {"GET", "/responses"},
@@ -498,7 +486,6 @@ func TestNetworkGatewayGuardsEveryRoute(t *testing.T) {
 	}
 	// a gateway key gets past the guard; loopback still takes any token
 	_, secrets := newCaller(t, "Host")
-	settings.Save(settings.Settings{LAN: false}) // newCaller shares magpie
 	if c, b := call("GET", "/v1/models", "172.17.0.1:40312", "Authorization", "Bearer "+secrets[0]); c != 200 {
 		t.Fatal("with the key:", c, b)
 	}
@@ -507,16 +494,6 @@ func TestNetworkGatewayGuardsEveryRoute(t *testing.T) {
 	}
 	if c, b := call("GET", "/v1/models", "127.0.0.1:5000", "Authorization", "Bearer magpie"); c != 200 {
 		t.Fatal("loopback:", c, b)
-	}
-	// the agents' models, to a magpie with this one as its provider
-	was := SharedAgentModels
-	SharedAgentModels = func() ([]byte, error) { return []byte(`{"agents":{"claude":{"model":"group/smart"}}}`), nil }
-	t.Cleanup(func() { SharedAgentModels = was })
-	if c, b := call("GET", provider.RemoteAgentModelsPath, "127.0.0.1:5000"); c != 200 || !strings.Contains(b, "group/smart") {
-		t.Fatal("agent models on loopback:", c, b)
-	}
-	if c, b := call("GET", provider.RemoteAgentModelsPath, "172.17.0.1:40312", "x-api-key", secrets[0]); c != 200 {
-		t.Fatal("agent models with the key:", c, b)
 	}
 }
 

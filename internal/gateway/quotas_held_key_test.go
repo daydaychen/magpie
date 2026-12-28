@@ -73,8 +73,6 @@ func TestHeldKeyToldNoAccounts(t *testing.T) {
 		{"GET", "/v1/magpie/quotas"},
 		{"GET", "/v1/magpie/quotas/history"},
 		{"GET", AccountsPath},
-		{"GET", provider.RemoteCardsPath},
-		{"POST", provider.RemoteRefreshPath},
 		{"GET", "/v1/magpie/concurrency"},
 	}
 	route := func(from, secret, session string) any {
@@ -97,7 +95,7 @@ func TestHeldKeyToldNoAccounts(t *testing.T) {
 					}
 					continue
 				}
-				if c != http.StatusForbidden || !strings.Contains(b, provider.KeyHeldCode) || strings.Contains(b, "upstream") {
+				if c != http.StatusForbidden || !strings.Contains(b, "gateway_key_held") || strings.Contains(b, "upstream") {
 					t.Errorf("%s from %s: %s %s: %d %s", name, from, x.method, x.path, c, b)
 				}
 			}
@@ -116,7 +114,7 @@ func TestHeldKeyToldNoAccounts(t *testing.T) {
 			c, b := do("GET", "/v1/magpie/trace", from, s)
 			if want := i == 0 && from == "127.0.0.1:5000"; want != (c == 200) {
 				t.Errorf("%s from %s: the trace: %d %s", name, from, c, b)
-			} else if i > 0 && from == "127.0.0.1:5000" && !strings.Contains(b, provider.KeyHeldCode) {
+			} else if i > 0 && from == "127.0.0.1:5000" && !strings.Contains(b, "gateway_key_held") {
 				t.Errorf("%s from %s: the trace refused without saying the key is held: %d %s", name, from, c, b)
 			}
 		}

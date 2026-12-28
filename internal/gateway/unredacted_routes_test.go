@@ -1,11 +1,7 @@
 package gateway
 
 import (
-	"bytes"
 	"encoding/json"
-	"io"
-	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -149,52 +145,5 @@ func TestUnredactedProviderArkNativeWhole(t *testing.T) {
 				t.Fatalf("sent whole %v, want %v: %s", whole, c.whole, seen)
 			}
 		})
-	}
-}
-
-// Another magpie set to go unmasked is sent the request as written, told
-// nothing was masked (no MaskedAsHeader), so it masks by its own settings:
-// its vendor is still sent the word masked, and only once.
-func TestUnredactedRemoteMagpieMasksOnItsOwnSide(t *testing.T) {
-	remote, seen, masked := maskOnceSetup(t)
-	setUnredacted(t, "office", true)
-	// what the other magpie is sent, on its way there
-	var hopHeader, hopBody string
-	tap := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		b, _ := io.ReadAll(r.Body)
-		hopHeader, hopBody = r.Header.Get(MaskedAsHeader), string(b)
-		req, _ := http.NewRequest(r.Method, remote.URL+r.URL.RequestURI(), bytes.NewReader(b))
-		req.Header = r.Header.Clone()
-		res, err := http.DefaultClient.Do(req)
-		if err != nil {
-			w.WriteHeader(502)
-			return
-		}
-		defer res.Body.Close()
-		for k, v := range res.Header {
-			w.Header()[k] = v
-		}
-		w.WriteHeader(res.StatusCode)
-		io.Copy(w, res.Body)
-	}))
-	t.Cleanup(tap.Close)
-	office, _ := provider.Find("office")
-	office.Chat = tap.URL + "/v1"
-	if err := provider.Save(*office); err != nil {
-		t.Fatal(err)
-	}
-	code, reply := postAs(t, New(), "", maskOnceBody)
-	if code != 200 || !strings.Contains(reply, "done") {
-		t.Fatalf("%d %s", code, reply)
-	}
-	if !strings.Contains(hopBody, unmaskWord) || hopHeader != "" {
-		t.Fatalf("the other magpie was sent %q with %s %q, want the word as written and no header", hopBody, MaskedAsHeader, hopHeader)
-	}
-	body, _ := seen()
-	if strings.Contains(body, unmaskWord) {
-		t.Fatalf("the other magpie's vendor was sent the word unmasked: %s", body)
-	}
-	if n := masked.Load(); n != 1 {
-		t.Errorf("masked %d times, want once (on the other magpie)", n)
 	}
 }

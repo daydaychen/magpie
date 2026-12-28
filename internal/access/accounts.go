@@ -60,36 +60,17 @@ func CleanAccounts(in []string) ([]string, error) {
 		if len(a) > 300 {
 			return nil, errors.New("A key's account is at most 300 characters")
 		}
-		// a Remote magpie's own account, "<remote>/<its provider>/<id>"
-		// (equinox0253 on Discord): resolved against what the remote
-		// lists, the mark before its id
-		var kept string
-		if rpid, rref, remote := strings.Cut(ref, "/"); remote {
-			rref, excl := strings.CutPrefix(strings.TrimSpace(rref), ExcludeMark)
-			if rpid = strings.TrimSpace(rpid); rpid == "" || strings.TrimSpace(rref) == "" || strings.Contains(rref, "/") {
-				return nil, errors.New("A Remote magpie's account is <remote>/<provider>/<account>, like office/codex/me@example.com: " + a)
-			}
-			var err error
-			if kept, err = provider.ResolveRemoteAccount(pid, rpid, strings.TrimSpace(rref)); err != nil {
-				return nil, err
-			}
-			if excl {
-				p, r := cutEntry(kept)
-				kept = p + "/" + ExcludeMark + r
-			}
-		} else {
-			ref, excl := strings.CutPrefix(ref, ExcludeMark)
-			if ref = strings.TrimSpace(ref); ref == "" {
-				return nil, errors.New("A key's account is <provider>/<account> or <provider>/<key id>, like codex/me@example.com: " + a)
-			}
-			var err error
-			if kept, err = provider.ResolveAccount(pid, ref); err != nil {
-				return nil, err
-			}
-			if excl {
-				p, r, _ := strings.Cut(kept, "/")
-				kept = p + "/" + ExcludeMark + r
-			}
+		ref, excl := strings.CutPrefix(ref, ExcludeMark)
+		if ref = strings.TrimSpace(ref); ref == "" {
+			return nil, errors.New("A key's account is <provider>/<account> or <provider>/<key id>, like codex/me@example.com: " + a)
+		}
+		kept, err := provider.ResolveAccount(pid, ref)
+		if err != nil {
+			return nil, err
+		}
+		if excl {
+			p, r, _ := strings.Cut(kept, "/")
+			kept = p + "/" + ExcludeMark + r
 		}
 		if !slices.ContainsFunc(cleaned, func(o string) bool { return strings.EqualFold(o, kept) }) {
 			cleaned = append(cleaned, kept)

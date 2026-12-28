@@ -87,10 +87,8 @@ export function onRequest(body, ctx) {
 		reason string
 	}{
 		{"an agent here, by its token", map[string]string{"Authorization": "Bearer " + TokenFor("alma")}, 200, `{"agent":"alma","caller":{"agent":"alma","name":"Alma","via":[]}}`, ""},
-		{"an agent passed on through two magpies", map[string]string{"User-Agent": "magpie/0.1.0", AgentHeader: "alma", ViaHeader: "MacBook-Pro", ViaChainHeader: "MacBook-Pro,office-mini", HopsHeader: "2"}, 200, `{"agent":"magpie","caller":{"agent":"alma","name":"Alma","via":["MacBook-Pro","office-mini"]}}`, ""},
 		{"an agent turned away here", map[string]string{"User-Agent": "pi/0.9"}, 403, "", "no Pi Agent via []"},
-		{"an agent turned away through two magpies", map[string]string{"User-Agent": "magpie/0.1.0", AgentHeader: "pi", ViaHeader: "MacBook-Pro", ViaChainHeader: "MacBook-Pro,office-mini", HopsHeader: "2"}, 403, "", "no Pi Agent via [MacBook-Pro>office-mini]"},
-		{"a client's own caller headers, not a magpie", map[string]string{"User-Agent": "pi/0.9", AgentHeader: "alma", ViaHeader: "elsewhere", provider.CallerAgentHeader: "alma"}, 403, "", "no Pi Agent via []"},
+		{"a client's own caller headers, not a magpie", map[string]string{"User-Agent": "pi/0.9", provider.CallerAgentHeader: "alma"}, 403, "", "no Pi Agent via []"},
 	} {
 		mu.Lock()
 		got = nil

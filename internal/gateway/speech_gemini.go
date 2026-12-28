@@ -56,7 +56,7 @@ type vendorAsk struct {
 // puts the request in its vendor's shape itself, and a relay with an
 // OpenAI-style API of its own is asked there.
 func geminiSpeechBase(p provider.Provider, model string) string {
-	if p.IsPlugin() || p.IsRemoteMagpie() || p.Account != nil || catalog.ServesOf(model) != catalog.ServesSpeech || !strings.Contains(strings.ToLower(model), "gemini") {
+	if p.IsPlugin() || p.Account != nil || catalog.ServesOf(model) != catalog.ServesSpeech || !strings.Contains(strings.ToLower(model), "gemini") {
 		return ""
 	}
 	switch {

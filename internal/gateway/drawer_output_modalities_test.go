@@ -7,7 +7,6 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/yetone/magpie/internal/provider"
 )
 
 func TestDrawerObjectsAdvertiseImageOutputModalities(t *testing.T) {
@@ -15,7 +14,6 @@ func TestDrawerObjectsAdvertiseImageOutputModalities(t *testing.T) {
 	drawingRelay(t, "drawers", "image")
 
 	req := httptest.NewRequest(http.MethodGet, "/v1/models", nil)
-	req.Header.Set(provider.DrawersHeader, "1")
 	res := httptest.NewRecorder()
 	New().Handler().ServeHTTP(res, req)
 	var list struct {

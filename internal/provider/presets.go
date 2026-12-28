@@ -931,15 +931,6 @@ var presets = []PresetDef{
 		Chat: "http://localhost:9931/v1", Anthropic: "http://localhost:9931",
 		Decide: "http://localhost:9931/v1",
 		Note:   "local server, port 9931 by default", Website: "https://github.com/ggml-org/llama.cpp"},
-
-	// another computer's magpie, shared on its network (remote_magpie.go):
-	// its providers, routing groups and usage stay there, each request
-	// goes on in the API the agent spoke
-	{ID: RemoteMagpiePreset, Name: "Remote magpie", Icon: "magpie", Kind: KindRemote,
-		Note:           "another computer's magpie, shared on its network",
-		Endpoint:       "http://192.168.1.20:3425",
-		EndpointHint:   "The address and API key the other computer's magpie shows in Settings › Network and sharing, under Share on local network. Its models and routing groups are listed here; each request goes on in the API the agent spoke.",
-		EndpointNeeded: "The other magpie's address is needed"},
 }
 
 func bedrockChat(region string) string {

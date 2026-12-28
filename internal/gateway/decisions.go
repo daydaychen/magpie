@@ -100,7 +100,7 @@ func canDecide(p provider.Provider) bool {
 	if p.IsPlugin() {
 		return false
 	}
-	if p.IsRemoteMagpie() || p.IsAzure() {
+	if p.IsAzure() {
 		return true
 	}
 	base := p.Base(provider.Chat)
@@ -121,5 +121,5 @@ func servesDecision(p provider.Provider, model string) bool {
 	if !offChatList(p, model) {
 		return true
 	}
-	return slices.Contains(decisionModels, model) && !p.IsAzure() && !p.IsRemoteMagpie()
+	return slices.Contains(decisionModels, model) && !p.IsAzure()
 }

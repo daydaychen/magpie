@@ -293,7 +293,7 @@ func TestCLIProxyManagementReadOnlyKey(t *testing.T) {
 	// a key held to a budget is told no quotas, unless its owner lets
 	// it, and then only those of what it may use (none here: no
 	// provider of these is in the catalog)
-	if code, body := c.do("GET", "/v0/management/auth-files", mgmtLAN, mgmtGW, "", secrets[2], ""); code != http.StatusForbidden || !strings.Contains(body, provider.KeyHeldCode) {
+	if code, body := c.do("GET", "/v0/management/auth-files", mgmtLAN, mgmtGW, "", secrets[2], ""); code != http.StatusForbidden || !strings.Contains(body, "gateway_key_held") {
 		t.Fatalf("held key: %d %s", code, body)
 	}
 	if code, body := c.do("GET", "/v0/management/auth-files", mgmtLAN, mgmtGW, "", secrets[3], ""); code != 200 || strings.Contains(body, "example.com") {

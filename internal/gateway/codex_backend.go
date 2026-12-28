@@ -2775,7 +2775,7 @@ func keepCodexListAuth(r *http.Request, identified bool) *http.Request {
 		auth = ""
 	} else {
 		token := strings.TrimSpace(a[7:])
-		if token == "" || token == Token || strings.HasPrefix(token, Token+"-") || access.Named(token) || access.Default(token) {
+		if token == "" || token == Token || strings.HasPrefix(token, Token+"-") || access.Named(token) {
 			auth = ""
 		}
 	}
@@ -4104,7 +4104,6 @@ func forVendor(p provider.Provider, body []byte, compaction bool) []byte {
 func keepsAccessPrograms(p provider.Provider, in http.Header) bool {
 	return p.Account != nil && p.Account.Agent == "codex" ||
 		strings.HasSuffix(p.VendorHost(), "openai.com") ||
-		p.IsRemoteMagpie() ||
 		p.CodexAsSent && p.Account == nil && fromCodex(in)
 }
 

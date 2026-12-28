@@ -360,15 +360,6 @@ type Settings struct {
 	// (provider.SkipsRedaction, the gateway's unredactedRoute), judged on
 	// each request; one that isn't now is as unset, masked.
 	RedactRouteTo string `json:"redactRouteTo,omitempty"`
-	// LAN shares the gateway on the local network; remote callers must use
-	// named caller keys. LANKey is retained for older Magpie versions.
-	// LAN is this computer's own (KeepOwn; Lullaby on Discord: sharing
-	// turned on at home came on at work too). LANKey and LANKeyID name the
-	// default key, which rides the synced gateway-key store, so they follow
-	// the folder: turned on on another computer, sharing there takes up the
-	// same key.
-	LAN    bool   `json:"lan,omitempty"`
-	LANKey string `json:"lanKey,omitempty"`
 	// CORSOrigins are the web pages (scheme://host[:port]) and browser
 	// extensions (chrome-extension://<id>, moz-extension://<uuid>,
 	// safari-web-extension://<uuid>) whose scripts may call the gateway
@@ -438,8 +429,6 @@ type Settings struct {
 	// Port is the gateway's port on this computer, 0 for DefaultPort.
 	// MAGPIE_ADDR, where it is set, comes first (GatewayAddr).
 	Port int `json:"port,omitempty"`
-	// LANKeyID remembers the default named key created when sharing is enabled.
-	LANKeyID string `json:"lanKeyId,omitempty"`
 	// HideRequestText is Settings › Privacy's Show request content turned
 	// off (llxth1 on X): the gateway keeps no request's text or bodies in
 	// memory, and the Routing and Gateway pages show none
@@ -2344,7 +2333,7 @@ func (s *Settings) KeepOwn(cur Settings) {
 	s.NoWSLAgents = cur.NoWSLAgents
 	s.QuotaReads = cur.QuotaReads
 	s.NoAccountDiscovery = cur.NoAccountDiscovery
-	s.LAN, s.AllowIPs, s.MTLS, s.HTTPS = cur.LAN, cur.AllowIPs, cur.MTLS, cur.HTTPS
+	s.AllowIPs, s.MTLS, s.HTTPS = cur.AllowIPs, cur.MTLS, cur.HTTPS
 	s.DesktopGateway = cur.DesktopGateway // an address of this computer
 	s.RouterNote, s.RouterAllTools, s.RouterNoCode = cur.RouterNote, cur.RouterAllTools, cur.RouterNoCode
 	s.MCPTelemetry = cur.MCPTelemetry

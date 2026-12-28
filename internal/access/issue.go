@@ -12,7 +12,6 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/yetone/magpie/internal/settings"
 )
 
 // Short-lived keys (xazaj on X, moving off an enterprise LLM gateway: an
@@ -251,15 +250,6 @@ func Check(secret string) (Identity, error) {
 	}
 	i := slices.IndexFunc(keys, func(k Key) bool { return subtle.ConstantTimeCompare([]byte(secret), []byte(k.Secret)) == 1 })
 	if i < 0 {
-		s := settings.Load()
-		// A read-only config directory may prevent the first store write. Never
-		// fall back after either durable marker exists, or to a revoked mirror.
-		if s.LAN && s.LANKeyID == "" && s.LANKey != "" && !strings.HasPrefix(s.LANKey, revokedLANPrefix) && !slices.ContainsFunc(keys, func(k Key) bool { return k.LAN }) && subtle.ConstantTimeCompare([]byte(secret), []byte(s.LANKey)) == 1 {
-			k := legacyLANKey(s.LANKey)
-			// sum as Check gives the same key once migrated, so the
-			// caller's identity is one before and after
-			return Identity{KeyID: k.ID, KeyName: k.Name, Default: true, sum: sha256.Sum256([]byte(k.Secret))}, nil
-		}
 		return Identity{}, errUnknown
 	}
 	k := keys[i]
@@ -324,9 +314,6 @@ func ScopeBrowser(id string) error {
 		return ErrNoKey
 	}
 	k := &keys[i]
-	if k.LAN || k.ID == settings.Shared().LANKeyID {
-		return errors.New("The sharing key is given to magpie's own agents, so it can't be held to Magpie Browser")
-	}
 	if k.Browser && k.ReadOnly && !k.Issues {
 		return nil
 	}
@@ -354,12 +341,6 @@ func identityOf(k Key, keys []Key, now time.Time) (Identity, error) {
 	}
 	k.Accounts = accounts
 	who := Identity{KeyID: k.ID, KeyName: k.Name, Limit: k.Limit, More: k.More, Models: HeldModels(k.Models, k.Accounts), Aliases: k.Aliases, AccountModels: len(k.Models) == 0 && picksAccounts(k.Accounts), Accounts: k.Accounts, MCP: k.MCP, Quotas: k.Quotas, ReadOnly: k.ReadOnly, Browser: k.Browser, Admin: adminOf(k), Memory: memoryOf(k), Expires: k.Expires, Issues: k.Issues && k.Issuer == "" && !k.Browser, MaxConcurrency: k.MaxConcurrency, MaxSessions: k.MaxSessions, ServiceTier: k.ServiceTier, Redact: k.Redact, Routing: k.Routing}
-	// the default key as Default tells it: marked LAN, or the id the
-	// settings name (settings read only for an unmarked key)
-	who.Default = k.LAN || (k.ID != "" && settings.Shared().LANKeyID == k.ID)
-	if who.Default {
-		who.Admin, who.Memory = "", false
-	}
 	if k.Issuer == "" {
 		return who, nil
 	}

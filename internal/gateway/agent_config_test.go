@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/yetone/magpie/internal/access"
-	"github.com/yetone/magpie/internal/settings"
 )
 
 // TestAgentConfigGuards holds AgentConfigPath (#7002) to a script with a
@@ -114,11 +113,6 @@ func TestAgentConfigGuards(t *testing.T) {
 		}
 	})
 	t.Run("not shared", func(t *testing.T) {
-		s := settings.Load()
-		s.LAN = false
-		if err := settings.Save(s); err != nil {
-			t.Fatal(err)
-		}
 		n := len(got)
 		refused(t, call(lan, "", plain, nil), 403, "from the network while magpie isn't shared")
 		if len(got) != n {

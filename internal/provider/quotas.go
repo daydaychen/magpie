@@ -54,24 +54,11 @@ func Allotted(ctx context.Context) []SubscriptionQuota {
 func quotas(ctx context.Context) (subs, plans, balances []SubscriptionQuota) {
 	b := make(chan []SubscriptionQuota, 1)
 	p := make(chan []SubscriptionQuota, 1)
-	r := make(chan []SubscriptionQuota, 1)
 	go func() { b <- KeyBalances(ctx) }()
 	go func() { p <- PlanQuotas(ctx) }()
-	go func() { r <- RemoteCards(ctx) }()
 	plans, subs = seatCards(<-p, SubscriptionUsage(ctx))
 	subs, balances = WithImageLane(withAccountNames(subs), time.Now()), withKeyNames(<-b)
 	plans = withKeyNames(plans)
-	// a remote magpie's cards, each after this computer's of its kind
-	for _, q := range <-r {
-		switch q.Kind {
-		case "plan":
-			plans = append(plans, q)
-		case "balance":
-			balances = append(balances, q)
-		default:
-			subs = append(subs, q)
-		}
-	}
 	return subs, plans, balances
 }
 

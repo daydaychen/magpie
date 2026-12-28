@@ -488,8 +488,6 @@ func modelPrice(args []string) error {
 			st := settings.Load()
 			if _, same := provider.SamePriceIn(st, p.ID, model); same && !listed && !made {
 				from = "the maker's price of " + st.ModelSameAs[p.ID+"/"+model] + " on models.dev, which you said it is the same as"
-			} else if p.RemotePriced(model) {
-				from = "what the other magpie counts it at"
 			} else if c := p.EndpointCatalog(); c != "" {
 				from = "what models.dev's " + c + " lists at its endpoint, else its maker's"
 			}

@@ -39,9 +39,7 @@ func TestKeyLimitSaysFull(t *testing.T) {
 			t.Fatal(c.action, err)
 		}
 	}
-	if err := access.ConfigureLAN(true, false); err != nil { // shared, as a hub is
-		t.Fatal(err)
-	}
+	t.Setenv("MAGPIE_ADDR", "0.0.0.0:3425")
 	h := lanGuard(New().Handler())
 	issued := issuedFrom(t, keysCall(h, "POST", KeysPath, fromThere, secrets[7], `{"ttl":"1h"}`))
 
@@ -59,7 +57,6 @@ func TestKeyLimitSaysFull(t *testing.T) {
 		{"a key held to nothing, from another machine", fromThere, secrets[0]},
 		{"a key held to nothing, from this computer", fromHere, secrets[0]},
 		{"this computer with no key", fromHere, ""},
-		{"the sharing key", fromThere, access.LANSecret()},
 		{"a key that issues keys", fromThere, secrets[7]},
 	} {
 		if ok, code, body := full(c.from, c.secret); code != http.StatusOK || !ok {

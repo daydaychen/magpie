@@ -27,7 +27,6 @@ import (
 	"github.com/yetone/magpie/internal/gui"
 	"github.com/yetone/magpie/internal/plugin"
 	"github.com/yetone/magpie/internal/provider"
-	"github.com/yetone/magpie/internal/settings"
 )
 
 var amber = lipgloss.NewStyle().Foreground(lipgloss.AdaptiveColor{Light: "#B45309", Dark: "#F2B544"})
@@ -1077,8 +1076,6 @@ func announce(id string) error {
 		// the URLs asked and what they said; the base stays as given
 		fmt.Println(amber.Render("!"), muted.Render(err.Error()))
 	}
-	if saved.IsRemoteMagpie() {
-	}
 	n := len(saved.Exposed())
 	if saved.DecideOnly() {
 		fmt.Println("  it routes groups: magpie group set <id> effort=auto classifier="+saved.ID+"/"+saved.Jev(),
@@ -1515,27 +1512,6 @@ func applyPairs(p *provider.Provider, pairs []string) error {
 				p.Flex = false
 			default:
 				return fmt.Errorf("flex=on|off, not %q", v)
-			}
-		case "addresses":
-			// a Remote magpie's other addresses (Provider.Addresses,
-			// evjohnicu on X); empty clears them
-			if !p.IsRemoteMagpie() {
-				return fmt.Errorf("addresses are a Remote magpie's; %s is not one", p.ID)
-			}
-			p.Addresses = strings.FieldsFunc(v, func(r rune) bool { return r == ',' || r == ' ' || r == '\n' })
-		case "upstream-providers":
-			// on: a Remote magpie's models named by the provider serving
-			// each there (Provider.UpstreamProviders, lcc580 on X)
-			if !p.IsRemoteMagpie() {
-				return fmt.Errorf("upstream-providers is a Remote magpie's; %s is not one", p.ID)
-			}
-			switch strings.ToLower(v) {
-			case "on", "yes":
-				p.UpstreamProviders = true
-			case "off", "no", "default":
-				p.UpstreamProviders = false
-			default:
-				return fmt.Errorf("upstream-providers=on|off, not %q", v)
 			}
 		case "prompt":
 			// as-written: Antigravity's subscription is sent the system
@@ -2052,9 +2028,8 @@ func refreshLive(ctx context.Context) {
 }
 
 // keyNote says who the gateway takes any key from: this machine (in a
-// container, the container) alone. Shared from Settings, or put on the
-// network by MAGPIE_ADDR (a server, a Docker image), it takes others with
-// an enabled gateway key.
+// container, the container) alone. Put on the network by MAGPIE_ADDR (a
+// server, a Docker image), it takes others with an enabled gateway key.
 func keyNote() string {
 	// pinned to one network address, the gateway hears this machine from
 	// that address too, never from loopback, so the token printed beside
@@ -2062,7 +2037,7 @@ func keyNote() string {
 	if u, err := url.Parse(gateway.URL()); err == nil && gateway.OnNetwork() && !net.ParseIP(u.Hostname()).IsLoopback() {
 		return "(not taken here: it listens on " + u.Hostname() + " alone, so this machine needs an enabled gateway key too — magpie gateway-key add <name>)"
 	}
-	if settings.Shared().LAN || gateway.OnNetwork() {
+	if gateway.OnNetwork() {
 		if gateway.InContainer() {
 			return "(anything works inside the container; from its host and other machines, an enabled gateway key — magpie gateway-key add <name>)"
 		}
@@ -2093,10 +2068,10 @@ func containerLine() string {
 	return ""
 }
 
-// shareLines are where other machines reach the gateway while it is shared
-// from Settings, for the banner.
+// shareLines are where other machines reach the gateway while it listens
+// on the network, for the banner.
 func shareLines() []string {
-	if s := settings.Load(); !s.LAN || s.LANKey == "" {
+	if !gateway.OnNetwork() {
 		return nil
 	}
 	var out []string
@@ -2170,12 +2145,6 @@ func serve() error {
 		gateway.SetForceRestarter(follow.answerNow)
 		go follow.run(ctx)
 	}
-	// another magpie using this one updated (serve_update.go), and this
-	// one's own Remote magpies follow it
-	gateway.SetUpdater(serveUpdateAsked(follow))
-	go provider.KeepRemotesUpdated(ctx, version)
-	// the models a Remote magpie's agents are on, as the app follows them
-	go agent.KeepFollowingRemote(ctx, 30*time.Second)
 	// and the skills and prompts of a Remote magpie whose Library is
 	// used here, as the app's KeepLinked reads them (frankittee)
 	// memory kept as the app's backend keeps it: conversations read and

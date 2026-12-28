@@ -111,14 +111,6 @@ func listedFast(p Provider, model string) bool {
 		_, ok = pluginModel(pp, own+"-fast")
 		return ok
 	}
-	if p.IsRemoteMagpie() {
-		// another magpie's model it offers its own Codex Fast on (its
-		// list's service_tiers, #1234): a pick sent fast here goes on to
-		// it with service_tier "priority", which it sends its vendor as
-		// its own Codex's turn would be (littlekk88 on Discord: the
-		// picker had no Fast for a remote magpie's model)
-		return slices.Contains(RemoteTiers(p, model), "priority")
-	}
 	if p.Account != nil {
 		switch p.Account.Agent {
 		case "codex":
@@ -150,19 +142,6 @@ func listedFast(p Provider, model string) bool {
 	return OwnFast(p, model)
 }
 
-// RemoteTiers are the service tiers another magpie's list says it offers
-// on model (#1234), nil for a provider that isn't one.
-func RemoteTiers(p Provider, model string) []string {
-	if !p.IsRemoteMagpie() {
-		return nil
-	}
-	for _, m := range p.liveByID(model) {
-		if len(m.Tiers) > 0 {
-			return m.Tiers
-		}
-	}
-	return nil
-}
 
 // OwnFast reports whether model has a fast mode only as the user's own
 // provider may serve it (#1615): a GPT model on a provider they added by

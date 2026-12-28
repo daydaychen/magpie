@@ -5,7 +5,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/yetone/magpie/internal/settings"
 )
 
 // young02036 on Discord: a gateway key gets a cap on its requests in
@@ -61,22 +60,11 @@ func TestKeyConcurrency(t *testing.T) {
 		t.Fatal("0 left a cap:", who.MaxConcurrency)
 	}
 
-	// the sharing key takes a cap without its settings mirror being
-	// written again
-	s := settings.Load()
-	s.LANKeyID = id
-	s.LANKey = secret
-	if err := settings.Save(s); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := Update("concurrency-key", Change{Key: id, MaxConcurrency: 2}); err != nil {
 		t.Fatal(err)
 	}
-	if got := settings.Load(); got.LANKey != secret || got.LANKeyID != id {
-		t.Fatal("the mirror was rewritten:", got.LANKeyID)
-	}
-	if who, _ := Authenticate(secret); who.MaxConcurrency != 2 || !who.Default {
-		t.Fatal("the sharing key:", who.MaxConcurrency, who.Default)
+	if who, _ := Authenticate(secret); who.MaxConcurrency != 2 {
+		t.Fatal("the key:", who.MaxConcurrency)
 	}
 }
 

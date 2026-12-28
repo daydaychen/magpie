@@ -145,7 +145,7 @@ func TestSharedCallerMaskedOnEveryRoute(t *testing.T) {
 	fresh(t)
 	v := newSharedVendor(t)
 	_, secrets := newCaller(t, "Mem")
-	if err := settings.Save(settings.Settings{Redact: true, RedactWords: []string{"acmecorp"}, LAN: true}); err != nil {
+	if err := settings.Save(settings.Settings{Redact: true, RedactWords: []string{"acmecorp"}}); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { settings.Save(settings.Settings{}) })

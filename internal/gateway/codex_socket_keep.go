@@ -58,6 +58,10 @@ var (
 // codexKeepMax is how many sockets are kept at most.
 const codexKeepMax = 32
 
+// itemSum is one item's hash, as the socket compares the items of a turn
+// with its last one's.
+type itemSum [sha256.Size]byte
+
 var (
 	codexKeepMu   sync.Mutex
 	codexKeepPool = map[string]*codexKept{}

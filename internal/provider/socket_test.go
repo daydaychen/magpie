@@ -118,7 +118,6 @@ func TestSocketByDefaultOnOpenAI(t *testing.T) {
 	for _, p := range []Provider{
 		{ID: "plain", Key: "k", Responses: "http://relay.example/v1"},
 		{ID: "acct", Responses: "https://api.openai.com/v1", Account: &Account{}},
-		{ID: "remote", Key: "k", Responses: "https://magpie.example/v1", Preset: RemoteMagpiePreset},
 	} {
 		if p.SocketMode() != "" || p.SocketByDefault() {
 			t.Errorf("%s: %q by default, want HTTP alone", p.ID, p.SocketMode())

@@ -361,27 +361,6 @@ type SubscriptionQuota struct {
 	// by the key's name now (KeyShownOf), a rename before the next read
 	// too (quentin_hsu on X). "" on any other card.
 	Key string `json:"key,omitempty"`
-	// GatewayKey is set on the card of a gateway key a remote magpie gave
-	// this computer (#1547, remote_key_limits.go): the limit that magpie
-	// holds the key to, beside the windows that show it.
-	GatewayKey *GatewayKeyLimit `json:"gatewayKey,omitempty"`
-	// Routing is, on a card told another magpie (RemoteCardsPath), what
-	// routing reads of each window that its json leaves out (Span, Model)
-	// or an older magpie's did (Aside), in
-	// the windows' order: that magpie weighs its Remote magpie by the card
-	// (RemoteAllowance, #6708). Set only as cards are told; nil elsewhere.
-	Routing []lastWindow `json:"routing,omitempty"`
-	// ToldOutlasts says a card told another magpie carries its windows'
-	// Outlasts values, even when one is zero. A card from a magpie too old
-	// to tell them leaves this out: the receiver can't tell a zero from a
-	// missing value, so it leaves the card out of routing instead of
-	// treating all that is left as lost at the reset (#8352). Kept on a
-	// card read from another magpie so one forwarded again claims no more
-	// than its source told.
-	ToldOutlasts bool `json:"toldOutlasts,omitempty"`
-	// routable: a remote magpie's card whose windows have Routing laid
-	// back on them (keepRemoteCards), so routing may go by them
-	routable bool
 	// In-process read order, separate from the vendor's ReadAt and never
 	// persisted: restarting starts a new sequence.
 	readSeq uint64

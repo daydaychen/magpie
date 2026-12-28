@@ -152,7 +152,7 @@ func TestCustomProviderMakesVideos(t *testing.T) {
 	}
 	// a vendor is told nothing of who is calling
 	for _, hd := range up.heads {
-		if hd.Get(AgentHeader) != "" || hd.Get(SessionHeader) != "" {
+		if hd.Get(SessionHeader) != "" {
 			t.Fatalf("caller headers went to the vendor: %v", hd)
 		}
 	}

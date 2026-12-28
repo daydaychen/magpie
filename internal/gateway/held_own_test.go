@@ -39,7 +39,7 @@ func TestHeldReportSaysWhereItStood(t *testing.T) {
 		io.WriteString(w, "event: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_1\",\"status\":\"completed\",\"output\":[]}}\n\n")
 	}))
 	t.Cleanup(remote.Close)
-	if err := provider.Save(provider.Provider{ID: "cloud", Name: "Remote magpie", Preset: provider.RemoteMagpiePreset, Key: "sk-magpie-x",
+	if err := provider.Save(provider.Provider{ID: "cloud", Name: "Remote magpie", Key: "sk-magpie-x",
 		Chat: remote.URL + "/v1", Models: []string{"auto/gpt-6.1-sol"}}); err != nil {
 		t.Fatal(err)
 	}

@@ -358,8 +358,6 @@ func TestClaudeCodeClientPromptIsNotSentTwice(t *testing.T) {
 	h.post(body("turn-edited", sdk, edited), "User-Agent", sdkUA)
 	h.post(body("turn-no-rest", sdk, "\n"+opening+"\n\n"+security+"\n"), "User-Agent", sdkUA)
 
-	h.who = &caller{ua: sdkUA, relayed: true}
-	h.post(body("turn-relayed", sdk, main), "User-Agent", "magpie/0.1.2400")
 
 	for say, prompt := range lean {
 		r := told(t, runs(), say)

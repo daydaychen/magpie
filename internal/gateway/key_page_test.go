@@ -11,7 +11,6 @@ import (
 	"github.com/yetone/magpie/internal/access"
 	"github.com/yetone/magpie/internal/budget"
 	"github.com/yetone/magpie/internal/provider"
-	"github.com/yetone/magpie/internal/settings"
 )
 
 // keyPageGateway is a shared gateway with a plan of two models and two
@@ -217,14 +216,6 @@ func TestKeyPageOpensWithoutAKey(t *testing.T) {
 	}
 	if w := (keyPageReq{method: "GET", path: KeyPagePath, from: "127.0.0.1:5000", host: "evil.example:3425", header: map[string]string{"User-Agent": "Mozilla/5.0"}}).do(h); w.Code != 403 {
 		t.Error("rebound", w.Code)
-	}
-	s := settings.Load()
-	s.LAN = false
-	if err := settings.Save(s); err != nil {
-		t.Fatal(err)
-	}
-	if w := (keyPageReq{method: "GET", path: KeyPagePath, from: "192.168.1.9:5000"}).do(h); w.Code != 403 {
-		t.Error("not shared", w.Code)
 	}
 	if w := (keyPageReq{method: "GET", path: KeyPagePath, from: "127.0.0.1:5000"}).do(h); w.Code != 200 {
 		t.Error("here", w.Code)

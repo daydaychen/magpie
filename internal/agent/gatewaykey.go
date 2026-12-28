@@ -28,9 +28,6 @@ func keyAt(gw string) string {
 				return k
 			}
 		}
-		if k := access.LANSecret(); k != "" {
-			return k
-		}
 	}
 	return gateway.Token
 }
@@ -118,14 +115,13 @@ func hereKey() string { return keyAt(gateway.URL()) }
 // agentKey is agentKeyAt for the gateway's own address, as hereKey.
 func agentKey(agent string) string { return agentKeyAt(agent, gateway.URL()) }
 
-// ourKey says k is a key magpie gives an agent: gateway.Token, the LAN
-// sharing key one that reaches the gateway from elsewhere is given, or the
-// WSL key one in a WSL distro under NAT is.
+// ourKey says k is a key magpie gives an agent: gateway.Token or the WSL
+// key one in a WSL distro under NAT is.
 func ourKey(k string) bool {
 	if k == gateway.Token {
 		return true
 	}
-	return k != "" && (k == access.LANSecret() || k == gateway.WSLKeyMade())
+	return k != "" && k == gateway.WSLKeyMade()
 }
 
 // gatewayTakes says the gateway would authenticate a request carrying k: a

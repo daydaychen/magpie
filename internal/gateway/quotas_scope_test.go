@@ -99,7 +99,7 @@ func TestHeldKeyToldItsOwnQuotas(t *testing.T) {
 		// key's (Linka on Discord), so alpha's cards are not its
 		"BetaKey": {"beta:"},
 	}
-	for _, path := range []string{"/v1/magpie/quotas?kept=1", provider.RemoteCardsPath} {
+	for _, path := range []string{"/v1/magpie/quotas?kept=1"} {
 		for i, s := range secrets {
 			name := keys[i].Name
 			c, b := do("GET", path, s)
@@ -115,17 +115,11 @@ func TestHeldKeyToldItsOwnQuotas(t *testing.T) {
 					}
 				}
 			case "Nothing":
-				// told no card here: the other magpie shows its own limit,
-				// not "nothing read on that magpie yet"
-				if path == provider.RemoteCardsPath {
-					if c != http.StatusForbidden || !strings.Contains(b, provider.KeyHeldCode) {
-						t.Errorf("%s %s: %d %s", name, path, c, b)
-					}
-				} else if c != 200 || len(told(path, b)) != 0 {
+				if c != 200 || len(told(path, b)) != 0 {
 					t.Errorf("%s %s: %d %s", name, path, c, b)
 				}
 			case "Budget":
-				if c != http.StatusForbidden || !strings.Contains(b, provider.KeyHeldCode) {
+				if c != http.StatusForbidden || !strings.Contains(b, "gateway_key_held") {
 					t.Errorf("%s %s, quotas off: %d %s", name, path, c, b)
 				}
 			default:
@@ -180,39 +174,8 @@ func TestHeldKeyToldItsOwnQuotas(t *testing.T) {
 			t.Errorf("%s accounts: told %v, want %v", name, got, want[name])
 		}
 	}
-	if c, b := do("GET", AccountsPath, secrets[5]); c != http.StatusForbidden || !strings.Contains(b, provider.KeyHeldCode) {
+	if c, b := do("GET", AccountsPath, secrets[5]); c != http.StatusForbidden || !strings.Contains(b, "gateway_key_held") {
 		t.Errorf("Budget accounts, quotas off: %d %s", c, b)
-	}
-	// a card the key isn't told isn't read again for it
-	for _, x := range []struct{ secret, card string }{
-		{secrets[3], "provider=alpha&user=One"},
-		{secrets[3], "provider=beta"},
-		{secrets[2], "provider=alpha&user=Two"},
-		{secrets[1], "provider=beta"},
-	} {
-		if c, b := do("POST", provider.RemoteRefreshPath+"?"+x.card, x.secret); c != http.StatusForbidden || !strings.Contains(b, provider.KeyHeldCode) {
-			t.Errorf("refresh %s: %d %s", x.card, c, b)
-		}
-	}
-	c, b := do("POST", provider.RemoteRefreshPath+"?provider=alpha&user=Two", secrets[3])
-	if c != 200 {
-		t.Fatalf("refresh its own card: %d %s", c, b)
-	}
-	// read again, a key with no balance to read has no card: only what
-	// it is told may be left
-	for _, card := range told("refresh", b) {
-		if !slices.Contains(want["AlphaTwo"], card) {
-			t.Errorf("refresh its own card: told %s", card)
-		}
-	}
-	c, b = do("POST", provider.RemoteRefreshPath, secrets[1])
-	if c != 200 {
-		t.Fatalf("refresh every card it is told: %d %s", c, b)
-	}
-	for _, card := range told("refresh", b) {
-		if !slices.Contains(want["AlphaAll"], card) {
-			t.Errorf("refresh every card it is told: told %s", card)
-		}
 	}
 }
 
@@ -251,69 +214,6 @@ func seedKeptBalances(t *testing.T) {
 
 }
 
-// #2216 from the other side: a magpie with that magpie as its provider,
-// through a key let see its quotas, shows the cards of what the key may
-// use beside the key's own; a key told none is answered as held, so it
-// shows its own card and the remote's saying why (yi_time), not "nothing
-// read on that magpie yet", which a refresh wouldn't change.
-func TestRemoteMagpieShowsHeldKeyItsQuotas(t *testing.T) {
-	fresh(t)
-	t.Setenv("MAGPIE_ADDR", "")
-	seedKeptBalances(t)
-	keys, secrets := newCaller(t, "AlphaTwo", "Nothing")
-	p, err := provider.Find("alpha")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var two string
-	for _, a := range p.AccountIDs() {
-		if a.User == "Two" {
-			two = "alpha/" + a.ID
-		}
-	}
-	for _, c := range []struct {
-		action string
-		in     access.Change
-	}{
-		{"models-key", access.Change{Key: keys[0].ID, Models: []string{"alpha/*"}}},
-		{"accounts-key", access.Change{Key: keys[0].ID, Accounts: []string{two}}},
-		{"models-key", access.Change{Key: keys[1].ID, Models: []string{"alpha/m2"}}},
-		{"quotas-key", access.Change{Key: keys[0].ID, Quotas: true}},
-		{"quotas-key", access.Change{Key: keys[1].ID, Quotas: true}},
-	} {
-		if _, err := access.Update(c.action, c.in); err != nil {
-			t.Fatal(c.action, err)
-		}
-	}
-	gw := httptest.NewServer(lanGuard(New().Handler()))
-	defer gw.Close()
-	ctx := t.Context()
-	shown := func(secret string) []string {
-		t.Helper()
-		if err := provider.Save(provider.Provider{ID: "office", Name: "Office", Preset: provider.RemoteMagpiePreset, Key: secret, Chat: gw.URL}); err != nil {
-			t.Fatal(err)
-		}
-		provider.ForgetRemoteCardsForTest()
-		var out []string
-		for _, q := range provider.RemoteCards(ctx) {
-			switch {
-			case q.Provider == "office/~keys":
-				out = append(out, q.Provider+":"+q.Error) // the key's own
-			case strings.HasPrefix(q.Provider, "office"):
-				out = append(out, q.Provider+":"+strings.ToLower(q.User)+":"+q.Error)
-			}
-		}
-		slices.Sort(out)
-		return out
-	}
-	if got := shown(secrets[0]); !slices.Equal(got, []string{"office/alpha:two:", "office/~keys:"}) {
-		t.Errorf("a key held to alpha's Two: %v", got)
-	}
-	if got := shown(secrets[1]); len(got) != 2 || got[0] != "office/~keys:" ||
-		!strings.HasPrefix(got[1], "office::remote magpie tells this key none of its quotas") {
-		t.Errorf("a key told no card: %v", got)
-	}
-}
 
 // #2333: a window's whole is reckoned from every call routed through the
 // account, so a held key told the card isn't told it, while this machine's

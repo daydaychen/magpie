@@ -55,7 +55,6 @@ func heardReply(ctx context.Context, p provider.Provider, res *http.Response) {
 		// The Codex route's tag is magpie's model list's, not the vendor's.
 		passed.Del("X-Models-Etag")
 	}
-	s.put(tierThere(p, res.Header, passed))
 }
 
 // passReplyHeaders puts what the vendor's reply res passes on into dst,

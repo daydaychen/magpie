@@ -421,11 +421,6 @@ func run(args []string) error {
 		// else is read or moved
 		return mtlsCmd(args[1:])
 	}
-	if len(args) > 0 && args[0] == "lan" {
-		// Share on local network: the setting, which the serving gateway
-		// follows, nothing else
-		return lanCmd(args[1:])
-	}
 	if len(args) > 0 && args[0] == "https" {
 		// HTTPS: the setting, the certificate, magpie's CA and this
 		// computer's trust of its local CA (behind the system's prompt),

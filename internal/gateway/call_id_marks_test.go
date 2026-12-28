@@ -184,7 +184,6 @@ func TestOwnCallIDsOutTakesOffMarksAlone(t *testing.T) {
 		}
 	}
 	relay := provider.Provider{ID: "relay", Name: "Relay"}
-	remote := provider.Provider{ID: "office", Name: "Office", Preset: provider.RemoteMagpiePreset}
 	bodies := map[provider.Protocol]string{
 		provider.Anthropic: `{"model":"m","messages":[{"role":"user","content":"hi"},{"role":"assistant","content":[{"type":"text","text":"` + rk + `"},{"type":"tool_use","id":"` + rk + `","name":"Bash","input":{"c":"` + kept + `"}},{"type":"tool_use","id":"` + cursorCallID + `","name":"Bash","input":{}}]},{"role":"user","content":[{"type":"tool_result","tool_use_id":"` + rk + `","content":"ok"},{"type":"tool_result","tool_use_id":"` + cursorCallID + `","content":"ok"}]}]}`,
 		provider.Chat:      `{"model":"m","messages":[{"role":"user","content":"hi"},{"role":"assistant","content":null,"tool_calls":[{"id":"` + rk + `","type":"function","function":{"name":"Bash","arguments":"{}"}},{"id":"` + cursorCallID + `","type":"function","function":{"name":"Bash","arguments":"{}"}}]},{"role":"tool","tool_call_id":"` + rk + `","content":"ok"},{"role":"tool","tool_call_id":"` + cursorCallID + `","content":"ok"}]}`,
@@ -203,9 +202,6 @@ func TestOwnCallIDsOutTakesOffMarksAlone(t *testing.T) {
 		}
 		if strings.Count(out, cursorCallID) != 2 {
 			t.Errorf("%s: another provider's id changed:\n%s", proto, out)
-		}
-		if got := string(ownCallIDsOut(remote, proto, []byte(body))); got != body {
-			t.Errorf("%s: another magpie was sent\n%s", proto, got)
 		}
 		if got := string(ownCallIDsOut(relay, proto, []byte(strings.ReplaceAll(body, rk, inline)))); strings.Count(got, `"call_9"`) != 2 {
 			t.Errorf("%s: an inline signature stayed on:\n%s", proto, got)

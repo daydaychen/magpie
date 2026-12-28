@@ -520,11 +520,7 @@ func usageRoutes(mux *http.ServeMux, w Windows) {
 	// (#651); ?days= back
 	mux.HandleFunc("GET /api/usage/quotas/history", func(rw http.ResponseWriter, r *http.Request) {
 		days := r.URL.Query().Get("days")
-		hs := provider.QuotaHistories(provider.QuotaHistorySince(days, time.Now()), "", "")
-		// and a remote magpie's, for its cards (office/codex)
-		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
-		defer cancel()
-		writeJSON(rw, append(hs, provider.RemoteQuotaHistories(ctx, days)...))
+		writeJSON(rw, provider.QuotaHistories(provider.QuotaHistorySince(days, time.Now()), "", ""))
 	})
 	// Historical whole-window estimates come only from this computer's
 	// readings and ledger. Selecting a cycle never asks a vendor.
@@ -549,17 +545,6 @@ func usageRoutes(mux *http.ServeMux, w Windows) {
 		var in struct{ Provider, User, Credit string }
 		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 			fail(rw, err)
-			return
-		}
-		if in.Provider != "" && in.Provider != "codex" {
-			ctx, cancel := context.WithTimeout(r.Context(), provider.RemoteResetWait+10*time.Second)
-			defer cancel()
-			out, err := provider.UseRemoteCodexReset(ctx, in.Provider, in.User, in.Credit)
-			if err != nil {
-				fail(rw, err)
-				return
-			}
-			writeJSON(rw, out)
 			return
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)

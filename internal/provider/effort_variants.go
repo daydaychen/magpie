@@ -250,7 +250,7 @@ type familiesFrom struct {
 // provider the user added by its address, OpenAI-compatible or Anthropic's,
 // and not an Azure, Bedrock or Vertex one (whose names are their own).
 func (p Provider) foldsEfforts() bool {
-	return p.AddedByAddress() && !p.IsAzure() && !p.IsBedrock() && !p.IsVertex() && !p.IsRemoteMagpie()
+	return p.AddedByAddress() && !p.IsAzure() && !p.IsBedrock() && !p.IsVertex()
 }
 
 // relayFamilies are the effort families of p's fetched list, nil for a

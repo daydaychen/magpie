@@ -86,14 +86,6 @@ func TestClaudeRunKeepsTheUsersCacheTTL(t *testing.T) {
 		// linkaww's Mac → Docker magpie: Claude Code marks five minutes
 		// with no ttl whether its user picked them or not, so the Mac's
 		// magpie names the pick (ClaudeCacheTTLHeader)
-		{name: "the Mac's 5m, a side call unmarked, this computer's 1h", who: &caller{agent: "claude", cacheTTL: "5m"}, settings: `{"promptCacheTtl":"1h"}`, want: "5m"},
-		{name: "the Mac's 5m, unmarked, nothing here", who: &caller{agent: "claude", cacheTTL: "5m"}, want: "5m"},
-		{name: "the Mac's 5m, marked", who: &caller{agent: "claude", cacheTTL: "5m"}, marks: `{"type":"ephemeral"}`, settings: `{"promptCacheTtl":"1h"}`, want: "5m"},
-		{name: "the Mac's 1h, marked with no ttl", who: &caller{agent: "claude", cacheTTL: "1h"}, marks: `{"type":"ephemeral"}`, want: "1h"},
-		{name: "nothing picked on the Mac, marked with no ttl", who: &caller{agent: "claude", cacheTTL: "default"}, marks: `{"type":"ephemeral"}`, want: "1h"},
-		{name: "nothing picked on the Mac, this computer's 5m", who: &caller{agent: "claude", cacheTTL: "default"}, marks: `{"type":"ephemeral"}`, settings: `{"promptCacheTtl":"5m"}`, want: "5m"},
-		{name: "marks naming the hour over the Mac's 5m", who: &caller{agent: "claude", cacheTTL: "5m"}, marks: `{"type":"ephemeral","ttl":"1h"}`, want: "1h"},
-		{name: "forced 5m over the Mac's 1h", who: &caller{agent: "claude", cacheTTL: "1h"}, force: "1", want: "5m"},
 		// Claude Code on this computer: its user's pick is read here
 		{name: "Claude Code here, nothing picked, marked", who: &caller{agent: "claude", claudeHere: true}, marks: `{"type":"ephemeral"}`, want: "1h"},
 		{name: "Claude Code here, 5m picked, unmarked", who: &caller{agent: "claude", claudeHere: true}, settings: `{"promptCacheTtl":"5m"}`, want: "5m"},
@@ -254,8 +246,6 @@ func TestThirdPartyBareMarksPickNothing(t *testing.T) {
 		{name: "opted in", ua: "CherryStudio/1.6.0", bare: true, optedIn: true, want: "5m"},
 		{name: "Claude Code from another computer", ua: claudeCodeTestUA, bare: true, want: "5m"},
 		{name: "Claude Code named by another magpie", ua: "magpie/0.1.5245", who: &caller{agent: "claude"}, bare: true, want: "5m"},
-		{name: "Claude Code's User-Agent relayed by another magpie", ua: "magpie/0.1.5245", who: &caller{agent: "pi", ua: claudeCodeTestUA, relayed: true}, bare: true, want: "5m"},
-		{name: "another agent relayed by another magpie", ua: "magpie/0.1.5245", who: &caller{agent: "opencode", ua: "opencode/1.2.3", relayed: true}, bare: true, want: "1h"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			r := httptest.NewRequest("POST", "/v1/messages", nil)

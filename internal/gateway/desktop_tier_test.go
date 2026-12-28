@@ -126,6 +126,15 @@ func TestClaudeDesktopTiers(t *testing.T) {
 // it that Desktop picks when no tier is picked, which is the one that
 // follows the session's model. A session on the slow model went to it all
 // the same, and its first token missed the title's timeout.
+func entryOf(id string) (provider.Entry, bool) {
+	for _, e := range provider.Catalog() {
+		if e.ID == id {
+			return e, true
+		}
+	}
+	return provider.Entry{}, false
+}
+
 func TestClaudeDesktopTierPickKeepsItsModel(t *testing.T) {
 	f := &fake{reply: sse(
 		`event: message_start`+"\n"+`data: {"type":"message_start","message":{"id":"m","type":"message","role":"assistant","model":"m","content":[],"usage":{"input_tokens":1,"output_tokens":0}}}`,

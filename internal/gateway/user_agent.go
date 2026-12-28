@@ -49,7 +49,7 @@ func callerUA(ctx context.Context) string {
 // account's is left to its signing, as before, and another magpie's is
 // set where it is asked.
 func stampUA(ctx context.Context, p provider.Provider, h http.Header) {
-	if p.Account != nil || p.IsRemoteMagpie() {
+	if p.Account != nil {
 		return
 	}
 	h.Set("User-Agent", userAgentFor(p, callerUA(ctx)))
@@ -60,20 +60,5 @@ func stampUA(ctx context.Context, p provider.Provider, h http.Header) {
 // agent's that magpie named (ClientUAHeader). magpie's own requests made
 // here (magpie-router/1, …) keep theirs.
 func agentUA(ctx context.Context, in http.Header) string {
-	ua := in.Get("User-Agent")
-	if c, ok := ctx.Value(callerCtx{}).(caller); ok && c.relayed && strings.HasPrefix(ua, "magpie/") {
-		return c.ua
-	}
-	return ua
-}
-
-// passOnUA names, on a request to a remote magpie, the agent's User-Agent
-// ua, for that magpie to send on as this one would; magpie's own is
-// never named, and a vendor is never sent the header (withCaller takes
-// it off what comes in).
-func passOnUA(req *http.Request, ua string) {
-	req.Header.Del(ClientUAHeader)
-	if ua != "" && !magpiesOwn(ua) {
-		req.Header.Set(ClientUAHeader, ua)
-	}
+	return in.Get("User-Agent")
 }

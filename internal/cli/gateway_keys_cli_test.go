@@ -11,16 +11,12 @@ import (
 	"github.com/yetone/magpie/internal/access"
 	"github.com/yetone/magpie/internal/budget"
 	"github.com/yetone/magpie/internal/provider"
-	"github.com/yetone/magpie/internal/settings"
 )
 
 func TestGatewayKeyCLI(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	if err := settings.Save(settings.Settings{LAN: true}); err != nil {
-		t.Fatal(err)
-	}
 	call := func(args ...string) string {
 		t.Helper()
 		var out bytes.Buffer
@@ -103,34 +99,12 @@ func TestGatewayKeyCLIOwnValue(t *testing.T) {
 	}
 }
 
-func TestGatewayKeyListWithReadOnlyMigration(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	s := settings.Settings{LAN: true, LANKey: "sk-magpie-fixture-cli"}
-	if err := settings.Save(s); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Chmod(settings.Path(), 0o400); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { os.Chmod(settings.Path(), 0o600) })
-	if err := settings.Save(s); err == nil {
-		t.Skip("settings.json remains writable")
-	}
-	var out bytes.Buffer
-	if err := gatewayKeysTo(&out, []string{"gateway-key", "list"}); err != nil || !strings.Contains(out.String(), "Magpie") {
-		t.Fatal("read-only migration blocked CLI list", out.String(), err)
-	}
-}
-
 // magpie gateway-key limit sets, shows and takes off a key's limit, and
 // list says what each key has used of its own (#585).
 func TestGatewayKeyLimitCLI(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	if err := settings.Save(settings.Settings{LAN: true}); err != nil {
-		t.Fatal(err)
-	}
 	call := func(args ...string) (string, error) {
 		var out bytes.Buffer
 		err := gatewayKeysTo(&out, append([]string{"gateway-key"}, args...))
@@ -233,9 +207,6 @@ func TestGatewayKeyModelsCLI(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	if err := settings.Save(settings.Settings{LAN: true}); err != nil {
-		t.Fatal(err)
-	}
 	call := func(args ...string) (string, error) {
 		var out bytes.Buffer
 		err := gatewayKeysTo(&out, append([]string{"gateway-key"}, args...))
@@ -295,9 +266,6 @@ func TestGatewayKeyAccountsCLI(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	if err := settings.Save(settings.Settings{LAN: true}); err != nil {
-		t.Fatal(err)
-	}
 	if err := provider.Save(provider.Provider{ID: "relay", Name: "Relay", Chat: "http://127.0.0.1:1/v1", Keys: []provider.KeyAccount{{Key: "sk-1", Name: "First"}, {Key: "sk-2", Name: "Second"}}}); err != nil {
 		t.Fatal(err)
 	}
@@ -361,9 +329,6 @@ func TestGatewayKeySeveralLimitsCLI(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	if err := settings.Save(settings.Settings{LAN: true}); err != nil {
-		t.Fatal(err)
-	}
 	call := func(args ...string) (string, error) {
 		var out bytes.Buffer
 		err := gatewayKeysTo(&out, append([]string{"gateway-key"}, args...))
@@ -442,9 +407,6 @@ func TestGatewayKeyQuotasCLI(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	if err := settings.Save(settings.Settings{LAN: true}); err != nil {
-		t.Fatal(err)
-	}
 	call := func(args ...string) (string, error) {
 		var out bytes.Buffer
 		err := gatewayKeysTo(&out, append([]string{"gateway-key"}, args...))
@@ -589,9 +551,6 @@ func TestGatewayKeyMCPCLI(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	if err := settings.Save(settings.Settings{LAN: true}); err != nil {
-		t.Fatal(err)
-	}
 	call := func(args ...string) (string, error) {
 		var out bytes.Buffer
 		err := gatewayKeysTo(&out, append([]string{"gateway-key"}, args...))
@@ -637,9 +596,6 @@ func TestGatewayKeyConcurrencyCLI(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	if err := settings.Save(settings.Settings{LAN: true}); err != nil {
-		t.Fatal(err)
-	}
 	call := func(args ...string) (string, error) {
 		var out bytes.Buffer
 		err := gatewayKeysTo(&out, append([]string{"gateway-key"}, args...))
@@ -689,9 +645,6 @@ func TestGatewayKeyAccountGroupsCLI(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	if err := settings.Save(settings.Settings{LAN: true}); err != nil {
-		t.Fatal(err)
-	}
 	if err := provider.Save(provider.Provider{ID: "relay", Name: "Relay", Chat: "http://127.0.0.1:1/v1", Keys: []provider.KeyAccount{{Key: "sk-1", Name: "First"}, {Key: "sk-2", Name: "Second"}}}); err != nil {
 		t.Fatal(err)
 	}
@@ -762,9 +715,6 @@ func TestGatewayKeyTierCLI(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	if err := settings.Save(settings.Settings{LAN: true}); err != nil {
-		t.Fatal(err)
-	}
 	call := func(args ...string) (string, error) {
 		var out bytes.Buffer
 		err := gatewayKeysTo(&out, append([]string{"gateway-key"}, args...))
@@ -801,9 +751,6 @@ func TestGatewayKeyRedactCLI(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	if err := settings.Save(settings.Settings{LAN: true}); err != nil {
-		t.Fatal(err)
-	}
 	call := func(args ...string) (string, error) {
 		var out bytes.Buffer
 		err := gatewayKeysTo(&out, append([]string{"gateway-key"}, args...))
@@ -840,9 +787,6 @@ func TestGatewayKeyRoutingCLI(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	if err := settings.Save(settings.Settings{LAN: true}); err != nil {
-		t.Fatal(err)
-	}
 	call := func(args ...string) (string, error) {
 		var out bytes.Buffer
 		err := gatewayKeysTo(&out, append([]string{"gateway-key"}, args...))

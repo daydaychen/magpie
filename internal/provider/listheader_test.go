@@ -11,7 +11,7 @@ import (
 // and without repeats; any other header of the user's replaces the request's.
 func TestSignMergesListHeaders(t *testing.T) {
 	p := Provider{ID: "relay", Key: "k", Anthropic: "https://relay.example/anthropic",
-		Headers: map[string]string{"anthropic-beta": "b, ,a,c", "X-Thing": "mine"}}
+		Headers: map[string]string{"anthropic-beta": "b,a,c", "X-Thing": "mine"}}
 	req, _ := http.NewRequest("POST", "https://relay.example/anthropic/v1/messages", nil)
 	req.Header.Set("Anthropic-Beta", "a,b")
 	req.Header.Set("X-Thing", "theirs")

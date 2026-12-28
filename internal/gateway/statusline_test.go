@@ -270,7 +270,7 @@ func TestStatuslineHeldKeyScope(t *testing.T) {
 	}
 	// a held key whose owner hasn't turned its quotas on is told how
 	for _, target := range []string{StatuslinePath, StatuslinePath + "?format=json"} {
-		if code, b := do(target, host, secrets[3]); code != http.StatusForbidden || !strings.Contains(b, provider.KeyHeldCode) || !strings.Contains(b, "gateway-key quotas <id> on") || strings.Contains(b, "62") {
+		if code, b := do(target, host, secrets[3]); code != http.StatusForbidden || !strings.Contains(b, "gateway_key_held") || !strings.Contains(b, "gateway-key quotas <id> on") || strings.Contains(b, "62") {
 			t.Errorf("%s, quotas off: %d %s", target, code, b)
 		}
 	}

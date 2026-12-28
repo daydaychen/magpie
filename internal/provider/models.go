@@ -576,28 +576,9 @@ func relistPicks(q *Provider, now map[string]bool) bool {
 	return true
 }
 
-// fetch is Fetch without the picks looked after. A Remote magpie's list
-// also tells whether it is this magpie (noteSelf), and that magpie is
-// asked whether it serves its MCP router (noteRemoteHub).
+// fetch is Fetch without the picks looked after.
 func (p Provider) fetch(ctx context.Context) ([]catalog.Model, error) {
-	ms, err := p.fetchList(ctx)
-	if err != nil && p.IsRemoteMagpie() {
-		// one that took another address on its network is asked there
-		// (remote_moved.go)
-		sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), seekFor)
-		defer cancel()
-		if q, ok := SeekMoved(sctx, p, err); ok {
-			p, ctx = q, sctx
-			ms, err = p.fetchList(ctx)
-		}
-	}
-	if err == nil {
-		noteSelf(p, ms)
-		if len(ms) > 0 {
-			noteRemoteHub(ctx, p)
-		}
-	}
-	return ms, err
+	return p.fetchList(ctx)
 }
 
 func (p Provider) fetchList(ctx context.Context) ([]catalog.Model, error) {
@@ -2065,8 +2046,7 @@ func (p Provider) ExposedOf(avail []catalog.Model) []catalog.Model {
 	if p.FreeOnly {
 		return p.FreeOf(settings.Shared(), avail)
 	}
-	// another magpie's list is already the models its user exposed
-	if len(avail) <= manyModels || p.IsRemoteMagpie() {
+	if len(avail) <= manyModels {
 		return avail
 	}
 	// More than an agent's picker wants. Show the first slice of the
@@ -2209,7 +2189,6 @@ func (p Provider) withNewlyListed(picks []string, avail []catalog.Model) []strin
 	if len(avail) == 0 {
 		return picks
 	}
-	remote := p.IsRemoteMagpie()
 	picked := make(map[string]bool, len(picks))
 	for _, id := range picks {
 		picked[id] = true
@@ -2241,7 +2220,7 @@ func (p Provider) withNewlyListed(picks []string, avail []catalog.Model) []strin
 		}
 		isNew = func(m catalog.Model) bool { return m.Released > newest }
 	}
-	var added, groups []string
+	var added []string
 	partial := false
 	for _, m := range avail {
 		if picked[m.ID] {
@@ -2252,12 +2231,9 @@ func (p Provider) withNewlyListed(picks []string, avail []catalog.Model) []strin
 			continue
 		}
 		added = append(added, m.ID)
-		if remote && strings.HasPrefix(m.ID, GroupPrefix) {
-			groups = append(groups, m.ID)
-		}
 	}
 	if partial {
-		added = groups
+		added = nil
 	}
 	if len(added) == 0 {
 		return picks
@@ -2744,9 +2720,6 @@ func (p Provider) listPriceBase(c priceCats, model string) (catalog.Price, bool,
 		if pr, ok, from := p.listPriceIn(c, own); ok {
 			return pr, true, from
 		}
-	}
-	if pr, ok := p.remotePrice(model); ok {
-		return pr, true, pricedOwn
 	}
 	if pr, ok := p.copilotListPrice(model); ok {
 		return pr, true, pricedOwn
@@ -4427,9 +4400,6 @@ func sharedEntry(p *Provider, m catalog.Model, s settings.Settings) Entry {
 	} else {
 		e.Plain = m.Plain
 	}
-	if p.IsRemoteMagpie() {
-		e.By, e.Local, e.Cards, e.CardsTold = m.By, m.Local, m.Cards, m.CardsTold
-	}
 	// a model that thinks still does with the levels the user kept or
 	// none at all; one its source says nothing of thinks as most of the
 	// providers serving it say (#402)
@@ -4554,7 +4524,7 @@ func entryIn(entries []Entry, id string) (Entry, bool) {
 func Resolve(id string) (Provider, string, bool) {
 	// Claude Code's mark for a model with a 1M window; it drops it before
 	// asking, but a value in its settings still has it
-	id = ThroughSelf(strings.TrimSuffix(strings.TrimSpace(id), "[1m]"))
+	id = strings.TrimSuffix(strings.TrimSpace(id), "[1m]")
 	if IsGroupRef(id) {
 		// the groups' entries first: Catalog copies every entry, and was
 		// built for each group an agent's settings name (the window's drift

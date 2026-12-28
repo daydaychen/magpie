@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/yetone/magpie/internal/access"
-	"github.com/yetone/magpie/internal/settings"
 )
 
 // gateway-key admin (ljayic on X): the one way to give a key the
@@ -16,9 +15,6 @@ func TestGatewayKeyCLIAdmin(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	if err := settings.Save(settings.Settings{LAN: true}); err != nil {
-		t.Fatal(err)
-	}
 	run := func(args ...string) (string, error) {
 		var out bytes.Buffer
 		err := gatewayKeysTo(&out, append([]string{"gateway-key"}, args...))

@@ -8,10 +8,8 @@ package gateway
 // doesn't offer Ultrafast is asked for priority in its place.
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
-	"net/http"
 	"strings"
 
 	"github.com/tidwall/gjson"
@@ -138,70 +136,3 @@ const (
 	tierUnsaidHeader = "X-Magpie-Tier-Unsaid"
 	tierNone         = "none"
 )
-
-// stampTier says on h, a try's reply header to another magpie, the tier
-// sent went to p at, and whether p's "auto"/"default" tell nothing. Those
-// p is a remote magpie that said them stand: they are its vendor's.
-func stampTier(h http.Header, p provider.Provider, sent string) {
-	if !p.IsRemoteMagpie() || h.Get(tierSentHeader) == "" {
-		h.Set(tierSentHeader, cmp.Or(sent, tierNone))
-	}
-	if !p.IsRemoteMagpie() {
-		h.Del(tierUnsaidHeader)
-	}
-	if servedTierAt(p.VendorHost(), "default") == "" {
-		h.Set(tierUnsaidHeader, "1")
-	}
-}
-
-// tierThere adds to passed, the headers of a remote magpie's reply that go
-// to the try, what it said of its tier (stampTier). Only a remote magpie's
-// are read: a vendor's X-Magpie- headers are never taken.
-func tierThere(p provider.Provider, got, passed http.Header) http.Header {
-	if !p.IsRemoteMagpie() {
-		return passed
-	}
-	sent, unsaid := tierWord(got.Get(tierSentHeader)), got.Get(tierUnsaidHeader) == "1"
-	if sent == "" && !unsaid {
-		return passed
-	}
-	if passed == nil {
-		passed = http.Header{}
-	}
-	if sent != "" {
-		passed.Set(tierSentHeader, sent)
-	}
-	if unsaid {
-		passed.Set(tierUnsaidHeader, "1")
-	}
-	return passed
-}
-
-// sentThere is the tier a remote magpie's reply says it sent its vendor
-// (tierThere); ok false when it said none, as a magpie before it didn't.
-func (h *holdWriter) sentThere() (string, bool) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	v := h.header.Get(tierSentHeader)
-	if v == tierNone {
-		return "", true
-	}
-	return v, v != ""
-}
-
-// servedThere is t, the tier a reply from p said, unknown ("") where p is
-// a remote magpie whose vendor's "auto"/"default" tell nothing.
-func servedThere(w http.ResponseWriter, p provider.Provider, t string) string {
-	if t != "auto" && t != "default" || !p.IsRemoteMagpie() {
-		return t
-	}
-	if hw, ok := w.(*holdWriter); ok {
-		hw.mu.Lock()
-		unsaid := hw.header.Get(tierUnsaidHeader) == "1"
-		hw.mu.Unlock()
-		if unsaid {
-			return ""
-		}
-	}
-	return t
-}

@@ -109,9 +109,6 @@ func setPort(p int) (portJSON, error) {
 		return portJSON{}, fmt.Errorf("another magpie serves the gateway at %s: set its port there, or quit it first", gateway.URL())
 	}
 	host := "127.0.0.1"
-	if cur.LAN {
-		host = "0.0.0.0"
-	}
 	if err := portFree(net.JoinHostPort(host, strconv.Itoa(want))); err != nil {
 		return portJSON{}, errPortBlocked(want, err)
 	}

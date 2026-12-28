@@ -4,13 +4,11 @@ package access
 import (
 	"context"
 	"crypto/rand"
-	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
 	"os"
 	"path/filepath"
 	"slices"
@@ -132,7 +130,6 @@ type Key struct {
 	ID     string `json:"id"`
 	Name   string `json:"name"`
 	Off    bool   `json:"off,omitempty"`
-	LAN    bool   `json:"lan,omitempty"` // default key and durable migration marker
 	Secret string `json:"secret,omitempty"`
 	Masked string `json:"masked,omitempty"`
 	// Limit is the key's own budget (#585); nil for none.
@@ -364,11 +361,6 @@ type Identity struct {
 	// Routing is Key.Routing; an issued key that sets none follows its
 	// issuer's.
 	Routing string
-	// Default: the key is the sharing key magpie made itself (Default),
-	// the one it writes into this computer's own agents that reach the
-	// gateway from beyond loopback, never one the user made for someone
-	// else.
-	Default bool
 	// Group is the routing group, by name, whose own accounts hold the
 	// request as well (HeldToGroup); "" when none does.
 	Group string
@@ -471,65 +463,6 @@ func List() ([]Key, error) {
 	return keys, nil
 }
 
-// LANSecret is the key magpie shares the gateway on the local network with
-// (the default key ConfigureLAN made), for an agent of this computer's that
-// reaches it from beyond loopback — one in a WSL distro under NAT, whose
-// requests the gateway takes only with a named key; "" while the gateway
-// isn't shared, or that key is off.
-func LANSecret() string {
-	// not shared, the usual case, is told by the settings alone, before
-	// the lock: taken first, every agent's sync (keeping) made and locked
-	// caller-keys.json.lock, ~100 times in a start's first 20s (#1665)
-	if !settings.Shared().LAN {
-		return ""
-	}
-	mu.Lock()
-	defer mu.Unlock()
-	s := settings.Load()
-	if !s.LAN {
-		return ""
-	}
-	keys, err := load()
-	if err != nil {
-		return ""
-	}
-	if i := slices.IndexFunc(keys, func(k Key) bool { return k.ID == s.LANKeyID || k.LAN }); i >= 0 {
-		if keys[i].Off {
-			return ""
-		}
-		return keys[i].Secret
-	}
-	if s.LANKeyID == "" && s.LANKey != "" && !strings.HasPrefix(s.LANKey, revokedLANPrefix) {
-		return s.LANKey
-	}
-	return ""
-}
-
-// Default says secret is the sharing key magpie itself made (the default
-// key ConfigureLAN keeps), whether sharing is on now or not: magpie's own,
-// never one the user brought, so a write that keeps "a caller key of the
-// gateway's own the user put there" must not keep it (#2545: with sharing
-// off the key stays enabled in the store, Authenticate still took it, and
-// Rekey could no longer bring gateway.Token back). An older magpie kept it
-// in the settings alone; that value answers too, short of its revoked
-// mirror.
-func Default(secret string) bool {
-	if secret == "" {
-		return false
-	}
-	mu.Lock()
-	defer mu.Unlock()
-	s := settings.Load()
-	keys, err := load()
-	if err == nil {
-		if i := slices.IndexFunc(keys, func(k Key) bool { return k.LAN || k.ID == s.LANKeyID }); i >= 0 {
-			return subtle.ConstantTimeCompare([]byte(secret), []byte(keys[i].Secret)) == 1
-		}
-	}
-	return s.LANKey != "" && !strings.HasPrefix(s.LANKey, revokedLANPrefix) &&
-		subtle.ConstantTimeCompare([]byte(secret), []byte(s.LANKey)) == 1
-}
-
 // Export returns credentials only for the encrypted backup bundle.
 func Export() ([]Key, error) {
 	mu.Lock()
@@ -628,7 +561,6 @@ func Update(action string, in Change) (string, error) {
 		}
 	}
 	var secret string
-	var mirror *Key
 	if action == "add-key" {
 		id, err := random(12)
 		if err != nil {
@@ -650,10 +582,6 @@ func Update(action string, in Change) (string, error) {
 		i := slices.IndexFunc(keys, func(k Key) bool { return k.ID == in.Key })
 		if i < 0 {
 			return "", errors.New("Key not found")
-		}
-		defaultKey := keys[i].LAN || keys[i].ID == settings.Shared().LANKeyID
-		if defaultKey {
-			keys[i].LAN = true
 		}
 		switch action {
 		case "rotate-key":
@@ -818,12 +746,6 @@ func Update(action string, in Change) (string, error) {
 			}
 			keys[i].Issues = in.Issues
 		case "access-key":
-			// the sharing key is the one magpie gives its own agents (a
-			// WSL distro's under NAT, LANSecret): read-only, they could
-			// no longer use a model
-			if in.ReadOnly && defaultKey {
-				return "", errors.New("The sharing key is the one magpie gives agents that reach it from elsewhere, so it can't be read-only: add a key of its own for reading stats")
-			}
 			// the extension's key is in a zip in Downloads: it connects the
 			// extension and nothing else, whatever access is asked
 			if keys[i].Browser {
@@ -843,8 +765,6 @@ func Update(action string, in Change) (string, error) {
 			}
 			if level != "" {
 				switch {
-				case defaultKey:
-					return "", errors.New("The sharing key is the one magpie gives agents that reach it from elsewhere, so it can't manage magpie: add a key of its own for that")
 				case keys[i].Browser || keys[i].ReadOnly:
 					return "", errors.New("A read-only key, or the Magpie Browser extension's, can't manage magpie: add another key for that")
 				case keys[i].Issuer != "" || !keys[i].Expires.IsZero():
@@ -858,8 +778,6 @@ func Update(action string, in Change) (string, error) {
 			// read and write it, never one handed to others
 			if in.Memory {
 				switch {
-				case defaultKey:
-					return "", errors.New("The sharing key is the one magpie gives agents that reach it from elsewhere, so it can't use Magpie Memory from another computer: add a key of its own for that")
 				case keys[i].Browser || keys[i].ReadOnly:
 					return "", errors.New("A read-only key, or the Magpie Browser extension's, can't use Magpie Memory: add another key for that")
 				case keys[i].Issuer != "" || !keys[i].Expires.IsZero():
@@ -870,11 +788,6 @@ func Update(action string, in Change) (string, error) {
 		case "on-key", "off-key":
 			keys[i].Off = action == "off-key"
 		case "remove-key":
-			if defaultKey {
-				k := keys[i]
-				k.Off = true
-				mirror = &k
-			}
 			keys = slices.Delete(keys, i, i+1)
 		case "move-key":
 			// the keys are listed in the order they are kept in, which the
@@ -890,38 +803,11 @@ func Update(action string, in Change) (string, error) {
 		default:
 			return "", fmt.Errorf("unknown key action %q", action)
 		}
-		if defaultKey && action != "remove-key" && action != "rename-key" && action != "limit-key" && action != "reset-limit-key" && action != "models-key" && action != "aliases-key" && action != "accounts-key" && action != "mcp-key" && action != "quotas-key" && action != "concurrency-key" && action != "sessions-key" && action != "tier-key" && action != "routing-key" && action != "redact-key" && action != "access-key" && action != "issuer-key" && action != "admin-key" && action != "memory-key" && action != "move-key" {
-			mirror = &keys[i]
-		}
-	}
-	if mirror != nil {
-		s := settings.Load()
-		if err := setLegacyMirror(&s, *mirror); err != nil {
-			return "", err
-		}
-		// Revoke the old-version mirror before changing the active key store.
-		if err := settings.Save(s); err != nil {
-			return "", fmt.Errorf("Cannot change the default gateway key without updating settings.json: older Magpie versions may still accept its old credential. Make the settings file writable and retry; the key is unchanged: %w", err)
-		}
 	}
 	if err := save(keys); err != nil {
 		return "", err
 	}
 	return secret, nil
-}
-
-func setLegacyMirror(s *settings.Settings, k Key) error {
-	s.LANKeyID = k.ID
-	if !k.Off {
-		s.LANKey = k.Secret
-		return nil
-	}
-	token, err := random(24)
-	if err != nil {
-		return err
-	}
-	s.LANKey = revokedLANPrefix + token
-	return nil
 }
 
 // Authenticate reloads the store so revocation takes effect in running
@@ -930,49 +816,6 @@ func setLegacyMirror(s *settings.Settings, k Key) error {
 func Authenticate(secret string) (Identity, bool) {
 	who, err := Check(secret)
 	return who, err == nil
-}
-
-// ProveSecret is the enabled gateway key whose sha256 is id (hex), for a
-// magpie's proof that it holds the key (provider.RemoteProvePath): one
-// Authenticate takes, found by constant-time compares over every key, so
-// which one matched, or whether any did, takes no different time. A key
-// turned off, expired or whose issuer no longer lets it in, and a store
-// that can't be read, have none.
-func ProveSecret(id string) (string, bool) {
-	want, err := hex.DecodeString(id)
-	if err != nil || len(want) != sha256.Size {
-		return "", false
-	}
-	mu.Lock()
-	keys, err := load()
-	s := settings.Load()
-	mu.Unlock()
-	if err != nil {
-		return "", false
-	}
-	secrets := make([]string, 0, len(keys)+1)
-	for _, k := range keys {
-		secrets = append(secrets, k.Secret)
-	}
-	// the sharing key an older magpie kept in the settings alone, which
-	// Check takes while the store has none marked
-	if s.LANKey != "" {
-		secrets = append(secrets, s.LANKey)
-	}
-	found := ""
-	for _, secret := range secrets {
-		sum := sha256.Sum256([]byte(secret))
-		if subtle.ConstantTimeCompare(sum[:], want) == 1 && secret != "" && found == "" {
-			found = secret
-		}
-	}
-	if found == "" {
-		return "", false
-	}
-	if _, err := Check(found); err != nil {
-		return "", false
-	}
-	return found, true
 }
 
 // On: the key with this id is one Authenticate takes, in the store and not
@@ -996,129 +839,7 @@ func On(id string) bool {
 			return err == nil
 		}
 	}
-	s := settings.Load()
-	if s.LAN && s.LANKeyID == "" && s.LANKey != "" && !strings.HasPrefix(s.LANKey, revokedLANPrefix) && !slices.ContainsFunc(keys, func(k Key) bool { return k.LAN }) {
-		return legacyLANKey(s.LANKey).ID == id
-	}
 	return false
-}
-
-func legacyLANKey(secret string) Key {
-	// The fallback and eventual persisted key must share their usage identity.
-	sum := sha256.Sum256([]byte(secret))
-	return Key{ID: "lan-" + hex.EncodeToString(sum[:12]), Name: "Magpie", LAN: true, Secret: secret}
-}
-
-// MigrateLegacyLANKey makes the old Settings key a normal, revocable caller
-// key. Keep LANKey for older Magpie versions; LANKeyID marks a completed
-// migration so the retained credential cannot resurrect a removed key.
-func MigrateLegacyLANKey() error {
-	mu.Lock()
-	defer mu.Unlock()
-	return migrateLegacyLANKey()
-}
-
-func MigrateLegacyLANKeyBestEffort() {
-	if err := MigrateLegacyLANKey(); err != nil {
-		log.Printf("magpie: could not migrate LAN key: %v", err)
-	}
-}
-
-func migrateLegacyLANKey() error {
-	s := settings.Load()
-	if s.LANKey == "" || s.LANKeyID != "" || strings.HasPrefix(s.LANKey, revokedLANPrefix) {
-		return nil
-	}
-	keys, err := load()
-	if err != nil {
-		return err
-	}
-	if slices.ContainsFunc(keys, func(k Key) bool { return k.LAN }) {
-		return nil // the key-store write succeeded, even if settings were read-only
-	}
-	i := slices.IndexFunc(keys, func(k Key) bool {
-		return subtle.ConstantTimeCompare([]byte(k.Secret), []byte(s.LANKey)) == 1
-	})
-	if i < 0 {
-		keys = append(keys, legacyLANKey(s.LANKey))
-		i = len(keys) - 1
-	}
-	keys[i].LAN = true
-	if err := save(keys); err != nil {
-		return err
-	}
-	s.LANKeyID = keys[i].ID
-	return settings.Save(s)
-}
-
-// LANChanged is called after sharing is turned on or off, or its key made
-// anew: what was given the key goes on with the one there is now (the
-// library's MCP servers relayed to an agent in a WSL distro under NAT).
-var LANChanged = func() {}
-
-// ConfigureLAN starts sharing with a named key. Rotation preserves the key's
-// identity, name and enabled state.
-func ConfigureLAN(on, rotate bool) error {
-	if err := configureLAN(on, rotate); err != nil {
-		return err
-	}
-	LANChanged()
-	return nil
-}
-
-func configureLAN(on, rotate bool) error {
-	mu.Lock()
-	defer mu.Unlock()
-	if err := migrateLegacyLANKey(); err != nil {
-		return err
-	}
-	s := settings.Load()
-	if on {
-		keys, err := load()
-		if err != nil {
-			return err
-		}
-		i := slices.IndexFunc(keys, func(k Key) bool { return k.ID == s.LANKeyID || k.LAN })
-		// a default key the user removed stays removed when sharing is
-		// turned on again: making a fresh "Magpie" key then read as a
-		// default key that keeps coming back beside the user's own
-		// (#1655, GradientLive). Only an explicit new key makes one.
-		if i < 0 && !rotate && removedDefault(s) {
-			s.LAN = on
-			return settings.Save(s)
-		}
-		if i < 0 || rotate {
-			token, err := random(24)
-			if err != nil {
-				return err
-			}
-			if i < 0 {
-				id, err := random(12)
-				if err != nil {
-					return err
-				}
-				keys = append(keys, Key{ID: id, Name: "Magpie", LAN: true})
-				i = len(keys) - 1
-			}
-			keys[i].Secret = Prefix + token
-			if err := save(keys); err != nil {
-				return err
-			}
-			s.LANKeyID = keys[i].ID
-		}
-		if err := setLegacyMirror(&s, keys[i]); err != nil {
-			return err
-		}
-	}
-	s.LAN = on
-	return settings.Save(s)
-}
-
-// removedDefault: sharing made a default key before and it is no longer in
-// the store — its id is recorded (LANKeyID), or an older magpie that
-// drops that id kept only the revoked mirror Update leaves behind.
-func removedDefault(s settings.Settings) bool {
-	return s.LANKeyID != "" || strings.HasPrefix(s.LANKey, revokedLANPrefix)
 }
 
 func save(keys []Key) error {
@@ -1164,7 +885,7 @@ func CleanAdmin(v string) (string, error) {
 // adminOf is the management level a key really has: none for a key that
 // can't hold it, whatever the file says.
 func adminOf(k Key) string {
-	if k.Issuer != "" || k.ReadOnly || k.Browser || !k.Expires.IsZero() || k.LAN {
+	if k.Issuer != "" || k.ReadOnly || k.Browser || !k.Expires.IsZero() {
 		return ""
 	}
 	return k.Admin
@@ -1173,5 +894,5 @@ func adminOf(k Key) string {
 // memoryOf is whether a key really may use Magpie Memory from another
 // computer: never one that can't hold it, whatever the file says.
 func memoryOf(k Key) bool {
-	return k.Memory && k.Issuer == "" && !k.ReadOnly && !k.Browser && k.Expires.IsZero() && !k.LAN
+	return k.Memory && k.Issuer == "" && !k.ReadOnly && !k.Browser && k.Expires.IsZero()
 }

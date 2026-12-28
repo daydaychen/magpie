@@ -212,7 +212,6 @@ function corsSays(m) {
 }
 function renderCORS(s) {
   renderWebPage(); // Browser access, the section under this one
-  renderRemote(); // Another magpie, under that
   const box = $("#corsList");
   box.replaceChildren();
   const origins = s.corsOrigins || [];
@@ -708,140 +707,18 @@ window.sideGwMoved = (gw) => {
 };
 function renderLAN(s) {
   const box = $("#lanList");
+  if (!box) return;
   box.replaceChildren();
-  const row = (name, sub, value, ...tools) => {
-    const r = el("div", "row pref");
-    const who = el("div", "who");
-    who.append(el("div", "name", name));
-    if (sub) who.append(el("div", "sub", sub));
-    const val = el("div", "val");
-    if (value) val.append(el("code", "", value));
-    val.append(...tools);
-    r.append(who, val);
-    box.append(r);
-    return r;
-  };
-  const set = (body) => writingPrefs(api("settings/lan", body)).then((ns) => {
-    prefs = ns; renderSettings();
-    // the sidebar's gateway names the address shared, or this computer's
-    api("providers").then((r) => renderSideGw(r?.gateway), () => {});
-    if (ns.rekeyed) status(ns.rekeyed, "err");
-  })
-    .catch((e) => { status(t(e.message), "err"); renderSettings(); });
-  // MAGPIE_ADDR on the network (Docker's image, a service that carried
-  // it) listens there whatever the switch says: the row says it is on, and
-  // what turns it off (rael_tao on X: Off, and still [::] after a restart)
-  if (s.onNetwork && !s.lan) {
-    const port = (s.addrEnv || "").split(":").pop() || String(s.port || 3425);
-    const on = segs([["off", t("Off")], ["on", t("On")]], "on", () => {});
-    for (const b of on.querySelectorAll("button")) b.disabled = true;
-    row(t("Share on local network"), s.inContainer
-      ? t("MAGPIE_ADDR={addr} listens on every address in this container: publish the port as -p 127.0.0.1:{port}:{port} to keep the gateway on this computer", { addr: s.addrEnv, port })
-      : t("MAGPIE_ADDR={addr} has the gateway listen on the network whatever is set here: set it to 127.0.0.1:{port}, or unset it, and restart magpie to keep the gateway on this computer", { addr: s.addrEnv, port }), "", on);
-    return;
-  }
-  row(t("Share on local network"), t("Agents on other computers on this network, or through a tunnel to this one such as Cloudflare Tunnel, can use magpie’s models with a gateway key from Gateway"), "",
-    segs([["off", t("Off")], ["on", t("On")]], s.lan ? "on" : "off", (v) => set({ on: v === "on" })));
-  if (!s.lan) return;
-  const { urls, others, sub, head } = lanShown(s.lanURLs || [], s.lanContainer, s.lanContainerHost,
-    { url: s.lanLazyCat || "", box: !!s.lanLazyCatBox });
-  if (!urls.length) row(t("Address"), t("This computer has no local network address right now"), "");
-  else {
-    lanSelectedURL = urls.includes(lanWant) ? lanWant : urls[0];
-    // an interface can hold an internet address (an ISP's static one, a
-    // VPN's): the gateway answers there too, so the row says so
-    const far = new Set(s.lanPublic || []);
-    const listed = (s.allowIPsEnv ? s.allowIPsFromEnv : s.allowIPs)?.length > 0;
-    const controls = el("div", "lan-address-controls");
-    const address = urls.length === 1 ? el("code", "lan-address-text") : el("button", "proto pick lan-interface");
-    if (urls.length > 1) {
-      address.type = "button";
-      address.setAttribute("aria-label", t("Address"));
-      address.onclick = (e) => {
-        e.stopPropagation();
-        if (address.classList.contains("open")) return closeProtoMenu();
-        const suffix = lanProtocol === "openai" ? "/v1" : "";
-        openProtoMenu(address, urls.map((u) => ({ v: u, name: u + suffix, note: far.has(u) ? t("On the internet") : others.includes(u) ? t("Other containers on this host") : u === s.lanLazyCat ? t("LazyCat client") : "" })), lanSelectedURL,
-          (v) => { lanSelectedURL = lanWant = v; keepPick("magpie.lanAddress", v); update(); renderSideGw(); }, "Address", "lan-address-menu");
-      };
-    }
-    const copyControl = el("span", "lan-copy");
-    const update = () => {
-      const label = lanProtocol === "openai" ? "OpenAI" : "Anthropic";
-      const url = lanSelectedURL + (lanProtocol === "openai" ? "/v1" : "");
-      if (urls.length === 1) address.textContent = url;
-      else address.replaceChildren(el("span", "lan-url", url), svg(CHEV, 11, 1.6));
-      address.title = url;
-      const what = t("{label} address", { label });
-      const button = copyBtn(url, what, t("Copied {label} address", { label }));
-      button.setAttribute("aria-label", t("Copy") + " " + what);
-      copyControl.replaceChildren(button);
-      const who = addressRow?.querySelector(".who");
-      if (!who) return;
-      who.querySelector(".sub")?.remove();
-      if (far.has(lanSelectedURL)) who.append(el("div", "sub", listed
-        ? t("An internet address: only the addresses under Allowed addresses get in")
-        : t("An internet address: anyone online can reach magpie here with a gateway key. To keep it to this network, list its range under Allowed addresses")));
-    };
-    controls.append(segs([["openai", "OpenAI"], ["anthropic", "Anthropic"]], lanProtocol,
-      (v) => { lanProtocol = v; update(); }), address, copyControl);
-    const addressRow = row(t("Address"), "", "", controls);
-    addressRow.classList.add("lan-address-row");
-    update();
-  }
-  if (sub) row(head || t("In a container"), sub, "").classList.add("lan-container");
-  renderJoin(s, box);
-}
-
-// renderJoin: Join with a password (EV_John_Liu on X), under the shared
-// address. With a password set, another computer opens <address>/join,
-// types it, and gets a gateway key of its own, named for it in Gateway
-// keys, and the setup for its agents. Only a hash is kept: the field is
-// always empty, and a password typed in it replaces the one set.
-let joinDraft = { value: "", err: "" };
-function renderJoin(s, box) {
-  const d = joinDraft;
-  const set = (password) => writingPrefs(api("settings/join", { password }))
-    .then((ns) => { prefs = ns; joinDraft = { value: "", err: "" }; renderSettings(); status(t("Saved"), "ok", 1500); })
-    .catch((e) => { d.err = t(e.message); status(d.err, "err"); renderSettings(); });
-  const r = el("div", "row pref rule-row join-row");
+  if (!s.onNetwork) return;
+  const r = el("div", "row pref");
   const who = el("div", "who");
-  who.append(el("div", "name", t("Join with a password")),
-    el("div", "sub" + (d.err ? " err" : ""), d.err || t("Other computers open the join link and type this password to get a gateway key of their own and the setup for their agents")));
-  const field = input(d.value, s.joinOn ? t("New password") : t("Password"));
-  field.type = "password";
-  field.className = "words rule-match join-pw";
-  field.setAttribute("aria-label", t("Password"));
-  field.autocomplete = "new-password";
-  field.spellcheck = false;
-  const go = el("button", "text", t("Set"));
-  go.type = "button";
-  go.onclick = () => {
-    d.value = field.value;
-    if (!d.value) return field.focus();
-    set(d.value);
-  };
-  field.oninput = () => { d.value = field.value; };
-  field.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") go.onclick(); };
-  const val = el("div", "val rule-add");
-  val.append(field, go);
-  if (s.joinOn) {
-    const off = el("button", "text join-off", t("Turn off joining"));
-    off.type = "button";
-    off.onclick = () => set("");
-    val.append(off);
-  }
-  r.append(who, val);
+  const port = (s.addrEnv || "").split(":").pop() || String(s.port || 3425);
+  who.append(el("div", "name", t("Gateway on the network")),
+    el("div", "sub", s.inContainer
+      ? t("MAGPIE_ADDR={addr} listens on every address in this container: publish the port as -p 127.0.0.1:{port}:{port} to keep the gateway on this computer", { addr: s.addrEnv, port })
+      : t("MAGPIE_ADDR={addr} has the gateway listen on the network: set it to 127.0.0.1:{port}, or unset it, and restart magpie to keep the gateway on this computer", { addr: s.addrEnv, port })));
+  r.append(who);
   box.append(r);
-  if (!s.joinOn || !lanSelectedURL) return;
-  const link = lanSelectedURL + "/join";
-  const lr = el("div", "row pref join-link-row");
-  const lw = el("div", "who");
-  lw.append(el("div", "name", t("Join link")));
-  const lv = el("div", "val");
-  lv.append(el("code", "", link), copyBtn(link, t("Join link")));
-  lr.append(lw, lv);
-  box.append(lr);
 }
 
 // renderWebPage: Browser access, the app's own page served to a browser
@@ -919,74 +796,3 @@ function renderWebPage(asked) {
   box.replaceChildren(...rows);
 }
 
-// renderRemote: Another magpie, a magpie on a server (magpie daemon install
-// --web, magpie web, or an app's Browser access) opened in a window of the
-// app's own (xuanwo on X: its routing and usage, read from the desktop).
-// The window is that magpie's web page, signed in with the key in its link
-// as a browser is; the app checks the key before opening it and keeps the
-// address and key on this computer alone (remote.go). The key is never
-// read back into the page. The app's windows alone draw it.
-let remoteState = null, remoteDraft = { url: null, key: "" };
-function remoteSays(m) {
-  let x;
-  if (/^type the other magpie's address/.test(m)) return t("Type the other magpie’s address");
-  if (/^type that magpie's key/.test(m)) return t("Type that magpie’s key: the k= in the link it printed, or its MAGPIE_WEB_KEY");
-  if (/turned the key away/.test(m)) return t("That magpie turned the key away: use the key in the link it printed");
-  if (/doesn't let this computer in/.test(m)) return t("That magpie doesn’t let this computer in: add this computer’s address to its allowed addresses");
-  if ((x = /^(\S+) is a name on the internet/.exec(m))) return t("{host} is a name on the internet: open it over https://, or the key crosses the network unencrypted", { host: x[1] });
-  if ((x = /^(\S+) isn't reached through Tailscale/.exec(m))) return t("{host} isn’t reached through Tailscale from this computer: turn Tailscale on, or open it over https://", { host: x[1] });
-  if ((x = /^(\S+) is a Tailscale address, which a Mac opens over https:\/\/ only/.exec(m))) return t("{host} is a Tailscale address, which a Mac opens over https:// only: type the machine’s .ts.net name, or open it over https://", { host: x[1] });
-  if ((x = /^(\S+)'s certificate isn't trusted/.exec(m))) return t("{host}’s certificate isn’t trusted by this computer", { host: x[1] });
-  if ((x = /^(\S+) doesn't answer/.exec(m))) return t("{host} doesn’t answer", { host: x[1] });
-  if ((x = /^(\S+) answered .*not as a magpie page/.exec(m))) return t("{host} doesn’t answer as a magpie page: check the address and port (magpie web’s is 3430)", { host: x[1] });
-  if (/^the key is \d+ characters/.test(m)) return t("The key is too short");
-  if (/^the key takes letters/.test(m)) return t("The key takes letters, digits and - . _ ~ only");
-  return t(m);
-}
-function renderRemote(asked) {
-  const head = $("#remoteHead"), box = $("#remoteList");
-  if (!box) return;
-  head.hidden = box.hidden = web;
-  if (web) return;
-  if (!asked) api("remote").then((r) => { remoteState = r; renderRemote(true); }).catch(() => {});
-  const s = remoteState;
-  if (!s) return;
-  const row = (name, ...tools) => {
-    const r = el("div", "row pref");
-    const who = el("div", "who");
-    who.append(el("div", "name", name));
-    const val = el("div", "val");
-    val.append(...tools);
-    r.append(who, val);
-    return r;
-  };
-  const addr = input(remoteDraft.url ?? s.url, "https://magpie.example.com");
-  addr.className = "words remote-url";
-  addr.setAttribute("aria-label", t("Address"));
-  addr.oninput = () => { remoteDraft.url = addr.value; };
-  const key = input(remoteDraft.key, s.hasKey ? t("Kept") : t("The k= in its link"), "password");
-  key.className = "words remote-key";
-  key.setAttribute("aria-label", t("Key"));
-  key.oninput = () => { remoteDraft.key = key.value; };
-  const open = el("button", "text", t("Open"));
-  open.onclick = () => {
-    open.disabled = true;
-    api("remote", { url: addr.value, key: key.value })
-      .then((r) => {
-        remoteState = r; remoteDraft = { url: null, key: "" }; renderRemote(true);
-        // plain http over Tailscale (@baysonfox on X): its WireGuard encrypts the way
-        if (r.tailnet) status(t("Over Tailscale, which encrypts the connection"), "ok");
-      })
-      .catch((e) => { open.disabled = false; status(remoteSays(e.message), "err"); });
-  };
-  for (const f of [addr, key]) f.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") open.onclick(); };
-  const tools = [key, open];
-  if (s.url) {
-    const forget = el("button", "text", t("Forget"));
-    forget.onclick = () => api("remote/forget", {})
-      .then((r) => { remoteState = r; remoteDraft = { url: null, key: "" }; renderRemote(true); })
-      .catch(statusTErr);
-    tools.push(forget);
-  }
-  box.replaceChildren(row(t("Address"), addr), row(t("Key"), ...tools));
-}

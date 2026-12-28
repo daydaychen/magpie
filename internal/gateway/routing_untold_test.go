@@ -23,9 +23,7 @@ func TestSharedCallerToldNoRouting(t *testing.T) {
 	fresh(t)
 	newSharedVendor(t)
 	_, secrets := newCaller(t, "Mem")
-	if err := settings.Save(settings.Settings{LAN: true}); err != nil {
-		t.Fatal(err)
-	}
+	t.Setenv("MAGPIE_ADDR", "0.0.0.0:3425")
 	t.Cleanup(func() { settings.Save(settings.Settings{}) })
 	told := func(res *http.Response) bool {
 		return res.Header.Get(providerHeader) != "" || res.Header.Get(modelHeader) != ""
@@ -72,9 +70,9 @@ func TestSharedCallerToldNoRouting(t *testing.T) {
 		}
 	}
 
-	// another magpie, with the same key, is told
+	// a magpie's User-Agent is no exception: with a key, it is untold too
 	res, b := callers["lan"]("/v1/chat/completions", sharedRequests[0].body, "User-Agent", "magpie/0.1.9999")
-	if res.StatusCode != http.StatusOK || res.Header.Get(providerHeader) != "fake" || res.Header.Get(modelHeader) != "fake/m1" {
+	if res.StatusCode != http.StatusOK || told(res) {
 		t.Errorf("another magpie: %d %v %s", res.StatusCode, res.Header, b)
 	}
 	native := sharedRequests[len(sharedRequests)-1]

@@ -5,7 +5,6 @@ import (
 	"net/http"
 
 	"github.com/yetone/magpie/internal/access"
-	"github.com/yetone/magpie/internal/provider"
 )
 
 // A gateway key reaches two surfaces, each chosen on its own
@@ -31,8 +30,7 @@ var keyModelRoutes = map[string]bool{
 	"POST /api/show": true, "POST /api/chat": true, "POST /api/generate": true,
 	"GET /v1/magpie/quotas": true, "GET /v1/magpie/quotas/history": true, "GET " + AccountsPath: true,
 	mgmtAuthFilesPattern: true, mgmtAPICallPattern: true, mgmtPattern: true,
-	"GET " + provider.RemoteCardsPath: true, "POST " + provider.RemoteRefreshPath: true,
-	"POST " + provider.RemoteCodexResetPath: true, "GET " + provider.RemoteAgentModelsPath: true, "POST " + AgentConfigPath: true,
+	"POST " + AgentConfigPath: true,
 	"GET /v1/magpie/route": true, "GET " + StatuslinePath: true, "POST " + StatuslinePath: true,
 	"GET /v1/magpie/trace": true, "GET " + routeSnapshotPath: true, "GET " + routeEventsPath: true,
 	"GET " + ChatPagePath + "/models":                     true,

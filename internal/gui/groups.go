@@ -201,8 +201,6 @@ func offWhy(p provider.Provider) (why, agent string) {
 		return "unready", ""
 	case p.KeptToAgent():
 		return "kept", p.KeptAgentName()
-	case p.SelfLeftOut():
-		return "self", ""
 	}
 	return "off", ""
 }
@@ -628,7 +626,6 @@ func groupsState() groupsJSON {
 				if m.Account != "" {
 					m.On = 1 // its own account alone
 				}
-				m.Cards = provider.RemoteCardOf(p, model)
 				m.CanFast = provider.CanFast(p, model)
 				m.OwnFast = m.CanFast && provider.OwnFast(p, model)
 				m.Fast = m.CanFast && g.IsFast(id)

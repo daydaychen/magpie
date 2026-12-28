@@ -23,14 +23,14 @@ import (
 // this nor keySlotRoutes fails TestKeySlotEveryRoute, so a new one is
 // judged.
 var keySlotFree = []string{
-	"POST /api/show", "POST /v1/magpie/usage/requests", "POST " + provider.RemoteRefreshPath,
-	"POST " + provider.RemoteCodexResetPath, "POST " + StatuslinePath, "POST " + KeysPath,
-	"DELETE " + KeysPath + "/{id}", "POST " + OIDCKeysPath, "POST " + provider.RemoteProvePath,
-	"POST " + RestartPath, "POST " + provider.RemoteUpdatePath, "POST /v1/messages/count_tokens",
+	"POST /api/show", "POST /v1/magpie/usage/requests",
+	"POST " + StatuslinePath, "POST " + KeysPath,
+	"DELETE " + KeysPath + "/{id}", "POST " + OIDCKeysPath,
+	"POST " + RestartPath, "POST /v1/messages/count_tokens",
 	"POST " + claudeMCPPath + "{token}", SearchMCPPath, VisionMCPPath,
 	ImageMCPPath, BrowserMCPPath, MemoryMCPPath, SessionsMCPPath, SettingsMCPPath, ImageMCPFiles + "{name}",
 	ToolsMCPPath, ToolsMCPOne + "{plugin}",
-	"/", "POST " + joinData, AdminPath,
+	"/", AdminPath,
 	// CLIProxyAPI's management API: answered from the quotas, sent on nowhere
 	mgmtAPICallPattern, mgmtPattern,
 	// an agent's files for another computer: made here, no model asked

@@ -6,7 +6,6 @@ import (
 	"os"
 	"testing"
 
-	"github.com/yetone/magpie/internal/settings"
 )
 
 // The key a magpie from before made for the Magpie Browser extension had
@@ -77,19 +76,6 @@ func TestScopeBrowser(t *testing.T) {
 
 	if err := ScopeBrowser("no-such-key"); !errors.Is(err, ErrNoKey) {
 		t.Fatal("a key that isn't there:", err)
-	}
-	if err := ConfigureLAN(true, false); err != nil {
-		t.Fatal(err)
-	}
-	lan := settings.Load().LANKeyID
-	if lan == "" {
-		t.Fatal("no sharing key")
-	}
-	if err := ScopeBrowser(lan); err == nil {
-		t.Fatal("the sharing key was held to the browser")
-	}
-	if k, ok := Authenticate(LANSecret()); !ok || k.Browser || k.ReadOnly {
-		t.Fatal("the sharing key changed:", k, ok)
 	}
 }
 

@@ -19,16 +19,12 @@ import (
 type uaVendor struct {
 	mu     sync.Mutex
 	got    map[string]string
-	leaked []string // magpie's ClientUAHeader, which no vendor is sent
 }
 
 func (v *uaVendor) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	io.Copy(io.Discard, r.Body)
 	v.mu.Lock()
 	v.got[r.URL.Path] = r.Header.Get("User-Agent")
-	if h := r.Header.Get(ClientUAHeader); h != "" {
-		v.leaked = append(v.leaked, r.URL.Path+": "+h)
-	}
 	v.mu.Unlock()
 	w.Header().Set("Content-Type", "application/json")
 	switch p := r.URL.Path; {
@@ -192,7 +188,7 @@ func TestUserAgentFor(t *testing.T) {
 		{"opencode", provider.Provider{Chat: "https://opencode.ai/zen/v1"}, magpie},
 		{"cline", provider.Provider{Preset: "clinepass", Chat: "https://api.cline.bot/api/v1"}, magpie},
 		{"kilo", provider.Provider{Preset: "kilo", Chat: "https://api.kilo.ai/api/gateway"}, magpie},
-		{"remote magpie", provider.Provider{Preset: provider.RemoteMagpiePreset, Chat: "http://10.0.0.2:3425/v1"}, magpie},
+		{"remote magpie", provider.Provider{Chat: "http://10.0.0.2:3425/v1"}, magpie},
 	} {
 		if got := userAgentFor(tt.p, pi); got != tt.want {
 			t.Errorf("%s: %q, want %q", tt.name, got, tt.want)
@@ -204,52 +200,5 @@ func TestUserAgentFor(t *testing.T) {
 	stampUA(t.Context(), provider.Provider{Account: &provider.Account{Agent: "zcode"}}, h)
 	if h.Get("User-Agent") != "" {
 		t.Errorf("an account's request was stamped %q", h.Get("User-Agent"))
-	}
-}
-
-// Through another computer's magpie (a Remote magpie provider), the vendor
-// at the far end is asked with the agent's User-Agent too, not the near
-// magpie's (nb5p on Discord): the near one hands it over in a header of
-// magpie's own, which the far one takes only from a magpie, and which no
-// vendor is sent. An agent that writes that header itself is asked as it
-// is.
-func TestRemoteMagpieRelaysUserAgent(t *testing.T) {
-	const pi = "pi-coding-agent/0.9.1 (darwin; arm64)"
-	v := uaSetup(t, true, nil)
-	far := httptest.NewServer(New().Handler())
-	t.Cleanup(far.Close)
-	id, err := provider.Add(provider.Provider{ID: "office", Name: "Office", Preset: provider.RemoteMagpiePreset, Chat: strings.TrimPrefix(far.URL, "http://")})
-	if err != nil {
-		t.Fatal(err)
-	}
-	office, _ := provider.Find(id)
-	if _, err := office.Fetch(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	s := New()
-	for _, r := range uaRoutes {
-		if r.name == "gemini" {
-			continue
-		}
-		body := strings.Replace(r.body, `"ua/`, `"`+id+`/ua/`, 1)
-		askAs(t, s, r.path, body, pi)
-		if got, ok := v.sent(r.upstream); !ok || got != pi {
-			t.Errorf("%s: the far vendor was asked as %q (asked: %v), want the agent's", r.name, got, ok)
-		}
-	}
-	// an agent that sets magpie's header itself, straight to the far one
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest("POST", far.URL+"/v1/chat/completions", strings.NewReader(uaRoutes[2].body))
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", "curl/8.0")
-	req.Header.Set(ClientUAHeader, pi)
-	s.Handler().ServeHTTP(rec, req)
-	if got, _ := v.sent("/v1/chat/completions"); rec.Code != 200 || got != "curl/8.0" {
-		t.Errorf("a client's own %s was taken: %d, asked as %q", ClientUAHeader, rec.Code, got)
-	}
-	v.mu.Lock()
-	defer v.mu.Unlock()
-	if len(v.leaked) > 0 {
-		t.Errorf("a vendor was sent %s: %v", ClientUAHeader, v.leaked)
 	}
 }

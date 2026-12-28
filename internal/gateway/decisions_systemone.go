@@ -72,7 +72,7 @@ type systemOneTarget struct {
 // a Clef on Workers AI does, Google's gemini-decision-1 does (as image
 // blocks of its input), and another magpie passes them on.
 func (t systemOneTarget) takesImages() bool {
-	if t.p.IsRemoteMagpie() || t.p.DecideVia() == provider.ViaGoogle {
+	if t.p.DecideVia() == provider.ViaGoogle {
 		return true
 	}
 	return t.p.DecideVia() == provider.ViaCloudflare && provider.CloudflareClef(t.model)
@@ -90,7 +90,7 @@ func SystemOneTakesImages(p provider.Provider, model string) bool {
 // gemini-decision-1 does, as audio blocks of its input (#7790), and
 // another magpie passes it on. No other decision API has a place for it.
 func (t systemOneTarget) takesAudio() bool {
-	return t.p.IsRemoteMagpie() || t.p.DecideVia() == provider.ViaGoogle
+	return t.p.DecideVia() == provider.ViaGoogle
 }
 
 // systemOneAudio says whether a System One request carries audio, and a

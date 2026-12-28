@@ -276,7 +276,7 @@ func prevVendorKeeps(p provider.Provider) bool {
 // Mistral's is none: its responses are not stored, as its docs say
 // (provider.MistralResponses), so its turns are sent whole from the first.
 func prevRelay(p provider.Provider) bool {
-	return p.Account == nil && p.PluginProvider() == "" && !p.IsRemoteMagpie() && !prevVendorKeeps(p) && !p.MistralResponses()
+	return p.Account == nil && p.PluginProvider() == "" && !prevVendorKeeps(p) && !p.MistralResponses()
 }
 
 // prevDeltaLapse is how long a relay that answered a delta not as one is
@@ -470,7 +470,7 @@ func previousResponse(w http.ResponseWriter, r *http.Request, from provider.Prot
 		r = r.WithContext(context.WithValue(r.Context(), prevAskKey{}, ask))
 	}
 	var store bool
-	if json.Unmarshal(q["store"], &store) == nil && !store && !keepsTurnFor(r) {
+	if json.Unmarshal(q["store"], &store) == nil && !store {
 		// a client replaying its whole conversation itself (Codex's
 		// store-off history) echoes ids the upstream handed out for
 		// earlier turns: a cross-resource refusal of one is still
@@ -481,11 +481,6 @@ func previousResponse(w http.ResponseWriter, r *http.Request, from provider.Prot
 			r = r.WithContext(context.WithValue(r.Context(), prevAskKey{}, ask))
 		}
 		return w, r, body, nothing // the client asked that nothing be kept
-	}
-	if keepsTurnFor(r) {
-		// another magpie asked it kept, store false or not, and is told
-		// it is (remote_delta.go)
-		w.Header().Set(KeptTurnHeader, "1")
 	}
 	// what this turn adds: its input, copied out of the body but for
 	// what a kept turn holds the same bytes of (kept). A view held the

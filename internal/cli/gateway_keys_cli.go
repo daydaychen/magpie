@@ -29,78 +29,60 @@ func gatewayKeysTo(out io.Writer, args []string) error {
 	}
 	action := args[0]
 	if action == "limit" {
-		access.MigrateLegacyLANKeyBestEffort()
 		return gatewayKeyLimit(out, args[1:])
 	}
 	if action == "models" {
-		access.MigrateLegacyLANKeyBestEffort()
 		return gatewayKeyModels(out, args[1:])
 	}
 	if action == "aliases" {
-		access.MigrateLegacyLANKeyBestEffort()
 		return gatewayKeyAliases(out, args[1:])
 	}
 	if action == "accounts" {
-		access.MigrateLegacyLANKeyBestEffort()
 		return gatewayKeyAccounts(out, args[1:])
 	}
 	if action == "groups" || action == "group" {
 		return gatewayKeyGroups(out, args[1:])
 	}
 	if action == "quotas" {
-		access.MigrateLegacyLANKeyBestEffort()
 		return gatewayKeyQuotas(out, args[1:])
 	}
 	if action == "concurrency" {
-		access.MigrateLegacyLANKeyBestEffort()
 		return gatewayKeyConcurrency(out, args[1:])
 	}
 	if action == "sessions" {
-		access.MigrateLegacyLANKeyBestEffort()
 		return gatewayKeySessions(out, args[1:])
 	}
 	if action == "tier" {
-		access.MigrateLegacyLANKeyBestEffort()
 		return gatewayKeyTier(out, args[1:])
 	}
 	if action == "routing" {
-		access.MigrateLegacyLANKeyBestEffort()
 		return gatewayKeyRouting(out, args[1:])
 	}
 	if action == "redact" || action == "masking" {
-		access.MigrateLegacyLANKeyBestEffort()
 		return gatewayKeyRedact(out, args[1:])
 	}
 	if action == "mcp" {
-		access.MigrateLegacyLANKeyBestEffort()
 		return gatewayKeyMCP(out, args[1:])
 	}
 	if action == "access" {
-		access.MigrateLegacyLANKeyBestEffort()
 		return gatewayKeyAccess(out, args[1:])
 	}
 	if action == "admin" {
-		access.MigrateLegacyLANKeyBestEffort()
 		return gatewayKeyAdmin(out, args[1:])
 	}
 	if action == "memory" {
-		access.MigrateLegacyLANKeyBestEffort()
 		return gatewayKeyMemory(out, args[1:])
 	}
 	if action == "move" {
-		access.MigrateLegacyLANKeyBestEffort()
 		return gatewayKeyMove(out, args[1:])
 	}
 	if action == "issue" {
-		access.MigrateLegacyLANKeyBestEffort()
 		return gatewayKeyIssue(out, args[1:])
 	}
 	if action == "issuer" {
-		access.MigrateLegacyLANKeyBestEffort()
 		return gatewayKeyIssuer(out, args[1:])
 	}
 	if action == "oidc" {
-		access.MigrateLegacyLANKeyBestEffort()
 		return gatewayKeyOIDC(out, args[1:])
 	}
 	// add <name> --read-only: a key that reads stats and uses no model
@@ -142,7 +124,6 @@ func gatewayKeysTo(out io.Writer, args []string) error {
 	default:
 		return fmt.Errorf("unknown gateway-key command %q", action)
 	}
-	access.MigrateLegacyLANKeyBestEffort()
 	if action == "list" {
 		keys, err := access.List()
 		if err != nil {

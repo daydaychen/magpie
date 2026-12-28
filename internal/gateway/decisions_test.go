@@ -1,7 +1,6 @@
 package gateway
 
 import (
-	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -209,7 +208,6 @@ func TestCanDecide(t *testing.T) {
 		{"openai key", provider.Provider{ID: "openai", Key: "sk", Chat: "https://api.openai.com/v1"}, true},
 		{"azure", provider.Provider{ID: "az", Preset: provider.AzurePreset, Key: "k", Chat: "https://res.openai.azure.com/openai/v1"}, true},
 		{"azure by its host", provider.Provider{ID: "az2", Key: "k", Chat: "https://res.openai.azure.com/openai/v1"}, true},
-		{"another magpie", provider.Provider{ID: "office", Preset: provider.RemoteMagpiePreset, Key: "k", Chat: "http://192.168.1.20:3425/v1"}, true},
 		{"a chatgpt sign-in", provider.Provider{ID: "codex", Account: &provider.Account{Agent: "codex", User: "me@example.com"}, Chat: "https://api.openai.com/v1"}, false},
 		{"a plugin", provider.PluginForTest("grok", "grok"), false},
 		{"a relay", provider.Provider{ID: "relay", Key: "k", Chat: "https://relay.example/v1"}, false},
@@ -218,36 +216,6 @@ func TestCanDecide(t *testing.T) {
 		if got := canDecide(tc.p); got != tc.want {
 			t.Errorf("%s: %v", tc.name, got)
 		}
-	}
-}
-
-// Another magpie serves the Decisions API by routing it on: the request
-// reaches its /v1/decisions and, through it, OpenAI.
-func TestDecisionsThroughAnotherMagpie(t *testing.T) {
-	openai, _ := decidingProviders(t)
-	remote := httptest.NewServer(New().Handler())
-	t.Cleanup(remote.Close)
-	if err := provider.Save(provider.Provider{ID: "office", Preset: provider.RemoteMagpiePreset, Chat: remote.URL, Key: "remote-key", Models: []string{"openai/gpt-6-luna"}}); err != nil {
-		t.Fatal(err)
-	}
-	p, _ := provider.Find("office")
-	if _, err := p.Fetch(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	code, raw := postJSON(t, New(), "/v1/decisions", decisionAsked("office/openai/gpt-6-luna"))
-	if code != 200 || raw != decisionAnswer {
-		t.Fatalf("%d %s", code, raw)
-	}
-	if hits := openai.all(); len(hits) != 1 || hits[0].body["model"] != "gpt-6-luna" {
-		t.Fatalf("openai asked %+v", hits)
-	}
-	recs := decisionRecords(t, 2)
-	seen := map[string]bool{}
-	for _, r := range recs {
-		seen[r.Provider] = true
-	}
-	if !seen["office"] || !seen["openai"] {
-		t.Fatalf("recorded %+v", recs)
 	}
 }
 

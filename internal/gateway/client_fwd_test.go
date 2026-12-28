@@ -13,7 +13,6 @@ import (
 
 	"github.com/yetone/magpie/internal/access"
 	"github.com/yetone/magpie/internal/provider"
-	"github.com/yetone/magpie/internal/settings"
 )
 
 // forwardedFor reads the client a proxy says it passed on from each header
@@ -93,7 +92,7 @@ func TestForwardedForReads(t *testing.T) {
 func fwdServer(t *testing.T, look func(netip.Addr) string) (*Server, http.Handler, string) {
 	t.Helper()
 	fresh(t)
-	t.Setenv("MAGPIE_ADDR", "")
+	t.Setenv("MAGPIE_ADDR", "0.0.0.0:3425")
 	t.Setenv("MAGPIE_TRUST_PROXY", "")
 	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -103,19 +102,15 @@ func fwdServer(t *testing.T, look func(netip.Addr) string) (*Server, http.Handle
 	if err := provider.Save(provider.Provider{ID: "plan", Name: "Plan", Key: "upstream-secret", Chat: up.URL + "/v1", Models: []string{"m1"}}); err != nil {
 		t.Fatal(err)
 	}
-	s := settings.Load()
-	s.LAN, s.LANKey = true, "sk-magpie-test-lan-fwd"
-	if err := settings.Save(s); err != nil {
-		t.Fatal(err)
-	}
-	if err := access.MigrateLegacyLANKey(); err != nil {
+	lanKey, err := access.Update("add-key", access.Change{Name: "Remote"})
+	if err != nil {
 		t.Fatal(err)
 	}
 	was := clientNames
 	clientNames = &nameCache{ttl: time.Hour, missTTL: time.Hour, max: 8, look: func(_ context.Context, a netip.Addr) string { return look(a) }}
 	t.Cleanup(func() { clientNames = was })
 	srv := New()
-	return srv, lanGuard(srv.Handler()), s.LANKey
+	return srv, lanGuard(srv.Handler()), lanKey
 }
 
 func fwdDo(h http.Handler, method, path, from string, body io.Reader, hdr ...string) *httptest.ResponseRecorder {

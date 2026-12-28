@@ -16,7 +16,6 @@ import (
 	"net/http/httptrace"
 	"net/url"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -255,12 +254,7 @@ func (p Provider) test(ctx context.Context) []Result {
 	if len(out) == 0 && p.zenPublic() {
 		out = append(out, Result{Protocol: Chat, Error: zenPublicNone})
 	}
-	if p.IsRemoteMagpie() {
-		// The model list already checked its key and named its decisions.
-		if model := p.Jev(); listErr == nil && model != "" {
-			out = append(out, Result{Protocol: "decide", Model: model, OK: true, Status: http.StatusOK})
-		}
-	} else if p.Decides() {
+	if p.Decides() {
 		out = append(out, p.testDecide(ctx)...)
 	}
 	return out
@@ -1235,11 +1229,6 @@ func probeOnce(ctx context.Context, p Provider, proto Protocol, url string, body
 		p.warmPlugin(ctx)
 		wait = max(wait, pluginTestWait)
 	}
-	if p.IsRemoteMagpie() {
-		// it serves plugins' models too, and retries for them
-		// (pluginTestWait)
-		wait = max(wait, pluginTestWait)
-	}
 	ctx, cancel := context.WithTimeout(probelog.WithModel(ctx, model), wait)
 	defer cancel()
 	rctx := ctx
@@ -1287,11 +1276,6 @@ func probeOnce(ctx context.Context, p Provider, proto Protocol, url string, body
 		// a model its vendor has queued is said so at once, not waited
 		// out for minutes as an agent's turn is (Qoder's free models)
 		req.Header.Set(FallbackHeader, "1")
-	}
-	if p.IsRemoteMagpie() {
-		// its gateway takes no pause that ends past the test's wait, and
-		// the test is told the error (WaitHeader, plugins#827)
-		req.Header.Set(WaitHeader, strconv.Itoa(int(wait/time.Second)))
 	}
 	if err := p.Sign(ctx, req, proto, body); err != nil {
 		r.Error = err.Error()

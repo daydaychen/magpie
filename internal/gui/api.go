@@ -29,7 +29,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/yetone/magpie/internal/access"
 	"github.com/yetone/magpie/internal/agent"
 	"github.com/yetone/magpie/internal/agentplug"
 	"github.com/yetone/magpie/internal/applog"
@@ -571,7 +570,6 @@ type settingsJSON struct {
 	MTLSCerts []mtlsCert `json:"mtlsCerts,omitempty"`
 	MTLSErr   string     `json:"mtlsError,omitempty"`
 	MTLSSaved string     `json:"mtlsSaved,omitempty"`
-	// JoinOn: a password is set to join with (join.go); the password
 	// itself is never sent
 	JoinOn bool `json:"joinOn,omitempty"`
 	// Dir is the data folder beside a portable magpie (#508)
@@ -1050,11 +1048,10 @@ func settingsState() settingsJSON {
 	if list, env := gateway.AllowIPs(); env {
 		s.AllowIPsEnv, s.AllowIPsFromEnv = os.Getenv(gateway.AllowIPsEnv), list
 	}
-	if s.LAN || s.OnNetwork || s.MTLS {
+	if s.OnNetwork || s.MTLS {
 		s.MTLSCerts, s.MTLSErr = mtlsCerts()
 	}
-	s.JoinOn = access.JoinOn()
-	if s.LAN || gateway.OnNetwork() {
+	if gateway.OnNetwork() {
 		s.PublicURL = gateway.PublicURL()
 		s.PublicKind = gateway.URLKind(s.PublicURL)
 	}
@@ -1063,7 +1060,6 @@ func settingsState() settingsJSON {
 	s.Web = webPage.Load()
 	s.GatewayOn, s.GatewayWhy = gatewayMode(s.Web)
 	s.GatewayPaused = pausedNow()
-	s.LANKey = "" // the retained credential belongs on disk, not in UI state
 	s.BarkKeySet, s.BarkKey = strings.TrimSpace(s.BarkKey) != "", ""
 	s.TelegramSet, s.TelegramToken = strings.TrimSpace(s.TelegramToken) != "", ""
 	s.DiscordSet, s.DiscordWebhook = strings.TrimSpace(s.DiscordWebhook) != "", ""
@@ -1103,7 +1099,7 @@ func settingsState() settingsJSON {
 			s.OTelEnv = true
 		}
 	}
-	if s.LAN {
+	if gateway.OnNetwork() {
 		s.LANURLs, s.LANContainer = gateway.LANURLs(), gateway.ContainerAddrs()
 		s.LANContainerHost = gateway.ContainerHostURL()
 		s.LANLazyCat, s.LANLazyCatBox = gateway.LazyCatURL(), gateway.LazyCatBox()
@@ -1528,7 +1524,7 @@ func Handler(w Windows, gw *gateway.Server) http.Handler {
 			// Discord: in Docker the line said the container's loopback)
 			// and, shared, the addresses other machines use, which the
 			// window's line names from the first paint (coeo91 on Discord)
-			if s.LAN || gateway.OnNetwork() {
+			if gateway.OnNetwork() {
 				side["lan"], side["lanURLs"] = true, gateway.LANURLs()
 				// in a container they are its own: the line names the host's
 				if gateway.ContainerAddrs() {
@@ -2015,7 +2011,6 @@ func Handler(w Windows, gw *gateway.Server) http.Handler {
 	dataFolderRoutes(mux, w)
 	restartRoutes(mux, w)
 	mtlsRoutes(mux, w)
-	joinRoutes(mux)
 	httpsRoutes(mux, w)
 	uninstallRoutes(mux, w)
 	archiveRoutes(mux)
@@ -2034,7 +2029,6 @@ func Handler(w Windows, gw *gateway.Server) http.Handler {
 	maskingRoutes(mux)
 	builtinRoutes(mux)
 	mux.HandleFunc("GET /api/settings", func(rw http.ResponseWriter, r *http.Request) {
-		access.MigrateLegacyLANKeyBestEffort()
 		writeJSON(rw, settingsState())
 	})
 	mux.HandleFunc("POST /api/settings", func(rw http.ResponseWriter, r *http.Request) {
@@ -3302,33 +3296,6 @@ func Handler(w Windows, gw *gateway.Server) http.Handler {
 		}
 		writeJSON(rw, settingsState())
 	})
-	// Sharing controls exposure; the gateway's named caller keys authenticate
-	// remote clients just as they do local ones.
-	mux.HandleFunc("POST /api/settings/lan", func(rw http.ResponseWriter, r *http.Request) {
-		var in struct{ On, NewKey bool }
-		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-			fail(rw, err)
-			return
-		}
-		// the agents reaching the gateway now: one in a WSL distro under NAT
-		// is given the sharing key, which this changes
-		on := agent.OnGateway()
-		if err := access.ConfigureLAN(in.On, in.NewKey); err != nil {
-			fail(rw, err)
-			return
-		}
-		if gw := served.Load(); gw != nil {
-			if err := gw.Relisten(); err != nil {
-				fail(rw, err)
-				return
-			}
-		}
-		out := settingsState()
-		if _, err := agent.Rekey(on); err != nil {
-			out.Rekeyed = err.Error()
-		}
-		writeJSON(rw, out)
-	})
 	// the web pages that may call the gateway from a browser (#1051), as
 	// their origins; none takes them all away
 	mux.HandleFunc("POST /api/settings/cors", func(rw http.ResponseWriter, r *http.Request) {
@@ -4031,7 +3998,7 @@ func held(h http.Handler) http.Handler {
 // disk (settingsState), for /api/state, which is polled, and the start's
 // read of the last one (lastKnown), which puts today's settings in it
 func stateSettings(s settings.Settings) settings.Settings {
-	s.Proxies, s.LANKey, s.BarkKey, s.GitHubToken = nil, "", "", ""
+	s.Proxies, s.BarkKey, s.GitHubToken = nil, "", ""
 	s.TelegramToken, s.DiscordWebhook = "", ""
 	s.PushoverToken, s.PushoverUser = "", ""
 	s.DingTalkWebhook, s.DingTalkSecret, s.ServerChanKey = "", "", ""

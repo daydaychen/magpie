@@ -30,7 +30,7 @@ var readOnlyRefused = []string{
 	"GET /api/hello", "GET /api/version", "GET /api/tags",
 	"POST /api/show", "POST /api/chat", "POST /api/generate",
 	// writes, another key's routes, the whole trace, debugging
-	"POST /v1/magpie/usage/requests", "POST " + provider.RemoteRefreshPath,
+	"POST /v1/magpie/usage/requests",
 	// the chat page's models, its chat, files and speech
 	"GET " + ChatPagePath + "/models",
 	"POST " + ChatPagePath + "/anthropic/v1/messages",
@@ -41,10 +41,6 @@ var readOnlyRefused = []string{
 	// CLIProxyAPI's management routes but its usage reads: its writes
 	// (reset-quota, auth-files' own), answered 404 or 405 to anyone
 	mgmtPattern,
-	// a Codex reset, which can't be undone (#3850)
-	"POST " + provider.RemoteCodexResetPath,
-	// an update another magpie asks for
-	"POST " + provider.RemoteUpdatePath,
 	"GET /v1/magpie/route", "GET /v1/magpie/trace",
 	"GET " + ClaudeRunsPath, "GET " + HeapPath, "GET " + CPUPath, "GET " + GoroutinesPath,
 	"POST " + RestartPath,
@@ -206,7 +202,7 @@ func TestReadOnlyKeyEveryRoute(t *testing.T) {
 		if c != 200 || !strings.Contains(b, "Laptop") {
 			t.Errorf("read-only key from %s: the usage summary: %d %.300s", from, c, b)
 		}
-		if c, b := do("GET", "/v1/magpie/quotas", from, display); c != 200 || strings.Contains(b, provider.KeyHeldCode) {
+		if c, b := do("GET", "/v1/magpie/quotas", from, display); c != 200 || strings.Contains(b, "gateway_key_held") {
 			t.Errorf("read-only key from %s: the quotas: %d %.300s", from, c, b)
 		}
 	}

@@ -10,7 +10,6 @@ import (
 	"github.com/yetone/magpie/internal/access"
 	"github.com/yetone/magpie/internal/gateway"
 	"github.com/yetone/magpie/internal/provider"
-	"github.com/yetone/magpie/internal/settings"
 )
 
 // adminGroupsHome is a sandbox with two providers, the first with one
@@ -138,11 +137,6 @@ func TestAdminAPIRoutingGroupsGuarded(t *testing.T) {
 	t.Setenv("MAGPIE_ADDR", "")
 	t.Setenv("MAGPIE_PUBLIC_URL", "")
 	t.Setenv("MAGPIE_TRUST_PROXY", "")
-	s := settings.Load()
-	s.LAN = true
-	if err := settings.Save(s); err != nil {
-		t.Fatal(err)
-	}
 	secret := map[string]string{}
 	for _, name := range []string{"plain", "local", "any"} {
 		k, err := access.Update("add-key", access.Change{Name: name})

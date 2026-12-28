@@ -59,7 +59,7 @@ func listTrimmed(r *http.Request) bool {
 // is (catalog's fetchPage), as "magpie" with no version, and its requests
 // as "magpie/<version>" (magpieAsks).
 func magpieLists(r *http.Request) bool {
-	return r.Header.Get("User-Agent") == "magpie" || magpieAsks(r)
+	return r.Header.Get("User-Agent") == "magpie"
 }
 
 // toldModels takes every field but listedFields off rows, the models a

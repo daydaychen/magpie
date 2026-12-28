@@ -1,7 +1,6 @@
 package gateway
 
 import (
-	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -12,7 +11,6 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/yetone/magpie/internal/catalog"
 	"github.com/yetone/magpie/internal/provider"
 	"github.com/yetone/magpie/internal/usage"
 )
@@ -46,23 +44,6 @@ func TestPluginToldTheCaller(t *testing.T) {
 	}
 	t.Cleanup(func() { usage.PluginAgents = was })
 
-	// this computer's magpie is also the other computer's Remote magpie:
-	// a request to office/… is passed on to it, as magpie's own
-	remote := httptest.NewServer(New().Handler())
-	t.Cleanup(remote.Close)
-	oid, err := provider.Add(provider.Provider{ID: "office", Name: "Office", Preset: provider.RemoteMagpiePreset, Chat: strings.TrimPrefix(remote.URL, "http://")})
-	if err != nil {
-		t.Fatal(err)
-	}
-	office, _ := provider.Find(oid)
-	if _, err := office.Fetch(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	here := "studio-ü"
-	was2 := hostName
-	hostName = func() string { return here }
-	t.Cleanup(func() { hostName = was2 })
-
 	type caller struct {
 		Agent string   `json:"agent"`
 		Name  string   `json:"name"`
@@ -76,10 +57,7 @@ func TestPluginToldTheCaller(t *testing.T) {
 	}{
 		{"an agent here, by its token", pid + "/fake-1", map[string]string{"Authorization": "Bearer " + TokenFor("alma")}, caller{"alma", "Alma", nil}},
 		{"an agent here, by its User-Agent", pid + "/fake-1", map[string]string{"User-Agent": "pi/0.9"}, caller{"pi", "Pi Agent", nil}},
-		{"passed on by this computer's Remote magpie", oid + "/" + pid + "/fake-1", map[string]string{"User-Agent": "pi/0.9"}, caller{"pi", "Pi Agent", []string{here}}},
-		{"passed on through two magpies", pid + "/fake-1", map[string]string{"User-Agent": "magpie/0.1.0", AgentHeader: "pi", ViaHeader: "MacBook-Pro", ViaChainHeader: "MacBook-Pro,office-mini", HopsHeader: "2"}, caller{"pi", "Pi Agent", []string{"MacBook-Pro", "office-mini"}}},
-		{"passed on by an older magpie", pid + "/fake-1", map[string]string{"User-Agent": "magpie/0.1.0", AgentHeader: "pi", ViaHeader: "笔记本", HopsHeader: "1"}, caller{"pi", "Pi Agent", []string{"笔记本"}}},
-		{"a client's own caller headers, not a magpie", pid + "/fake-1", map[string]string{"User-Agent": "pi/0.9", AgentHeader: "codex", ViaHeader: "elsewhere", provider.CallerAgentHeader: "codex", provider.CallerViaHeader: "elsewhere"}, caller{"pi", "Pi Agent", nil}},
+		{"a client's own caller headers, not a magpie", pid + "/fake-1", map[string]string{"User-Agent": "pi/0.9", provider.CallerAgentHeader: "codex", provider.CallerViaHeader: "elsewhere"}, caller{"pi", "Pi Agent", nil}},
 	}
 	var first sent
 	for i, tc := range cases {
@@ -151,49 +129,6 @@ func TestPluginToldTheCaller(t *testing.T) {
 			if b := first.h.Values(k); !slices.Equal(v, b) {
 				t.Errorf("%s: the vendor got %s %q where the first request's got %q", tc.name, k, v, b)
 			}
-		}
-	}
-}
-
-// A magpie passing on a request it was passed adds itself to the chain
-// (passOnCaller), so the magpie after it names every computer on the way.
-func TestPassOnCallerAddsThisComputer(t *testing.T) {
-	const here = "studio"
-	was := hostName
-	hostName = func() string { return here }
-	t.Cleanup(func() { hostName = was })
-	for _, tc := range []struct {
-		name      string
-		c         caller
-		via, want string
-	}{
-		{"an agent here", caller{agent: "pi"}, here, here},
-		{"passed on once before", caller{agent: "pi", via: "laptop", chain: []string{"laptop"}}, "laptop", "laptop," + here},
-		{"passed on twice before", caller{agent: "pi", via: "laptop", chain: []string{"laptop", "mini"}}, "laptop", "laptop,mini," + here},
-	} {
-		req := httptest.NewRequest("POST", "/v1/chat/completions", nil)
-		passOnCaller(context.WithValue(context.Background(), callerCtx{}, tc.c), req)
-		if v, ch := req.Header.Get(ViaHeader), req.Header.Get(ViaChainHeader); v != tc.via || ch != tc.want {
-			t.Errorf("%s: sent via %q, chain %q; want %q, %q", tc.name, v, ch, tc.via, tc.want)
-		}
-		// and the magpie after reads it back
-		in := httptest.NewRequest("POST", "/v1/chat/completions", nil)
-		in.Header = req.Header.Clone()
-		in.Header.Set("User-Agent", "magpie/0.1.0")
-		if got := callerFrom(in).chain; strings.Join(got, ",") != tc.want {
-			t.Errorf("%s: the next magpie read the chain %q; want %q", tc.name, got, tc.want)
-		}
-	}
-	// a chain that doesn't begin at the agent's computer, or has a part
-	// that isn't a name, is the computer alone
-	for _, ch := range []string{"elsewhere,mini", "laptop,,mini", "laptop,a b", "laptop" + strings.Repeat(",x", catalog.MaxVia)} {
-		in := httptest.NewRequest("POST", "/v1/chat/completions", nil)
-		in.Header.Set("User-Agent", "magpie/0.1.0")
-		in.Header.Set(AgentHeader, "pi")
-		in.Header.Set(ViaHeader, "laptop")
-		in.Header.Set(ViaChainHeader, ch)
-		if got := callerFrom(in).chain; !slices.Equal(got, []string{"laptop"}) {
-			t.Errorf("chain %q was read as %q; want [laptop]", ch, got)
 		}
 	}
 }

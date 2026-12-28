@@ -10,7 +10,6 @@ import (
 	"github.com/yetone/magpie/internal/budget"
 	"github.com/yetone/magpie/internal/oidc"
 	"github.com/yetone/magpie/internal/oidc/oidctest"
-	"github.com/yetone/magpie/internal/settings"
 )
 
 // #4531 (xazaj on X): a GitHub Actions job trades its OIDC token for a
@@ -97,13 +96,4 @@ func TestOIDCTokenTradedForKey(t *testing.T) {
 	}
 	// this computer may trade one too
 	issuedFrom(t, keysCall(h, "POST", OIDCKeysPath, fromHere, token(rule.Audience, nil), ""))
-	// not shared: another machine gets nothing, token or not
-	s := settings.Load()
-	s.LAN = false
-	if err := settings.Save(s); err != nil {
-		t.Fatal(err)
-	}
-	if w := keysCall(h, "POST", OIDCKeysPath, fromThere, token(rule.Audience, nil), ""); w.Code != http.StatusForbidden {
-		t.Fatal("not shared:", w.Code, w.Body.String())
-	}
 }

@@ -327,33 +327,12 @@ function renderGateway() {
   } else if (fix) box.append(fix);
 }
 
-// Share on local network, set on the page that hands out its keys (the
-// owner): the same setting as Settings › Network and sharing, and every
-// address the gateway answers on, each to copy.
-let gatewayLanBusy = false;
+// Where the gateway answers on the network (MAGPIE_ADDR, a Docker image),
+// each address to copy.
 function renderGatewayLan() {
   const g = providers.gateway;
   const box = $("#gatewayLan");
   box.replaceChildren();
-  const head = el("div", "row gw-share");
-  const choice = segs([["off", t("This computer")], ["on", t("Local network")]], g.lan ? "on" : "off", (v) => {
-    if (gatewayLanBusy || (v === "on") === !!g.lan) return;
-    gatewayLanBusy = true;
-    writingPrefs(api("settings/lan", { on: v === "on" }))
-      .then((ns) => { prefs = ns; if (ns.rekeyed) status(ns.rekeyed, "err"); })
-      .catch((e) => status(t(e.message), "err"))
-      .then(() => loadProviders().catch(() => {}))
-      .finally(() => {
-        gatewayLanBusy = false;
-        if (view !== "gateway" || !providers) return;
-        renderGatewayView();
-        if (providers.gateway.lan) loadGatewayKeys();
-      });
-  });
-  choice.setAttribute("role", "group");
-  choice.setAttribute("aria-label", t("Share on local network"));
-  head.append(el("div", "name grow", t("Share on local network")), choice);
-  box.append(head);
   const list = el("div", "gw-urls");
   const line = (label, url) => {
     const r = el("div", "gw-url");
@@ -369,10 +348,6 @@ function renderGatewayLan() {
   const { urls, others, sub } = gwLAN(g);
   line(addrWho(g, shown, others), shown);
   if (g.lan) {
-    // each address named as Connect's menu names it (addrWho): this
-    // network's first, then the one other containers on this host use
-    // (the host's Docker bridge address), then one on the internet (an
-    // ISP's static one); a name said once for the lines it heads
     const said = [addrWho(g, shown, others)], rest = urls.filter((u) => u !== shown);
     const order = [t("Local network"), t("Public address"), t("LazyCat client"), t("Other containers on this host"), t("On the internet")];
     rest.map((u) => [addrWho(g, u, others), u]).sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]))

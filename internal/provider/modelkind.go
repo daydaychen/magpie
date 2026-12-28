@@ -48,7 +48,7 @@ func isKind(k string) bool {
 // images and videos APIs under it. A subscription's account, another magpie
 // (whose own list says) and a decision API's can't.
 func (p Provider) MarksKinds() bool {
-	return p.Account == nil && !p.IsRemoteMagpie() && !p.DecideOnly() &&
+	return p.Account == nil && !p.DecideOnly() &&
 		(p.Base(Chat) != "" || p.Base(Responses) != "")
 }
 

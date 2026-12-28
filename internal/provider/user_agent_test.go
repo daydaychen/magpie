@@ -23,7 +23,6 @@ func TestPassesUserAgent(t *testing.T) {
 		{"opencode", Provider{Chat: "https://opencode.ai/zen/v1"}, false},
 		{"cline", Provider{Preset: "clinepass", Chat: "https://api.cline.bot/api/v1"}, false},
 		{"kilo", Provider{Preset: "kilo", Chat: "https://api.kilo.ai/api/gateway"}, false},
-		{"another magpie", Provider{Preset: RemoteMagpiePreset, Chat: "http://10.0.0.2:3425/v1"}, false},
 	} {
 		if got := tt.p.PassesUserAgent(); got != tt.want {
 			t.Errorf("%s: %v, want %v", tt.name, got, tt.want)

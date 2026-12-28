@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/yetone/magpie/internal/access"
-	"github.com/yetone/magpie/internal/settings"
 )
 
 // A tunnel or proxy on this computer (cloudflared, ngrok, Tailscale serve,
@@ -51,7 +50,7 @@ func TestProxiedLoopbackNeedsTheKey(t *testing.T) {
 	}
 	for name, hdr := range tunnels {
 		c, body := call("/v1/messages", append([]string{"Authorization", "Bearer magpie"}, hdr...)...)
-		if c != http.StatusForbidden || reached != "" || !strings.Contains(body, "proxy or tunnel") || !strings.Contains(body, "Share on local network") {
+		if c != http.StatusForbidden || reached != "" || !strings.Contains(body, "proxy or tunnel") || !strings.Contains(body, "listens on the network") {
 			t.Fatalf("%s, magpie not shared: %d %q reached=%q", name, c, body, reached)
 		}
 	}
@@ -77,9 +76,7 @@ func TestProxiedLoopbackNeedsTheKey(t *testing.T) {
 
 	// a proxy that signs its own clients in is said to be trusted
 	t.Setenv("MAGPIE_TRUST_PROXY", "1")
-	s := settings.Load()
-	s.LAN = false
-	settings.Save(s)
+	t.Setenv("MAGPIE_ADDR", "")
 	if c, _ := call("/v1/messages", "Authorization", "Bearer magpie", "X-Forwarded-For", "10.0.0.2"); c != 200 {
 		t.Fatal("MAGPIE_TRUST_PROXY:", c)
 	}

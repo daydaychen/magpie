@@ -3,7 +3,6 @@ package gateway
 import (
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/yetone/magpie/internal/access"
 	"github.com/yetone/magpie/internal/provider"
@@ -132,31 +131,6 @@ func (s *quotaScope) cards(cs []provider.SubscriptionQuota) []provider.Subscript
 		}
 	}
 	return out
-}
-
-// writeCards answers another magpie the cards the key may be told. A key
-// told none of the cards here is answered as held: the other magpie then
-// shows the key's own limit, not that nothing was read here, which a
-// refresh wouldn't change.
-func writeCards(w http.ResponseWriter, r *http.Request, s *quotaScope) {
-	// without the accounts left off here, which routing here never picks
-	// (#8353)
-	all := provider.PeerCards(time.Now())
-	cs := s.cards(all)
-	if len(cs) == 0 && len(all) > 0 {
-		refuseHeld(w, r, heldRefused)
-		return
-	}
-	// each window's whole (Holds), reckoned here from the calls routed
-	// here, which the other magpie can't (linkaww on Discord: a Docker
-	// magpie's Codex card had none on the computer reading it). A held key
-	// is told none, as in quotas.
-	if s == nil && provider.ReckonHolds != nil {
-		cs = provider.ReckonHolds(cs, time.Now())
-	}
-	// with what routing reads of each window, so the other magpie can
-	// weigh this one by them (#6708)
-	writeJSON(w, 200, map[string]any{"object": "list", "data": provider.ToldRouting(cs)})
 }
 
 // quotas is qs as the key may be told them. A window's whole (Holds,

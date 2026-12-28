@@ -356,15 +356,6 @@ func TestImageMCPFileLinkOpensWithoutKey(t *testing.T) {
 	if c := get(urls[0]); c != 200 {
 		t.Fatalf("its key on again: %d", c)
 	}
-	// not shared, the token opens nothing from another computer
-	st := settings.Load()
-	st.LAN = false
-	if err := settings.Save(st); err != nil {
-		t.Fatal(err)
-	}
-	if c := get(urls[0]); c != http.StatusForbidden {
-		t.Fatalf("not shared: %d", c)
-	}
 }
 
 // A gateway key past its limit draws nothing through the server.

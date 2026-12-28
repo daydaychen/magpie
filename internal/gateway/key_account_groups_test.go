@@ -20,7 +20,7 @@ func TestGatewayKeyAccountGroupsKeyedRoutes(t *testing.T) {
 	up := newKeptOutUp(t)
 	for _, p := range []provider.Provider{
 		{ID: "relay", Name: "Relay", Chat: up.URL + "/v1", Anthropic: up.URL, Key: "kA", Keys: []provider.KeyAccount{{Key: "kB"}}, Models: []string{"m", "gpt-image-1"}},
-		{ID: "office", Name: "Office", Preset: provider.RemoteMagpiePreset, Chat: up.URL + "/v1", Key: "oA", Keys: []provider.KeyAccount{{Key: "oB"}}, Models: []string{"grok-imagine-video"}},
+		{ID: "office", Name: "Office", Chat: up.URL + "/v1", Key: "oA", Keys: []provider.KeyAccount{{Key: "oB"}}, Models: []string{"grok-imagine-video"}},
 		{ID: "jev", Name: "Jev", Decide: up.URL + "/decide/v1", Key: "jA", Keys: []provider.KeyAccount{{Key: "jB"}}, Models: []string{"jev-latest"}},
 	} {
 		if err := provider.Save(p); err != nil {

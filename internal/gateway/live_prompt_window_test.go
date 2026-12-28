@@ -84,7 +84,7 @@ func TestLivePromptHasItsWindow(t *testing.T) {
 		up := httptest.NewServer(h)
 		t.Cleanup(up.Close)
 		t.Cleanup(let) // before the server's Close, which waits on it
-		if err := provider.Save(provider.Provider{ID: "remote-magpie", Name: "Remote", Preset: provider.RemoteMagpiePreset, Key: "sk-magpie-x", Chat: up.URL}); err != nil {
+		if err := provider.Save(provider.Provider{ID: "remote-magpie", Name: "Remote", Key: "sk-magpie-x", Chat: up.URL}); err != nil {
 			t.Fatal(err)
 		}
 		// the other magpie's /v1/models, which says the window

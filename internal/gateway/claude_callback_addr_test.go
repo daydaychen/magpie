@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/yetone/magpie/internal/provider"
-	"github.com/yetone/magpie/internal/settings"
 )
 
 // ownIPv4 is an IPv4 address of one of this computer's interfaces that
@@ -112,9 +111,6 @@ func TestOnlyALiveRunsCallbackSkipsTheKey(t *testing.T) {
 	fresh(t)
 	t.Setenv("MAGPIE_ADDR", "0.0.0.0:3425")
 	t.Setenv("MAGPIE_TRUST_PROXY", "")
-	if err := settings.Save(settings.Settings{LAN: false}); err != nil {
-		t.Fatal(err)
-	}
 	newCaller(t, "Host")
 	h := lanGuard(New().Handler())
 	token := randomToken()

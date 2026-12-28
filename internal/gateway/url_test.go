@@ -9,7 +9,6 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/yetone/magpie/internal/settings"
 	"github.com/yetone/magpie/internal/testenv"
 )
 
@@ -139,25 +138,18 @@ func TestOnNetwork(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", filepath.Join(h, ".local"))
 	for _, c := range []struct {
 		addr string
-		lan  bool
 		want bool
 	}{
-		{"127.0.0.1:3425", false, false},
-		{"127.0.0.1:3425", true, false},
-		{"localhost:3425", false, false},
-		{"[::1]:3425", false, false},
-		{"0.0.0.0:3425", false, true},
-		{"0.0.0.0:3425", true, true},
-		{":3425", false, true},
-		{"10.0.0.5:3425", false, true},
-		{"10.0.0.5:3425", true, true},
+		{"127.0.0.1:3425", false},
+		{"localhost:3425", false},
+		{"[::1]:3425", false},
+		{"0.0.0.0:3425", true},
+		{":3425", true},
+		{"10.0.0.5:3425", true},
 	} {
 		t.Setenv("MAGPIE_ADDR", c.addr)
-		if err := settings.Save(settings.Settings{LAN: c.lan}); err != nil {
-			t.Fatal(err)
-		}
 		if got := OnNetwork(); got != c.want {
-			t.Errorf("%s shared=%v: %v, want %v", c.addr, c.lan, got, c.want)
+			t.Errorf("%s: %v, want %v", c.addr, got, c.want)
 		}
 	}
 }

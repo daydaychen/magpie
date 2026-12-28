@@ -78,11 +78,6 @@ func TestModelsListSuffixModes(t *testing.T) {
 			t.Fatalf("%s: %v", c.mode, got)
 		}
 	}
-	// another magpie names the models by its own user's switch, from the
-	// vendor's names it is given
-	if got := list(provider.DrawersHeader, "1"); !strings.HasPrefix(got["b/luna"], "Luna|") {
-		t.Fatalf("another magpie: %v", got)
-	}
 }
 
 // Image models in /v1/models (?kind=image) follow Model IDs as names too,
@@ -112,9 +107,6 @@ func TestDrawerRowsFollowModelIDsAsNames(t *testing.T) {
 	}
 	if got := rows()[ref]; got != ref+"|"+ref {
 		t.Fatalf("Model IDs as names: %q", got)
-	}
-	if got := rows(provider.DrawersHeader, "1")[ref]; got != before {
-		t.Fatalf("another magpie: %q, want %q", got, before)
 	}
 	if err := settings.Edit(func(s *settings.Settings) error {
 		s.ModelNames = map[string]string{ref: "Painter"}

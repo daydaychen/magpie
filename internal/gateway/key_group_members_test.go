@@ -105,7 +105,7 @@ func TestKeyNotGivenTheGroupIsListedItsMembers(t *testing.T) {
 	hold([]string{"codex/*", "codex/gpt-6-luna"}, accts)
 	remote := httptest.NewServer(New().Handler())
 	t.Cleanup(remote.Close)
-	id, err := provider.Add(provider.Provider{ID: "office", Name: "Office", Key: secrets[0], Preset: provider.RemoteMagpiePreset, Chat: strings.TrimPrefix(remote.URL, "http://")})
+	id, err := provider.Add(provider.Provider{ID: "office", Name: "Office", Key: secrets[0], Chat: strings.TrimPrefix(remote.URL, "http://")})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -9,7 +9,6 @@ import (
 
 	"github.com/yetone/magpie/internal/fx"
 	"github.com/yetone/magpie/internal/gateway"
-	"github.com/yetone/magpie/internal/settings"
 	"github.com/yetone/magpie/internal/testenv"
 )
 
@@ -39,9 +38,6 @@ func TestPublicURLInConsole(t *testing.T) {
 	fx.Reset()
 	t.Cleanup(fx.Reset)
 
-	if err := settings.Save(settings.Settings{LAN: true, LANKey: "sk-magpie-test"}); err != nil {
-		t.Fatal(err)
-	}
 	want := "https://magpie.example.com/magpie"
 	if got := settingsState().Gateway; got != gateway.URL() {
 		t.Errorf("Settings: %q, want %q", got, gateway.URL())
@@ -87,22 +83,14 @@ func TestGatewayOnNetworkInConsole(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", filepath.Join(h, ".local", "share"))
 	t.Setenv("MAGPIE_ADDR", "0.0.0.0:3425")
 	t.Setenv("MAGPIE_PUBLIC_URL", "")
-	if err := settings.Save(settings.Settings{LAN: false}); err != nil {
-		t.Fatal(err)
-	}
 	if g := providersState().Gateway; !g.OnNetwork || !g.LAN {
 		t.Errorf("gateway on the network, not shared, shown without its keys: %+v", g)
 	}
-	if err := settings.Save(settings.Settings{LAN: true}); err != nil {
-		t.Fatal(err)
-	}
+	t.Setenv("MAGPIE_ADDR", "0.0.0.0:3425")
 	if g := providersState().Gateway; !g.OnNetwork || !g.LAN {
 		t.Errorf("gateway on the network, shared: %+v", g)
 	}
 	t.Setenv("MAGPIE_ADDR", "127.0.0.1:3425")
-	if err := settings.Save(settings.Settings{LAN: false}); err != nil {
-		t.Fatal(err)
-	}
 	if g := providersState().Gateway; g.OnNetwork || g.LAN {
 		t.Errorf("gateway on loopback, not shared: %+v", g)
 	}
@@ -119,18 +107,13 @@ func TestPublicURLOnlyWhereOffered(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", filepath.Join(h, ".local", "share"))
 	t.Setenv("MAGPIE_PUBLIC_URL", "https://magpie.example.com")
 	t.Setenv("MAGPIE_ADDR", "127.0.0.1:3425")
-	if err := settings.Save(settings.Settings{LAN: false}); err != nil {
-		t.Fatal(err)
-	}
 	if g := providersState().Gateway; g.PublicURL != "" {
 		t.Errorf("loopback, not shared: Gateway page offers %q", g.PublicURL)
 	}
 	if u := settingsState().PublicURL; u != "" {
 		t.Errorf("loopback, not shared: Settings shows %q", u)
 	}
-	if err := settings.Save(settings.Settings{LAN: true}); err != nil {
-		t.Fatal(err)
-	}
+	t.Setenv("MAGPIE_ADDR", "0.0.0.0:3425")
 	if g := providersState().Gateway; g.PublicURL != "https://magpie.example.com" {
 		t.Errorf("shared: Gateway page's public URL %q", g.PublicURL)
 	}
@@ -155,9 +138,7 @@ func TestPublicURLSaysItsKind(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", filepath.Join(h, ".cache"))
 	t.Setenv("XDG_DATA_HOME", filepath.Join(h, ".local", "share"))
 	t.Setenv("MAGPIE_ADDR", "127.0.0.1:3425")
-	if err := settings.Save(settings.Settings{LAN: true}); err != nil {
-		t.Fatal(err)
-	}
+	t.Setenv("MAGPIE_ADDR", "0.0.0.0:3425")
 	kind := func(v any) any {
 		b, err := json.Marshal(v)
 		if err != nil {

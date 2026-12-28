@@ -5,7 +5,6 @@ import (
 	"net/http"
 
 	"github.com/yetone/magpie/internal/access"
-	"github.com/yetone/magpie/internal/provider"
 )
 
 // A read-only gateway key (access.Key.ReadOnly) reads this magpie's stats
@@ -38,7 +37,6 @@ var readOnlyRoutes = map[string]bool{
 	"GET " + AccountsPath:             true,
 	"GET " + StatuslinePath:           true,
 	"POST " + StatuslinePath:          true,
-	"GET " + provider.RemoteCardsPath: true,
 	"GET /v1/magpie/usage":            true,
 	"GET /v1/magpie/usage/requests":   true,
 	"GET /v1/magpie/limit":            true,
@@ -51,18 +49,12 @@ var readOnlyRoutes = map[string]bool{
 	"GET " + ChatPagePath:                true,
 	"GET " + ChatPagePath + "/{path...}": true,
 	"GET " + keyPageData:                 true,
-	// the join carries a password, not a key (join.go)
-	"GET " + JoinPagePath: true,
-	"GET " + joinData:     true,
-	"POST " + joinData:    true,
 	// magpie's CA, answered without a key (https.go caFileOpen)
 	"GET " + CAPath: true,
-	// a proof carries no key, and answers none (remote_prove.go)
-	"POST " + provider.RemoteProvePath: true,
 }
 
 // ReadOnlyCode is the error code a read-only key is refused a route with.
-const ReadOnlyCode = provider.KeyReadOnlyCode
+const ReadOnlyCode = "gateway_key_read_only"
 
 // routeMux is a ServeMux that keeps the patterns it was given.
 type routeMux struct {

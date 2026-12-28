@@ -683,13 +683,6 @@ func (s *Server) postDecideSent(ctx context.Context, p provider.Provider, model 
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", RouterAgent)
-	if p.IsRemoteMagpie() {
-		req.Header.Set("User-Agent", "magpie/"+Version)
-		passOnCaller(ctx, req)
-		if err := passOnHold(ctx, req, p); err != nil {
-			return decided{}, err
-		}
-	}
 	p.DecideHeaders(req.Header)
 	if via == provider.ViaVercelEval {
 		// what the AI SDK's gateway provider sends with an evaluation

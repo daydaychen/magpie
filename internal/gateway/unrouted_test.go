@@ -645,8 +645,7 @@ func TestUnroutedShownAsItsCaller(t *testing.T) {
 	go func() {
 		req, _ := http.NewRequest(http.MethodPost, srv.URL+"/v1/chat/completions", pr)
 		req.Header.Set("Content-Type", "application/json")
-		req.Header.Set("User-Agent", "magpie/0.1.0")
-		req.Header.Set(AgentHeader, "pi")
+		req.Header.Set("User-Agent", "pi/0.9")
 		resp, err := (&http.Client{Timeout: 30 * time.Second}).Do(req)
 		if err != nil {
 			got <- unroutedReply{err: err}

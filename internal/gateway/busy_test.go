@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/yetone/magpie/internal/provider"
-	"github.com/yetone/magpie/internal/settings"
 )
 
 // What a restart would cut short (#577): a reply streaming counts until
@@ -388,21 +387,9 @@ func TestAwakeStateShared(t *testing.T) {
 	if st := s.awakeState(); st.Shared || st.Busy {
 		t.Fatalf("not shared: %+v", st)
 	}
-	if err := settings.Save(settings.Settings{LAN: true}); err != nil {
-		t.Fatal(err)
-	}
+	t.Setenv("MAGPIE_ADDR", "0.0.0.0:3425")
 	if st := s.awakeState(); !st.Shared || st.Busy {
 		t.Fatalf("shared on the local network: %+v", st)
-	}
-	if err := settings.Save(settings.Settings{LAN: false}); err != nil {
-		t.Fatal(err)
-	}
-	if st := s.awakeState(); st.Shared {
-		t.Fatalf("sharing turned off: %+v", st)
-	}
-	t.Setenv("MAGPIE_ADDR", "0.0.0.0:3425")
-	if st := s.awakeState(); !st.Shared {
-		t.Fatalf("listening on the network: %+v", st)
 	}
 	t.Setenv("MAGPIE_ADDR", "")
 	t.Setenv("MAGPIE_PUBLIC_URL", "https://magpie.example.com")

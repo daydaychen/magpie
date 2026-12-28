@@ -78,10 +78,6 @@ func UltraOn(p Provider, model string, ultra map[string]bool) bool {
 		m, listed := pluginModel(pp, model)
 		return listed && CanFast(p, model) && pluginTierOn(pp.ID, m, "ultrafast")
 	}
-	if p.IsRemoteMagpie() {
-		// another magpie's model it offers Ultrafast on, beside Fast
-		return CanFast(p, model) && slices.Contains(RemoteTiers(p, model), "ultrafast")
-	}
 	if OwnFast(p, model) {
 		slug := modelSlug(own)
 		return ultra[slug] || codexcat.OwnOffers(slug, "ultrafast") || OpenAIUltra(slug)

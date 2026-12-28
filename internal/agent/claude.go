@@ -12,7 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/yetone/magpie/internal/access"
 	"github.com/yetone/magpie/internal/agentenv"
 	"github.com/yetone/magpie/internal/catalog"
 	"github.com/yetone/magpie/internal/desktopdir"
@@ -2337,10 +2336,7 @@ func claudeIn(at place) *Agent {
 		// a caller key of the gateway's own where magpie's token goes goes
 		// through magpie all the same: theirs stays, as a sync keeps one
 		// (mergeKept, keyHolds); only a value the gateway would refuse is
-		// wired over (#2545). The sharing key magpie made is magpie's own,
-		// however much Authenticate takes it, so it never counts as theirs
-		// (Default): sharing going off brings gateway.Token back
-		if v, _ := edit.GetJSON(path, "env.ANTHROPIC_AUTH_TOKEN"); v != tok && keyHolds(v, tok) && !access.Default(v) {
+		if v, _ := edit.GetJSON(path, "env.ANTHROPIC_AUTH_TOKEN"); v != tok && keyHolds(v, tok) {
 			tok = v
 		}
 		word := mainWord(main, tiers)

@@ -244,7 +244,7 @@ func TestCodexDrawingCallerIsolation(t *testing.T) {
 	s := New()
 	drawingMainTurn(t, s, "main/text", "session", "turn", "", secrets[0])
 	if got := s.trace.routes[0].imageCaller; !strings.HasSuffix(got, keys[0].ID) {
-		t.Fatalf("main caller scope = %q, want key %s (LAN=%v)", got, keys[0].ID, settings.Load().LAN)
+		t.Fatalf("main caller scope = %q, want key %s", got, keys[0].ID)
 	}
 	for index, want := range []string{"main/gpt-image-2", st.ImageGen} {
 		code, answer, raw := drawingToolCall(t, s, "/v1/images/generations", "gpt-image-2", "", "turn", secrets[index])

@@ -10,7 +10,6 @@ import (
 
 	"github.com/yetone/magpie/internal/access"
 	"github.com/yetone/magpie/internal/gateway"
-	"github.com/yetone/magpie/internal/settings"
 )
 
 // onePortHome is a fresh magpie home for one test: settings and keys of
@@ -30,11 +29,7 @@ func onePortHome(t *testing.T) {
 // onePortKey shares magpie and makes an enabled gateway key.
 func onePortKey(t *testing.T) string {
 	t.Helper()
-	s := settings.Load()
-	s.LAN = true
-	if err := settings.Save(s); err != nil {
-		t.Fatal(err)
-	}
+	t.Setenv("MAGPIE_ADDR", "0.0.0.0:3425")
 	k, err := access.Update("add-key", access.Change{Name: "nginx"})
 	if err != nil {
 		t.Fatal(err)
@@ -143,14 +138,6 @@ func onePortCases(t *testing.T, h http.Handler, reached *bool) {
 	gw("through a proxy with a gateway key", 200, "GET", "/v1/models", lo, "magpie.example.com", "", "X-Forwarded-For", "203.0.113.9", "Authorization", "Bearer "+key)
 	gw("from another machine with a gateway key", 200, "GET", "/v1/models", "10.0.0.5:50001", here, "", "Authorization", "Bearer "+key)
 
-	// not shared: another machine, or a proxy, isn't answered at all
-	s := settings.Load()
-	s.LAN = false
-	if err := settings.Save(s); err != nil {
-		t.Fatal(err)
-	}
-	gw("through a proxy, not shared", 403, "GET", "/v1/models", lo, "magpie.example.com", "", "X-Forwarded-For", "203.0.113.9", "Authorization", "Bearer "+key)
-	gw("from another machine, not shared", 403, "GET", "/v1/models", "10.0.0.5:50001", here, "", "Authorization", "Bearer "+key)
 }
 
 // forwarded checks what a request a raw TCP forward or a proxy without

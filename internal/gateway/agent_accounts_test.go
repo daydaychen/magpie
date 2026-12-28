@@ -415,7 +415,7 @@ func TestAgentAccountsDoNotHoldGatewayKey(t *testing.T) {
 	h := lanGuard(New().Handler())
 	const claudeUA = "claude-cli/2.1.0 (external, cli)"
 	routes := []string{"/v1/magpie/quotas", "/v1/magpie/quotas/history", "/v1/magpie/usage", StatuslinePath,
-		AccountsPath, provider.RemoteCardsPath, "/v1/magpie/concurrency", provider.RemoteAgentModelsPath}
+		AccountsPath, "/v1/magpie/concurrency"}
 	type limit struct {
 		Full   bool     `json:"full"`
 		HeldTo []string `json:"heldTo"`
@@ -431,7 +431,7 @@ func TestAgentAccountsDoNotHoldGatewayKey(t *testing.T) {
 	for _, ua := range []string{claudeUA, "curl/8.0"} {
 		for _, path := range routes {
 			w := keysCall(h, "GET", path, fromThere, secrets[0], "", "User-Agent", ua)
-			if w.Code == http.StatusForbidden || strings.Contains(w.Body.String(), provider.KeyHeldCode) {
+			if w.Code == http.StatusForbidden || strings.Contains(w.Body.String(), "gateway_key_held") {
 				t.Errorf("a free key as %s on %s: %d %s", ua, path, w.Code, w.Body.String())
 			}
 		}
@@ -444,7 +444,7 @@ func TestAgentAccountsDoNotHoldGatewayKey(t *testing.T) {
 		// a key held to some accounts is held, the agent set or not
 		for _, path := range []string{"/v1/magpie/quotas", "/v1/magpie/usage", StatuslinePath} {
 			w := keysCall(h, "GET", path, fromThere, secrets[1], "", "User-Agent", ua)
-			if w.Code != http.StatusForbidden || !strings.Contains(w.Body.String(), provider.KeyHeldCode) {
+			if w.Code != http.StatusForbidden || !strings.Contains(w.Body.String(), "gateway_key_held") {
 				t.Errorf("a key held to accounts as %s on %s: %d %s", ua, path, w.Code, w.Body.String())
 			}
 		}

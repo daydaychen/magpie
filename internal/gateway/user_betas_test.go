@@ -69,7 +69,7 @@ func TestUserBetasMergeWithTheAgents(t *testing.T) {
 	t.Cleanup(srv.Close)
 	if err := provider.Save(provider.Provider{ID: "relay", Name: "Relay", Key: "k", Anthropic: srv.URL,
 		Models:  []string{"claude-opus-5-5"},
-		Headers: map[string]string{"anthropic-beta": "fine-grained-tool-streaming-2025-05-14, ,claude-code-20250219,my-refused-2026-01-01"}}); err != nil {
+		Headers: map[string]string{"anthropic-beta": "fine-grained-tool-streaming-2025-05-14,claude-code-20250219,my-refused-2026-01-01"}}); err != nil {
 		t.Fatal(err)
 	}
 	s := New()

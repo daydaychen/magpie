@@ -196,9 +196,9 @@ func TestForeignPagesRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Setenv("MAGPIE_ADDR", "0.0.0.0:3425")
 	s := settings.Load()
 	s.CORSOrigins = []string{"https://app.example.com"}
-	s.LAN = true
 	if err := settings.Save(s); err != nil {
 		t.Fatal(err)
 	}
@@ -247,9 +247,6 @@ func TestForeignPagesRefused(t *testing.T) {
 		{"POST", CodexPath + "/responses", `{"model":"plan/m1","input":"hi"}`},
 		{"POST", "/mcp/notes", `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`},
 		{"POST", "/_magpie/claude-mcp/tok", `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`},
-		{"POST", provider.RemoteRefreshPath, ""},
-		{"POST", provider.RemoteCodexResetPath + "?user=me@example.com", ""},
-		{"POST", provider.RemoteUpdatePath + "?version=v0.1.9999", ""},
 		{"GET", "/v1/magpie/quotas", ""},
 		{"GET", "/v1/models", ""},
 		{"OPTIONS", "/v1/chat/completions", ""},
@@ -632,9 +629,9 @@ func TestCORSExtensionOrigin(t *testing.T) {
 // sharing on the LAN) are judged first, as for every request.
 func TestCORSPreflightFromLAN(t *testing.T) {
 	fresh(t)
+	t.Setenv("MAGPIE_ADDR", "0.0.0.0:3425")
 	s := settings.Load()
 	s.CORSOrigins = []string{"https://learn.trancy.org"}
-	s.LAN = true
 	if err := settings.Save(s); err != nil {
 		t.Fatal(err)
 	}
@@ -691,15 +688,6 @@ func TestCORSPreflightFromLAN(t *testing.T) {
 	if w := do(lan, lanHost, "OPTIONS", trancy, "", nil); w.Code != http.StatusUnauthorized {
 		t.Errorf("plain OPTIONS from the LAN: %d", w.Code)
 	}
-	// and while magpie isn't shared, the network's rules refuse a
-	// preflight as they refuse everything else from another machine
-	s.LAN = false
-	if err := settings.Save(s); err != nil {
-		t.Fatal(err)
-	}
-	if w := do(lan, lanHost, "OPTIONS", trancy, "", pf); w.Code == http.StatusNoContent || w.Header().Get("Access-Control-Allow-Origin") != "" {
-		t.Errorf("preflight while not shared: %d %v", w.Code, w.Header())
-	}
 }
 
 // A preflight from another machine is let past the key check for a listed
@@ -711,9 +699,9 @@ func TestCORSPreflightFromLAN(t *testing.T) {
 // and no request but a preflight skips it for a preflight's headers.
 func TestCORSPreflightFromLANReachesNothing(t *testing.T) {
 	fresh(t)
+	t.Setenv("MAGPIE_ADDR", "0.0.0.0:3425")
 	s := settings.Load()
 	s.CORSOrigins = []string{"https://learn.trancy.org"}
-	s.LAN = true
 	if err := settings.Save(s); err != nil {
 		t.Fatal(err)
 	}
@@ -790,11 +778,7 @@ func TestCORSObsidian(t *testing.T) {
 	if err := provider.Save(provider.Provider{ID: "plan", Name: "Plan", Key: "upstream-secret", Chat: up.URL + "/v1", Models: []string{"m1"}}); err != nil {
 		t.Fatal(err)
 	}
-	s := settings.Load()
-	s.LAN = true
-	if err := settings.Save(s); err != nil {
-		t.Fatal(err)
-	}
+	t.Setenv("MAGPIE_ADDR", "0.0.0.0:3425")
 	const obsidian = "app://obsidian.md"
 	srv := lanGuard(New().Handler())
 	do := func(remote, method, path, origin string) *httptest.ResponseRecorder {

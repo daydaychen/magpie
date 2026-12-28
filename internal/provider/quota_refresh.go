@@ -134,24 +134,6 @@ func RefreshReport(ctx context.Context, provider, user string, now time.Time) []
 // refreshCards is RefreshUsage, with the cards it read: only the asked
 // card's provider (and account), each kind apart.
 func refreshCards(ctx context.Context, provider, user string) (subs, plans, balances []SubscriptionQuota) {
-	// a remote magpie's card is read again there (remote_quotas.go)
-	if p, card, ok := remoteOf(provider); ok {
-		refreshRemote(ctx, p, card, user)
-		for _, q := range append(remoteCards(ctx, p, false), remoteKeyCards(ctx, p, false, "")...) {
-			if card != "" && !strings.EqualFold(q.Provider, provider) || user != "" && !strings.EqualFold(q.User, user) {
-				continue
-			}
-			switch q.Kind {
-			case "plan":
-				plans = append(plans, q)
-			case "balance":
-				balances = append(balances, q)
-			default:
-				subs = append(subs, q)
-			}
-		}
-		return subs, plans, balances
-	}
 	r := cardRefresh{provider, user}
 	ctx = context.WithValue(Asked(ctx), cardRefreshKey{}, r) // a card's refresh is the user asking
 	ctx, seq := quotaReading(ctx)

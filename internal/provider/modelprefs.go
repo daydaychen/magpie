@@ -543,7 +543,7 @@ func (p Provider) TakesDecideAPI() bool {
 // DecideAPIKind reports whether p is a provider whose models could be set
 // to be asked on System One once it has a URL for it there.
 func (p Provider) DecideAPIKind() bool {
-	return p.Account == nil && !p.IsRemoteMagpie() && !p.IsVertex()
+	return p.Account == nil && !p.IsVertex()
 }
 
 // decideSet reports whether the user set p's model to be asked on System
@@ -975,44 +975,18 @@ func (e Entry) labelParts() (name, by string, said bool) {
 	by, name = e.Provider.Name, e.Name
 	if e.Group != "" {
 		by = "routing group"
-	} else if up := e.upstream(); up != "" {
-		by = e.Provider.Name + " › " + up
-		if e.Default == "" {
-			name = e.PlainName()
-		}
 	}
 	return name, by, e.Default != "" && strings.Contains(strings.ToLower(name), strings.ToLower(by))
 }
 
-// upstream is the provider a Remote magpie's model is served by there,
-// when its upstream names are on and that magpie's list said which; ""
-// otherwise (a magpie from before magpie_by says none).
-func (e Entry) upstream() string {
-	if e.Group != "" || !e.Provider.UpstreamProviders || !e.Provider.IsRemoteMagpie() {
-		return ""
-	}
-	return e.By
-}
-
 // ServedBy is the provider this magpie's list tells another magpie serves
-// the entry (magpie_by): its own provider, or, for a model it has from a
-// magpie further on, the one there, the first in the chain; "routing
-// group" for a group's.
+// the entry (magpie_by): "routing group" for a group's, its own provider
+// otherwise.
 func (e Entry) ServedBy() string {
-	switch {
-	case e.Group != "":
+	if e.Group != "" {
 		return catalog.ByGroup
-	case e.Provider.IsRemoteMagpie() && e.By != "":
-		return e.By
 	}
 	return e.Provider.Name
-}
-
-// RemoteGroup reports whether the entry is one of a Remote magpie's
-// routing groups, as its list said (magpie_by): a model of that provider
-// here, which the GUI draws with the routing groups (maohy915 on X).
-func (e Entry) RemoteGroup() bool {
-	return e.Group == "" && e.Provider != nil && e.Provider.IsRemoteMagpie() && e.By == catalog.ByGroup
 }
 
 // LocalServer is the logo of the server on one of the user's computers
@@ -1024,11 +998,8 @@ func (e Entry) RemoteGroup() bool {
 // those models apart from that magpie's others (maohy915 on X:
 // 远程magpie中Ollama的还没有单独列出).
 func (e Entry) LocalServer() string {
-	if e.Group != "" || e.Provider == nil || e.RemoteGroup() {
+	if e.Group != "" || e.Provider == nil {
 		return ""
-	}
-	if e.Provider.IsRemoteMagpie() {
-		return e.Local
 	}
 	p := Preset(e.Provider.Preset)
 	if p == nil || p.Kind != KindLocal {
@@ -1086,11 +1057,6 @@ func LabelsFor(agent string, es []Entry) []string {
 		mine := own && (e.Default != "" || e.Named)
 		name := e.PlainName()
 		if !(plain || mine) || name == "" {
-			continue
-		}
-		// a Remote magpie's model named by its provider there keeps it
-		// under Off too: the user turned that on for this one (lcc580)
-		if e.upstream() != "" && !mine {
 			continue
 		}
 		if n := named[strings.ToLower(name)]; e.Group == "" && n.Models == 1 || e.Group != "" && n.Models == 0 && n.Groups == 1 {

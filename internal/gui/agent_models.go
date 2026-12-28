@@ -391,16 +391,8 @@ func agentModelList(a *agent.Agent) []agentModelJSON {
 			}
 			m.Server = p.Kind == provider.KindLocal || p.Kind == provider.KindRemote
 		}
-		if e.RemoteGroup() {
-			// a group has no maker: a name like a model's doesn't make one
-			m.Route, m.Logo, m.Maker, m.Released = true, "", "", ""
-		}
 		if lg := e.LocalServer(); lg != "" {
 			m.Local = true
-			if e.Provider.IsRemoteMagpie() {
-				// named as that magpie names it, else by its logo
-				m.RunBy, m.RunIcon = cmp.Or(e.By, lg), lg
-			}
 		}
 		out = append(out, m)
 	}

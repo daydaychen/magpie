@@ -33,15 +33,3 @@ func TestChatGPTPlanRowIsNamedChatGPT(t *testing.T) {
 		t.Fatalf("Sign in with ChatGPT's row is %q (%s), the plan's %q (%s): not told apart", api.Name, api.Icon, p.Name, p.Icon)
 	}
 }
-
-// A remote magpie from before still names its plan's card "Codex": shown
-// here as this magpie names it.
-func TestRemoteChatGPTPlanCardNamedHere(t *testing.T) {
-	cards := namedRemoteCards(Provider{ID: "office", Name: "Office"}, []SubscriptionQuota{
-		{Provider: "codex", Name: "Codex", User: "a@x.com", Kind: "subscription"},
-		{Provider: "claude", Name: "Claude Code", User: "a@x.com", Kind: "subscription"},
-	})
-	if len(cards) != 2 || cards[0].Name != "ChatGPT · Office" || cards[1].Name != "Claude Code · Office" {
-		t.Fatalf("remote cards named %+v", cards)
-	}
-}

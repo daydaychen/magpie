@@ -1266,10 +1266,6 @@ func isOpenRouter(p provider.Provider) bool {
 // viaFor is where model is best asked to draw at p.
 func viaFor(p provider.Provider, model string) drawVia {
 	switch {
-	case p.IsRemoteMagpie():
-		// another magpie's images API asks the model's vendor the way
-		// that model draws there
-		return viaImages
 	case drawsMiniMax(p, model):
 		// MiniMax's image_generation, which drawImages asks (rocbomb123 on X)
 		return viaImages
@@ -1612,14 +1608,6 @@ func (s *Server) sendWith(ctx context.Context, p provider.Provider, method, url,
 	}
 	// magpie's, or the agent's own where the provider passes it on (#1851)
 	stampUA(ctx, p, req.Header)
-	if p.IsRemoteMagpie() {
-		req.Header.Set("User-Agent", "magpie/"+Version)
-		passOnCaller(ctx, req)
-		passOnUA(req, callerUA(ctx))
-		if err := passOnHold(ctx, req, p); err != nil {
-			return nil, http.StatusForbidden, err
-		}
-	}
 	if sign {
 		if err := p.Sign(ctx, req, provider.Chat, body); err != nil {
 			return nil, 502, err
@@ -1827,10 +1815,6 @@ func (s *Server) drawImages(ctx context.Context, p provider.Provider, model stri
 		} else if !drawsCodex(p) {
 			fields["complexity"] = d.Complexity
 		}
-		if p.IsRemoteMagpie() {
-			// the other magpie sends it on in its vendor's own field
-			fields["resolution"] = d.Tier
-		}
 		for k, v := range fields {
 			if v != "" {
 				req[k] = v
@@ -1882,9 +1866,6 @@ func (s *Server) drawImages(ctx context.Context, p provider.Provider, model stri
 		}
 		if strings.Contains(m, "dall-e") {
 			mw.WriteField("response_format", imagesFormat(d.Want))
-		}
-		if p.IsRemoteMagpie() && d.Tier != "" {
-			mw.WriteField("resolution", d.Tier)
 		}
 		field := "image"
 		if len(d.Images) > 1 {

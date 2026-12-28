@@ -13,7 +13,6 @@ import (
 
 	"github.com/yetone/magpie/internal/access"
 	"github.com/yetone/magpie/internal/provider"
-	"github.com/yetone/magpie/internal/settings"
 )
 
 // GET /v1/magpie/route tells an agent's UI where its session's turn went
@@ -156,11 +155,6 @@ func TestSessionRoute(t *testing.T) {
 	}
 	if code, _ := get("192.168.1.9:5000", "/v1/magpie/route?session=pi-1", "Authorization", "Bearer "+key); code != http.StatusUnauthorized {
 		t.Fatal("disabled key got", code)
-	}
-	shared := settings.Load()
-	shared.LAN = false
-	if err := settings.Save(shared); err != nil {
-		t.Fatal(err)
 	}
 	t.Setenv("MAGPIE_ADDR", "0.0.0.0:3425")
 	if code, _ := get("192.168.1.9:5000", "/v1/magpie/route?session=pi-1"); code != http.StatusUnauthorized {

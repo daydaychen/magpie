@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/yetone/magpie/internal/agent"
 	"github.com/yetone/magpie/internal/daemon"
 	"github.com/yetone/magpie/internal/gateway"
 	"github.com/yetone/magpie/internal/gui"
@@ -240,9 +239,6 @@ func serveCmd(args []string) error {
 	if web == "" {
 		return serve()
 	}
-	// the models a Remote magpie's agents are on, as the app follows them
-	go agent.KeepFollowingRemote(context.Background(), 30*time.Second)
-	// and a Remote magpie's skills and prompts (frankittee)
 	w, err := gui.StartWeb(web, version)
 	if err != nil {
 		return err

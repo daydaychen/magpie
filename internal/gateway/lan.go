@@ -30,11 +30,8 @@ import (
 // network, remotely. Loopback clients may still use any token, including a
 // stale named key.
 
-// listenAddr is where the gateway listens: every interface while it is
-// shared, on its port, else its address. A host MAGPIE_ADDR names itself
-// (127.0.0.1 behind Tailscale Serve, one interface's address) is kept
-// while shared too: sharing asks remote callers for a gateway key, and
-// never widens the listener past the address the user chose (#1112).
+// listenAddr is where the gateway listens: MAGPIE_ADDR where it is set,
+// else the address settings name.
 func listenAddr() string { return listenAddrOf(settings.Load()) }
 
 // listenAddrOf is listenAddr by the settings st.
@@ -42,9 +39,6 @@ func listenAddrOf(st settings.Settings) string {
 	a := os.Getenv("MAGPIE_ADDR")
 	if a == "" {
 		a = settings.SavedAddrOf(st)
-	}
-	if st.LAN && pinnedHost() == "" {
-		return "0.0.0.0:" + portOf(a)
 	}
 	return a
 }
@@ -76,12 +70,6 @@ func portOf(a string) string {
 		return strconv.Itoa(settings.DefaultPort)
 	}
 	return p
-}
-
-func migrateLANKey() error { return access.MigrateLegacyLANKey() }
-
-func migrateLANKeyBestEffort() {
-	access.MigrateLegacyLANKeyBestEffort()
 }
 
 func logInvalidPublicURL() {
@@ -178,8 +166,8 @@ func OnNetwork() bool {
 }
 
 // remoteKeyed: requests from another machine are answered, with an enabled
-// gateway key — while the gateway is shared, or listens on the network.
-func remoteKeyed() bool { return settings.Shared().LAN || OnNetwork() }
+// gateway key, while the gateway listens on the network.
+func remoteKeyed() bool { return OnNetwork() }
 
 // PublicHost is PublicURL's host, "" when it isn't set.
 func PublicHost() string {
@@ -528,7 +516,6 @@ func (s *Server) listen(addr string) (net.Listener, error) {
 // use"). Then it listens nowhere (offline) until a look of
 // followSavedAddr's binds where settings say.
 func (s *Server) Relisten() error {
-	migrateLANKeyBestEffort()
 	s.lnMu.Lock()
 	defer s.lnMu.Unlock()
 	if s.ln == nil {
@@ -709,17 +696,17 @@ func lanGuard(next http.Handler) http.Handler {
 		}
 		if remote && !remoteKeyed() {
 			if viaPagePort(r) {
-				log.Printf("refused %s %s on magpie web's page port: magpie isn't shared", r.Method, r.URL.Path)
-				http.Error(w, "this request came to magpie web's page port, which answers the gateway's routes as from another machine (the port may sit behind a proxy or a forward): only while Settings → Network and sharing → Share on local network is on, with an enabled gateway key (Gateway → Gateway keys) sent as Authorization: Bearer <key> or x-api-key. An agent on this computer calls the gateway's own address ("+URL()+") instead, which needs no key", http.StatusForbidden)
+				log.Printf("refused %s %s on magpie web's page port: magpie isn't on the network", r.Method, r.URL.Path)
+				http.Error(w, "this request came to magpie web's page port, which answers the gateway's routes as from another machine (the port may sit behind a proxy or a forward): magpie answers it only while the gateway listens on the network (MAGPIE_ADDR), with an enabled gateway key (Gateway → Gateway keys) sent as Authorization: Bearer <key> or x-api-key. An agent on this computer calls the gateway's own address ("+URL()+") instead, which needs no key", http.StatusForbidden)
 				return
 			}
 			if proxied(r) {
 				seen := forwardSeen(r)
-				log.Printf("refused %s %s through a proxy or tunnel (%s): magpie isn't shared", r.Method, r.URL.Path, seen)
-				http.Error(w, "this request came through a proxy or tunnel (it carries "+seen+"), so magpie answers it as one from another machine. An app whose servers make its model calls, with its client on this computer passing them on, arrives the same way (Trae CN does this for a custom model). It is answered only while Settings → Network and sharing → Share on local network is on, with an enabled gateway key (Gateway → Gateway keys) sent as Authorization: Bearer <key> or x-api-key", http.StatusForbidden)
+				log.Printf("refused %s %s through a proxy or tunnel (%s): magpie isn't on the network", r.Method, r.URL.Path, seen)
+				http.Error(w, "this request came through a proxy or tunnel (it carries "+seen+"), so magpie answers it as one from another machine. An app whose servers make its model calls, with its client on this computer passing them on, arrives the same way (Trae CN does this for a custom model). It is answered only while the gateway listens on the network (MAGPIE_ADDR), with an enabled gateway key (Gateway → Gateway keys) sent as Authorization: Bearer <key> or x-api-key", http.StatusForbidden)
 				return
 			}
-			http.Error(w, "magpie isn't shared on the local network", http.StatusForbidden)
+			http.Error(w, "magpie doesn't listen on the network", http.StatusForbidden)
 			return
 		}
 		// a browser's preflight carries no key, and CORS forbids putting
@@ -745,13 +732,6 @@ func lanGuard(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		// so is the join page, and its route carries a password, not a
-		// key: the handler judges the password, the browser that sent it
-		// and how often it is tried (join.go)
-		if remote && (joinPageOpen(r) || joinAsked(r)) {
-			next.ServeHTTP(w, r)
-			return
-		}
 		// a link the image server handed out opens with its own token
 		// and no key (imageTokenAsked); the handler judges the token, and
 		// refuses one that opens nothing as a request without a key
@@ -769,10 +749,6 @@ func lanGuard(next http.Handler) http.Handler {
 		// a magpie's proof that it holds a key is asked with none: the
 		// handler answers only a key's holder, refuses a browser, and
 		// counts an unknown key against tooManyAuthFails (remote_prove.go)
-		if remote && proveAsked(r) {
-			next.ServeHTTP(w, r)
-			return
-		}
 		if remote || managedKey(r) {
 			var ok bool
 			r, ok = identifyCaller(w, r)

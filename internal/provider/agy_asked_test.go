@@ -301,9 +301,6 @@ func TestAgyUsageNotReadInBackground(t *testing.T) {
 	if !isAgyCard(SubscriptionQuota{Provider: card}) || isAgyCard(SubscriptionQuota{Provider: "claude"}) {
 		t.Fatal("isAgyCard doesn't tell agy-cli's card apart")
 	}
-	if cs := ToldRouting([]SubscriptionQuota{{Provider: card, Windows: []QuotaWindow{{Name: "Gemini", Used: 10}}}}); cs[0].Routing != nil {
-		t.Fatalf("agy-cli's card is told to another magpie for routing: %+v", cs[0])
-	}
 }
 
 // Switch automatically, which the user turns on, reads agy's usage by
