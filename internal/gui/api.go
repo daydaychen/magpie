@@ -33,7 +33,6 @@ import (
 	"github.com/yetone/magpie/internal/agent"
 	"github.com/yetone/magpie/internal/agentplug"
 	"github.com/yetone/magpie/internal/applog"
-	"github.com/yetone/magpie/internal/autostart"
 	"github.com/yetone/magpie/internal/bark"
 	"github.com/yetone/magpie/internal/catalog"
 	"github.com/yetone/magpie/internal/codexcat"
@@ -985,9 +984,6 @@ type searchFailedJSON struct {
 	At           time.Time `json:"at"`
 }
 
-// loginState is whether magpie opens at login, as the system will act on
-// it. A var for the tests: the real one asks the user's own system.
-var loginState = autostart.Enabled
 
 // codexRunWindow is a model and the window magpie tells Codex it has.
 type codexRunWindow struct {
@@ -1111,8 +1107,6 @@ func settingsState() settingsJSON {
 			s.OTelEnv = true
 		}
 	}
-	login := loginState()
-	s.Login, s.LoginAllow = login != autostart.Off, login == autostart.NeedsAllowing
 	if s.LAN {
 		s.LANURLs, s.LANContainer = gateway.LANURLs(), gateway.ContainerAddrs()
 		s.LANContainerHost = gateway.ContainerHostURL()
@@ -3327,18 +3321,6 @@ func Handler(w Windows, gw *gateway.Server) http.Handler {
 		// follows a card hidden or shown again at once
 		if (in.CardsHidden != nil || in.WindowsHidden != nil) && onTrayUsage != nil {
 			onTrayUsage()
-		}
-		writeJSON(rw, settingsState())
-	})
-	mux.HandleFunc("POST /api/settings/login", func(rw http.ResponseWriter, r *http.Request) {
-		var in struct{ On bool }
-		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-			fail(rw, err)
-			return
-		}
-		if err := autostart.Set(in.On); err != nil {
-			fail(rw, err)
-			return
 		}
 		writeJSON(rw, settingsState())
 	})

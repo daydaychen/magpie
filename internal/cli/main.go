@@ -42,7 +42,6 @@ import (
 	"github.com/yetone/magpie/internal/tuitools"
 	// the settings MCP server's tools (gateway.SettingsMCP)
 	_ "github.com/yetone/magpie/internal/settingsmcp"
-	"github.com/yetone/magpie/internal/shortcut"
 	"github.com/yetone/magpie/internal/tui"
 	"github.com/yetone/magpie/internal/tuihelper"
 	"github.com/yetone/magpie/internal/update"
@@ -54,10 +53,6 @@ var version = "dev"
 
 const usage = `magpie — one place to pick every agent's model
 
-  magpie                          open the app: a window plus a menu bar icon
-  magpie tray                     start in the menu bar only
-  magpie panel                    open the menu bar icon's quick panel, or close it
-  magpie autostart [on|off]       open magpie (in the menu bar) when you log in, or say whether it does
   magpie tui [--gateway]          the same thing, in the terminal (serves the gateway while open when no magpie does)
                                   --gateway: gateway mode, no Agents page (on by itself in a container or with no agents here)
   magpie web [--addr host:port] [--lan] [--no-open] [--gateway] [--tls-cert <file> --tls-key <file>]
@@ -691,51 +686,24 @@ func run(args []string) error {
 	// under it once the gateway starts
 	gateway.WhileServing = append(gateway.WhileServing, gateway.KeepBucketArchiveBounded)
 	if len(args) == 0 {
-		if hasGUI {
-			return runGUI(true, "")
-		}
 		gateway.Serves = "tui"
 		return runTUI()
 	}
-	// a magpie:// link the system handed over (Windows, Linux): the app
-	// opens it for the user to confirm
+	// a magpie:// link the system handed over (Windows, Linux)
 	if strings.HasPrefix(strings.ToLower(args[0]), "magpie:") {
-		if !hasGUI {
-			return importCmd(args)
-		}
-		return runGUI(false, args[0])
+		return importCmd(args)
 	}
 	// how this process was started, for the Routing page of another magpie on
 	// this computer to name the one that serves the gateway (#2606)
 	switch args[0] {
-	case "tui", "web", "serve", "tray":
+	case "tui", "web", "serve":
 		gateway.Serves = args[0]
-	case "app", "gui", "panel", "-Embedding":
-		gateway.Serves = "app"
 	}
 	switch args[0] {
 	case "tui":
 		return tuiCmd(args[1:])
 	case "web":
 		return webCmd(args[1:])
-	case "app", "gui":
-		// `magpie gui settings`: the window on that tab, as a restart to
-		// update from it comes back (update.RelaunchArgs)
-		if len(args) > 1 {
-			return runWindow(args[1])
-		}
-		return runGUI(true, "")
-	case "tray":
-		return runGUI(false, "")
-	case "-Embedding":
-		// Windows starting magpie for a click on one of its notifications
-		// (a usage alert, #368) left in the Action Center after it quit:
-		// the window, on the Usage page
-		return runWindow("usage")
-	case "panel":
-		return runPanel()
-	case "autostart":
-		return autostartCmd(args[1:])
 	case "daemon":
 		return daemonCmd(args[1:])
 	case "-h", "--help", "help":
@@ -814,11 +782,6 @@ func run(args []string) error {
 	case "restore":
 		return restoreCmd(args[1:])
 	case "uninstall":
-		// Windows' Installed apps: the app's window asks (shortcut.UninstallArgs)
-		if hasGUI && slices.Equal(args, shortcut.UninstallArgs) {
-			gateway.Serves = "app"
-			return runUninstallWindow()
-		}
 		return uninstallCmd(args[1:])
 	case "webdav", "dav":
 		return webdavCmd(args[1:])

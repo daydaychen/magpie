@@ -11,7 +11,6 @@ endif
 # version keeps only what a version is spelled with.
 VERSION ?= $(or $(shell git describe --tags --always --dirty 2>/dev/null | tr -cd 'A-Za-z0-9._+-'),dev)
 LDFLAGS  = -s -w -X main.version=$(VERSION)
-TAGS     = production
 # Tags every build of the binary takes. grpcnotrace: sigstore's Rekor v2
 # client links gRPC, whose request tracing (golang.org/x/net/trace) renders
 # its /debug pages with html/template. A reachable template Execute calls
@@ -24,21 +23,10 @@ LEAN     = grpcnotrace
 TARGETS  = darwin/arm64 darwin/amd64 linux/amd64 linux/arm64 windows/amd64 windows/arm64 android/arm64
 
 # The GUI links the platform webview through cgo, so it is built natively.
-# `nogui` builds the terminal-only magpie, which cross-compiles anywhere.
 # macOS 12 is the oldest Go (1.25 and later) runs on; Info.plist says so too.
 ifeq ($(shell uname -s),Darwin)
   export CGO_CFLAGS  = -mmacosx-version-min=12.0
   export CGO_LDFLAGS = -mmacosx-version-min=12.0
-endif
-# On Linux, GTK 3 and WebKitGTK 4.1: older distributions have them, where
-# Wails' default GTK 4 and WebKitGTK 6 would leave them out.
-ifeq ($(shell uname -s),Linux)
-  TAGS += gtk3
-endif
-# Termux uses Android's libc and has no desktop webview. Keep the web UI
-# and terminal commands, without linking GTK or Wails.
-ifeq ($(shell go env GOOS),android)
-  TAGS = nogui
 endif
 
 .PHONY: assets-pack conpty-pair build-release build cli install test test-ui clean
@@ -60,13 +48,13 @@ conpty-pair:
 # release of build/darwin/footprint-overlay.sh: with Go's own, heap Go
 # gave back stayed in Activity Monitor's Memory on macOS 27. It replaces
 # a darwin-only file, so other systems' builds are the same with it.
-OVERLAY = F=$$(sh build/darwin/footprint-overlay.sh .overlay) || exit 1;
+OVERLAY = F=$$(sh build/footprint-overlay.sh .overlay) || exit 1;
 
 build:
-	$(OVERLAY) go build $$F -tags "$(TAGS) $(LEAN)" -trimpath -ldflags="$(LDFLAGS)" -o magpie .
+	$(OVERLAY) go build $$F -tags "$(LEAN)" -trimpath -ldflags="$(LDFLAGS)" -o magpie .
 
 cli:
-	$(OVERLAY) CGO_ENABLED=0 go build $$F -tags "nogui $(LEAN)" -trimpath -ldflags="$(LDFLAGS)" -o magpie .
+	$(OVERLAY) CGO_ENABLED=0 go build $$F -tags "$(LEAN)" -trimpath -ldflags="$(LDFLAGS)" -o magpie .
 
 build-release: assets-pack
 	$(OVERLAY) go build $$F -tags "$(TAGS) packedassets $(LEAN)" -trimpath -ldflags="$(LDFLAGS)" -o magpie .
@@ -75,7 +63,7 @@ install:
 	go install -tags "$(TAGS) $(LEAN)" -trimpath -ldflags="$(LDFLAGS)" .
 
 test:
-	go vet -tags "$(TAGS)" ./... && go test -tags "$(TAGS)" ./...
+	go vet ./... && go test ./...
 
 # The browser regressions under internal/gui/tests: the real pages in
 # Playwright's Chromium and WebKit; see internal/gui/tests/README.md.

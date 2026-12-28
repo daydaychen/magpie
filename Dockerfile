@@ -10,7 +10,7 @@ COPY . .
 
 ARG VERSION=dev
 # grpcnotrace: as LEAN in the Makefile.
-RUN CGO_ENABLED=0 go build -tags nogui,grpcnotrace -trimpath \
+RUN CGO_ENABLED=0 go build -tags grpcnotrace -trimpath \
       -ldflags "-s -w -X main.version=${VERSION}" -o /out/magpie . \
     && mkdir -p /config/home /config/cache /config/data /config/state
 

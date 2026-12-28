@@ -56,9 +56,9 @@ func TestLeanTagsKeepTracingOut(t *testing.T) {
 	for _, c := range []struct{ goos, tags string }{
 		// packedassets and comlauncher embed files a release makes first,
 		// and change nothing gRPC links.
-		{"linux", "nogui,grpcnotrace"},
-		{"windows", "production,grpcnotrace"},
-		{"darwin", "production,grpcnotrace"},
+		{"linux", "grpcnotrace"},
+		{"windows", "grpcnotrace"},
+		{"darwin", "grpcnotrace"},
 	} {
 		cmd := exec.Command("go", "list", "-deps", "-tags", c.tags, ".")
 		// go list runs no compiler, so the darwin app's cgo files are
@@ -98,7 +98,7 @@ func TestNothingKeepsEveryMethod(t *testing.T) {
 	if testing.Short() {
 		t.Skip("links the whole binary")
 	}
-	cmd := exec.Command("go", "build", "-tags", "nogui,grpcnotrace", "-ldflags=-dumpdep",
+	cmd := exec.Command("go", "build", "-tags", "grpcnotrace", "-ldflags=-dumpdep",
 		"-o", filepath.Join(t.TempDir(), "magpie.exe"), ".")
 	cmd.Env = append(os.Environ(), "GOOS=windows", "GOARCH=amd64", "CGO_ENABLED=0", "GOPROXY=off", "GOFLAGS=-mod=readonly")
 	dump, err := cmd.StderrPipe()

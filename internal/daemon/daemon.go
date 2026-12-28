@@ -21,7 +21,6 @@ import (
 
 	"github.com/yetone/magpie/internal/agentenv"
 	"github.com/yetone/magpie/internal/appdir"
-	"github.com/yetone/magpie/internal/autostart"
 	"github.com/yetone/magpie/internal/edit"
 	"github.com/yetone/magpie/internal/lazyre"
 	"github.com/yetone/magpie/internal/proc"
@@ -374,7 +373,7 @@ func installed(f func(manager) error) error {
 // (Hidden, X-GNOME-Autostart-enabled=false) reads off, as Open at login
 // reads it, so the install goes in; and a package's entry counts on a box
 // no desktop logs into too (#3756). A var for the tests.
-var autostartEnabled = func() bool { return autostart.Enabled() != autostart.Off }
+var autostartEnabled = func() bool { return false }
 
 // self is the program the service runs: this one, by the name on PATH
 // when that is this same file, so a package manager's link (Homebrew's

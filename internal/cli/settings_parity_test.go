@@ -340,7 +340,6 @@ var notYet = map[string]string{
 	"POST /api/settings/guide":                   W,  // api.go
 	"POST /api/settings/join":                    S2, // join.go: the join password, set or turned off
 	"POST /api/settings/log/reveal":              W,  // api.go
-	"POST /api/settings/login":                   S2, // api.go
 	"POST /api/settings/minimax-checkin":         S2, // api.go
 	"POST /api/settings/panel-shortcut":          W,  // api.go
 	"POST /api/settings/page-reader":             S2, // api.go

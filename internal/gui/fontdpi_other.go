@@ -1,4 +1,4 @@
-//go:build !linux || !cgo || !gtk3 || nogui
+//go:build !linux || !cgo || !gtk3
 
 package gui
 

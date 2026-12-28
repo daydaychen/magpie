@@ -1,5 +1,3 @@
-//go:build !darwin || nogui
-
 package gui
 
 // canDragFile: only the Mac's window hands a file to the system's drag;

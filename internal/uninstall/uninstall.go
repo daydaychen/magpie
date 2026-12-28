@@ -28,14 +28,12 @@ import (
 
 	"github.com/yetone/magpie/internal/agent"
 	"github.com/yetone/magpie/internal/appdir"
-	"github.com/yetone/magpie/internal/autostart"
 	"github.com/yetone/magpie/internal/claudecode"
 	"github.com/yetone/magpie/internal/daemon"
 	"github.com/yetone/magpie/internal/library"
 	"github.com/yetone/magpie/internal/pii"
 	"github.com/yetone/magpie/internal/proc"
 	"github.com/yetone/magpie/internal/provider"
-	"github.com/yetone/magpie/internal/shortcut"
 	"github.com/yetone/magpie/internal/update"
 )
 
@@ -85,8 +83,6 @@ var (
 		}
 		return err
 	}
-	autostartOff   = func() error { return autostart.Set(false) }
-	removeShortcut = shortcut.Remove
 	removeScheme   = unregisterScheme
 	endPII         = pii.Remove
 	forgetInstall  = update.ForgetInstallDir
@@ -178,8 +174,6 @@ func System(r *Report) {
 		do   func() error
 	}{
 		{"background service", removeService},
-		{"open at login", autostartOff},
-		{"Start menu shortcut", func() error { return removeShortcut(exe) }},
 		{"magpie:// links", func() error { return removeScheme(exe) }},
 		{"privacy model's helper", endPII},
 		// Windows: the folder chosen to install in, so a download opened

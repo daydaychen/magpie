@@ -24,13 +24,13 @@ func fakes(t *testing.T, list []*agent.Agent, isWired map[string]bool, failing m
 	var did []string
 	wasAgents, wasWired, wasDisconnect := agents, wired, disconnectOne
 	wasFailover, wasLeftovers, wasPort, wasRestart := endFailover, endLeftovers, portRollouts, restartCodexApp
-	wasService, wasAutostart, wasShortcut, wasScheme, wasPII, wasExe := removeService, autostartOff, removeShortcut, removeScheme, endPII, executable
+	wasService, wasScheme, wasPII, wasExe := removeService, removeScheme, endPII, executable
 	wasForget := forgetInstall
 	t.Cleanup(func() {
 		forgetInstall = wasForget
 		agents, wired, disconnectOne = wasAgents, wasWired, wasDisconnect
 		endFailover, endLeftovers, portRollouts, restartCodexApp = wasFailover, wasLeftovers, wasPort, wasRestart
-		removeService, autostartOff, removeShortcut, removeScheme, endPII, executable = wasService, wasAutostart, wasShortcut, wasScheme, wasPII, wasExe
+		removeService, removeScheme, endPII, executable = wasService, wasScheme, wasPII, wasExe
 	})
 	agents = func() []*agent.Agent { return list }
 	wired = func(a *agent.Agent) bool { return isWired[a.ID] }
@@ -53,8 +53,6 @@ func fakes(t *testing.T, list []*agent.Agent, isWired map[string]bool, failing m
 		return func() error { did = append(did, name); return nil }
 	}
 	removeService = step("service")
-	autostartOff = step("autostart")
-	removeShortcut = func(string) error { did = append(did, "shortcut"); return nil }
 	removeScheme = func(string) error { did = append(did, "scheme"); return nil }
 	endPII = step("pii")
 	forgetInstall = step("install folder")
