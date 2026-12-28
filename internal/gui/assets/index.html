@@ -147,7 +147,6 @@
     <button type="button" role="tab" id="setTab-models" data-set="models" aria-controls="setPage-models" data-t>Models</button>
     <button type="button" role="tab" id="setTab-privacy" data-set="privacy" aria-controls="setPage-privacy" data-t>Privacy</button>
     <button type="button" role="tab" id="setTab-otel" data-set="otel" aria-controls="setPage-otel" data-feature="otel" data-t>Observability</button>
-    <button type="button" role="tab" id="setTab-sync" data-set="sync" aria-controls="setPage-sync" data-t>Sync and backup</button>
     <button type="button" role="tab" id="setTab-plugins" data-set="plugins" aria-controls="setPage-plugins" data-t hidden>Plugins</button>
     <button type="button" role="tab" id="setTab-about" data-set="about" aria-controls="setPage-about" data-t>About</button>
   </div><input class="sess-filter set-q" id="setQ" type="search" spellcheck="false" autocomplete="off" placeholder="Find a setting" aria-label="Find a setting" data-tp></div>
@@ -234,7 +233,7 @@
         <div id="loginSegs"></div>
       </div>
       <div class="row pref app-only" id="gatewayPauseRow">
-        <div class="who"><div class="name" data-t>Gateway</div><div class="sub" data-t>Paused, agents are disconnected and use their own settings</div></div>
+        <div class="who"><div class="name" data-t>Gateway</div><div class="sub" data-t>Paused, the gateway isn't serving requests</div></div>
         <div id="gatewayPauseSegs"></div>
       </div>
       <div class="row pref app-only" id="quitAskRow">
@@ -443,8 +442,6 @@
     </div>
     <div class="row-head"><span class="label" data-t>Proxies</span></div>
     <div class="list prefs" id="proxiesList"></div>
-    <div class="row-head"><span class="label">GitHub</span></div>
-    <div class="list prefs" id="githubList"></div>
     <div class="row-head"><span class="label" data-t>Gateway</span></div>
     <div class="list prefs" id="portList"></div>
     <div class="list prefs">
@@ -513,16 +510,11 @@
     <div class="list prefs" id="maskTryList"></div>
     <div class="row-head"><span class="label" data-t>Sharing</span></div>
     <div class="list prefs" id="shareList"></div>
-    <div class="row-head"><span class="label" data-t>Agents' sign-ins</span></div>
-    <div class="list prefs" id="discoveryList"></div>
     <div class="row-head"><span class="label" data-t>Sign-in pages</span></div>
     <div class="list prefs" id="signInOpenList"></div>
   </section>
   <section class="set-page" id="setPage-otel" role="tabpanel" aria-labelledby="setTab-otel" data-feature="otel">
     <div id="otelList"></div>
-  </section>
-  <section class="set-page" id="setPage-sync" role="tabpanel" aria-labelledby="setTab-sync">
-    <div class="list prefs" id="syncList"></div>
   </section>
   <section class="set-page" id="setPage-plugins" role="tabpanel" aria-labelledby="setTab-plugins">
     <div class="plugin-slot" data-slot="settings" hidden></div>

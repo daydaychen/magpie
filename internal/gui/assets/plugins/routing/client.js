@@ -46,20 +46,6 @@ magpie.plugin("routing", (ctx) => {
     // Try again filled the page with its markup anew: the groups go back in
     mount(main) { window.routingGroupsHome?.(main); },
   });
-  // The groups others shared on usemagpie.ai, a page of their own (11-30):
-  // inside the groups page's Import they went unseen, and a box there had
-  // no room to look one over. The same script draws it (galSec). It has no
-  // tab: it is opened beside Import on the groups page, whose tab stays
-  // lit (under), and its toolbar leads back there (chen on Discord).
-  ctx.slots.add("page", {
-    key: "gallery",
-    title: "Group gallery",
-    under: "groups",
-    loads: "providers",
-    html: `<div class="rt-galpage" id="rtGallery"></div>`,
-    mount(main) { window.routingGalleryHome?.(main); },
-    open() { return window.routingGalleryOpen?.(); },
-  });
 });
 
 // The page, drawn once app.js is set up; part is its part, given the hooks
@@ -8815,21 +8801,6 @@ function routingPage(part) {
       // their own, a menu by New group after
       if (!gSel) {
         if (own && tpls.length) acts.push(templateButton(tpls));
-        // the groups others shared, on their own page (galSec), beside
-        // Import (a globe alone where the toolbar is tight: max720)
-        const gal = el("button", "text rt-togallery", "");
-        gal.type = "button";
-        gal.title = t("Group gallery");
-        gal.setAttribute("aria-label", gal.title);
-        gal.append(svg(GLOBE, 13, 1.5), el("span", "", gal.title));
-        gal.onclick = () => window.show("gallery");
-        acts.push(gal);
-        const imp = el("button", "text rt-gimportbtn", t("Import"));
-        imp.type = "button";
-        imp.title = t("Add a routing group someone shared from their magpie");
-        imp.setAttribute("aria-expanded", gImport ? "true" : "false");
-        imp.onclick = (e) => gImport ? closeImport() : openImport().then(() => gImport && gReveal(e));
-        acts.push(imp);
         // smart create: a group from what the user says they want
         const smart = el("button", "text rt-gsmartbtn");
         smart.type = "button";
@@ -11658,11 +11629,6 @@ function routingPage(part) {
       // change without touching the one agents use (lc on Discord)
       { name: "Duplicate", icon: COPY_ICON, sep: true, tip: t("A copy of {name} with its models, routing and rules, listed after it", { name: g.name }),
         run: async () => { if (!groupDirty() || await confirmDiscard()) groupAction("copy", { id: g.id, name: t("{name} copy", { name: g.name }) }, t("Duplicated {name}", { name: g.name })); } },
-      // the group at a link on usemagpie.ai (earayu on X); as text, under
-      // the sheet's Advanced (laincatx on X)
-      { name: groups.links?.[g.id] ? "Shared…" : "Share…", icon: OUT, off: !!g.auto, why: g.auto ? t("Found by magpie: change it first to make it yours") : "",
-        tip: t("A link anyone can import {name} from: its models, routing and rules, never a key", { name: g.name }),
-        run: () => shareSheet(g) },
       // the card's own Remove, with its own question first (jimlee0824v2 on X)
       { name: "Remove", icon: "M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5M7 7v4M9 7v4", sep: true,
         run: () => groupAction("delete", { id: g.id }, t("{name} removed", { name: g.name })) },

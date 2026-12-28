@@ -408,27 +408,7 @@ function typedTime(v, end) {
 // (tokens, time, speed) are missing with no provider set up (simonzyzy on X).
 // It asks once what the Sessions page's consent knows, and says so with the
 // one button that grants it for the agents found.
-async function readsNote(host) {
-  let r;
-  try { r = await api("sessions/reads"); } catch { return; }
-  if (!r || r.asked || r.gateway || !r.found?.length || !host.isConnected) return;
-  const box = el("div", "reads-note");
-  const names = r.found.map((x) => x.name).join(t(", "));
-  box.append(el("p", "", t("magpie reads no agent's session files until you allow it, so {names} calls aren't counted yet.", { names })));
-  const go = el("button", "text primary", t("Count {names}", { names }));
-  go.type = "button";
-  go.onclick = async () => {
-    go.disabled = true;
-    const agents = {};
-    for (const x of r.found) agents[x.agent] = true;
-    try {
-      await api("sessions/reads", { all: false, agents });
-      await loadUsage();
-    } catch (e) { status(e.message, "err"); go.disabled = false; }
-  };
-  box.append(go);
-  host.append(box);
-}
+async function readsNote(host) { return; }
 
 // readsLater: the agents found here whose session files magpie doesn't
 // read, and which were never turned off on their own (reads.found[].new):
@@ -441,44 +421,8 @@ let readsLaterAt = 0, readsLaterGot = null, readsLaterKey = "";
 async function readsLater() {
   const box = $("#ledReads");
   if (!box) return;
-  if (Date.now() - readsLaterAt > 60e3) {
-    readsLaterAt = Date.now();
-    try { readsLaterGot = await api("sessions/reads"); } catch { readsLaterGot = null; }
-  }
-  const r = readsLaterGot;
-  const found = r?.asked && !r.gateway ? (r.found || []).filter((x) => x.new) : [];
-  const key = found.map((x) => x.agent).join(",") + "|" + locale;
-  if (key === readsLaterKey && box.childElementCount === (found.length ? 2 : 0)) return;
-  readsLaterKey = key;
-  box.hidden = !found.length;
-  if (!found.length) { box.replaceChildren(); return; }
-  const names = found.map((x) => x.name).join(t(", "));
-  const p = el("p", "", t("magpie doesn't read the session files of {names}, so their calls that didn't go through magpie aren't counted here.", { names }));
-  p.id = "ledReadsWhy";
-  box.setAttribute("aria-labelledby", p.id);
-  const acts = el("div", "reads-later-acts");
-  const answer = async (on) => {
-    for (const b of acts.children) b.disabled = true;
-    const agents = {};
-    for (const x of found) agents[x.agent] = on;
-    try {
-      readsLaterGot = await api("sessions/reads", { agents });
-      readsLaterAt = Date.now();
-      readsLater();
-      if (on) await loadLedger();
-    } catch (e) {
-      status(e.message, "err");
-      for (const b of acts.children) b.disabled = false;
-    }
-  };
-  const off = el("button", "text", t("Don't count"));
-  off.type = "button";
-  off.onclick = () => answer(false);
-  const go = el("button", "text primary", t("Count {names}", { names }));
-  go.type = "button";
-  go.onclick = () => answer(true);
-  acts.append(off, go);
-  box.replaceChildren(p, acts);
+  box.hidden = true;
+  box.replaceChildren();
 }
 
 // noCallsIn is what an empty page says of the period it is on
@@ -4934,7 +4878,7 @@ function ledSaid(p, model) {
   return part;
 }
 
-const USAGE_TABS = [["usage", "Overview"], ["requests", "Requests"], ["sessions", "Sessions"], ["context", "Context"]];
+const USAGE_TABS = [["usage", "Overview"], ["requests", "Requests"]];
 let usageTab = "usage";
 try { const k = localStorage.getItem("magpie.usageTab"); if (USAGE_TABS.some(([id]) => id === k)) usageTab = k; } catch {}
 let sessAgent = "all";

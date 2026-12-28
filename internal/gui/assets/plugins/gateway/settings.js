@@ -62,7 +62,7 @@ function renderPort(s) {
   } else if (d.err) {
     sub.textContent = d.err;
     sub.classList.add("err");
-  } else sub.textContent = t("Only the port is set here, 1024 to 65535; MAGPIE_ADDR=host:port sets the whole address instead. Agents magpie connected move with it. Now {url}", { url: s.gateway || "" });
+  } else sub.textContent = t("Only the port is set here, 1024 to 65535; MAGPIE_ADDR=host:port sets the whole address instead. Now {url}", { url: s.gateway || "" });
   who.append(sub);
   save.onclick = () => {
     const p = Number(field.value.trim());
@@ -709,6 +709,8 @@ function renderLAN(s) {
   const box = $("#lanList");
   if (!box) return;
   box.replaceChildren();
+  const head = box.previousElementSibling;
+  if (head?.classList.contains("row-head")) head.hidden = !s.onNetwork;
   if (!s.onNetwork) return;
   const r = el("div", "row pref");
   const who = el("div", "who");

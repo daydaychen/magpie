@@ -196,7 +196,6 @@ function renderSearch(s, keep) {
   // As Images' Magpie Image (#2091), the row says how to get there from
   // where the reader is: gateway mode has no Library, and the Library can
   // be turned off
-  mcp.querySelector(".who").append(...libWay("magpie-web-search", t("Give agents Magpie Web Search…"), "search-mcp-lib"));
   searchMore(s, asked, set);
 }
 
