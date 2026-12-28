@@ -29,7 +29,12 @@ ifeq ($(shell uname -s),Darwin)
   export CGO_LDFLAGS = -mmacosx-version-min=12.0
 endif
 
-.PHONY: build cli test clean
+.PHONY: assets-pack build cli test clean
+
+# The UI's files as one zip, embedded in place of the tree (packedassets):
+# scripts, styles and svgs shrink to about a quarter, so the binary is smaller.
+assets-pack:
+	@go run ./build/assetpack internal/gui/assets internal/gui/assets.zip
 
 # Every build but the test runs takes Go's runtime with the macOS page
 # release of build/darwin/footprint-overlay.sh: with Go's own, heap Go
@@ -37,11 +42,11 @@ endif
 # a darwin-only file, so other systems' builds are the same with it.
 OVERLAY = F=$$(sh build/footprint-overlay.sh .overlay) || exit 1;
 
-build:
-	$(OVERLAY) go build $$F -tags "$(LEAN)" -trimpath -ldflags="$(LDFLAGS)" -o magpie .
+build: assets-pack
+	$(OVERLAY) go build $$F -tags "packedassets $(LEAN)" -trimpath -ldflags="$(LDFLAGS)" -o magpie .
 
-cli:
-	$(OVERLAY) CGO_ENABLED=0 go build $$F -tags "$(LEAN)" -trimpath -ldflags="$(LDFLAGS)" -o magpie .
+cli: assets-pack
+	$(OVERLAY) CGO_ENABLED=0 go build $$F -tags "packedassets $(LEAN)" -trimpath -ldflags="$(LDFLAGS)" -o magpie .
 
 test:
 	go vet ./... && go test ./...

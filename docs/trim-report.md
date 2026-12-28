@@ -1,22 +1,25 @@
 # Trim Report
 
-Metrics use one build path for both sides: `make cli`
-(`CGO_ENABLED=0 go build -tags "grpcnotrace" -trimpath -ldflags="-s -w -X main.version=…"`),
-darwin/arm64, Go 1.27.5. Runtime memory is the RSS of a fresh
-`magpie serve` on loopback with isolated XDG dirs, 3 seconds after start.
+Metrics use `make cli` (`CGO_ENABLED=0 go build -tags "packedassets grpcnotrace"
+-trimpath -ldflags="-s -w -X main.version=…"`), darwin/arm64, Go 1.27.5.
+`packedassets` embeds the Web UI as a zip built by `make assets-pack`.
+Runtime memory is the RSS of a fresh `magpie serve` on loopback with isolated
+XDG dirs, 3 seconds after start.
 
 ## Before / after
 
 | Metric | Baseline (pre-trim `main`) | After trim | Change |
 | --- | --- | --- | --- |
-| Binary size (`make cli`) | 101,318,354 bytes (~96.6 MiB) | 71,795,906 bytes (~68.5 MiB) | -29,522,448 bytes (-29.1%) |
-| Runtime RSS (`magpie serve`, 3 s) | 82,560 KB | 54,064 KB | -28,496 KB (-34.5%) |
-| Non-test Go LOC (`internal/`) | 781,785 | 519,673 | -262,112 (-33.5%) |
+| Binary size (`make cli`) | 101,318,354 bytes (~96.6 MiB) | 62,413,250 bytes (~59.5 MiB) | -38,905,104 bytes (-38.4%) |
+| Runtime RSS (`magpie serve`, 3 s) | 82,560 KB | 53,824 KB | -28,736 KB (-34.8%) |
+| Non-test Go LOC (`internal/`) | 781,785 | 519,646 | -262,139 (-33.5%) |
 | Non-test Go files (`internal/`) | 2,500 | 1,741 | -759 (-30.4%) |
 | `internal/` packages | 117 | 90 | -27 (-23.1%) |
 
-Baseline binary command and RSS platform match the after run; both were
-measured from the same Makefile `cli` target.
+The first trim pass measured 71,795,906 bytes with the UI tree embedded raw.
+Packing the UI assets as a zip and dropping the two redaction demo videos
+(3.24 MB) removed another 9,382,656 bytes. `go mod tidy` also dropped unused
+requires from `go.mod`.
 
 ## Removed modules and surfaces
 
@@ -82,4 +85,6 @@ builds.
   masking, browsermcp, imagemcp, middleware, memory, access, usageapi) and
   `go vet ./...` passed.
 - `magpie web` browser smoke (8 pages + 8 settings tabs) showed no console
-  errors after the final trim.
+  errors after the final trim, including the packed-assets build.
+- The redaction demo ships only its poster images; the two `.webm` takes were
+  removed, so the demo runs on the frame clock without fetching a video.

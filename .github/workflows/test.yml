@@ -33,4 +33,6 @@ jobs:
       - name: Test
         run: go test ./...
       - name: Build
-        run: CGO_ENABLED=0 go build -tags grpcnotrace -trimpath -o magpie .
+        run: |
+          go run ./build/assetpack internal/gui/assets internal/gui/assets.zip
+          CGO_ENABLED=0 go build -tags "grpcnotrace packedassets" -trimpath -o magpie .

@@ -4,14 +4,10 @@
 // placeholders in their place, the provider answers with placeholders, and
 // she puts the values back before the browser on this computer signs in.
 //
-// She is a video, one take per theme, drawn on the card's own colour; the
-// sheets, the notebook and the boxes are the page's, moved over her. The
-// video is fetched when the row is first opened, never before. It plays
-// while the row is open and on screen, once through, and rests on its last
-// step; with reduced motion it starts there. Folded, or with the page left,
-// the video lets its source go, so a folded demo holds no decoder or
-// buffered video. Where the app's webview would crash on a video
-// (bootPrefs.noVideo: Linux without gst-plugins-good), she is her poster.
+// She is a still per theme (xq_<theme>.jpg), drawn on the card's own colour;
+// the sheets, the notebook and the boxes are the page's, moved over her. The
+// frame clock runs the steps; the demo videos are not shipped, so no video is
+// fetched and nothing holds a decoder.
 
 const XQD_END = 27.5;
 const XQD_STEPS = [
@@ -362,21 +358,17 @@ function maskDemoBuild(body) {
     said = lang;
   }
 
-  // T, the frame clock, moves the sheets every display frame; while the
-  // video plays T leans toward its time, so she and the sheets keep step.
-  // Without the video (it can't load or play) the frame clock alone runs.
+  // T, the frame clock, moves the sheets every display frame; no video is
+  // shipped, so the frame clock alone runs and she rests on her poster.
   const vid = stage.querySelector("video");
   let T = 0, playing = !calm(), open = false, seen = false, raf = 0, last = 0, fixed = 0, theme = "", take = "";
   const dark = matchMedia("(prefers-color-scheme: dark)");
-  // boot.js says it before the page draws: /api/state's settings don't
-  // carry it, so a demo opened before Settings was never told (avk458 on X)
-  const noVideo = !!window.bootPrefs?.noVideo;
   const pickVid = () => {
     const th = document.documentElement.dataset.theme || (dark.matches ? "dark" : "light");
     if (th === theme) return;
     theme = th;
     vid.poster = `plugins/redact/xq_${th}.jpg`;
-    take = noVideo ? "" : `plugins/redact/xq_${th}.webm`;
+    take = "";
     // a new source starts paused: it goes on where the old one was
     seek(T);
     wake();
