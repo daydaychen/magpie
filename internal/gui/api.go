@@ -48,7 +48,6 @@ import (
 	"github.com/yetone/magpie/internal/netproxy"
 	"github.com/yetone/magpie/internal/notices"
 	"github.com/yetone/magpie/internal/plugin"
-	"github.com/yetone/magpie/internal/profile"
 	"github.com/yetone/magpie/internal/provider"
 	"github.com/yetone/magpie/internal/redact"
 	"github.com/yetone/magpie/internal/sessions"
@@ -351,31 +350,9 @@ type clientJSON struct {
 	Icon string `json:"icon"`
 }
 
-type profileJSON struct {
-	Name    string `json:"name"`
-	Summary string `json:"summary"`
-	// Library is what the profile gives out from the library, for one
-	// saved with its setup
-	Library *profileLibraryJSON `json:"library,omitempty"`
-	// Agents is what it holds, by agent, to be read before it is applied
-	// (#467); a value that reads as a key or a token is left out
-	Agents []profile.Group `json:"agents"`
-	// InUse: the setup is this profile now, applying it would change
-	// nothing (profile.InUse); the page marks it so (superhtoooth on X:
-	// nothing said which profile was in use)
-	InUse bool `json:"inUse,omitempty"`
-}
-
-type profileLibraryJSON struct {
-	Servers      int  `json:"servers"`      // given to at least one agent
-	Skills       int  `json:"skills"`       // given to at least one agent
-	Instructions bool `json:"instructions"` // some agent gets them
-}
-
 type stateJSON struct {
 	Agents   []agentJSON   `json:"agents"`
 	Clients  []clientJSON  `json:"clients"` // who a request may come from, by id
-	Profiles []profileJSON `json:"profiles"`
 	Catalog  string        `json:"catalog"`
 	Notice   string        `json:"notice,omitempty"` // advice after a change, e.g. "restart Codex"
 	// Connected is how the 「接入」 switch chose the model the agent starts
@@ -1950,42 +1927,6 @@ func Handler(w Windows, gw *gateway.Server) http.Handler {
 		withLinked(&s, linked)
 		s.Connected = how
 		writeJSON(rw, s)
-	})
-	mux.HandleFunc("POST /api/profile/{action}", func(rw http.ResponseWriter, r *http.Request) {
-		var in struct{ Name, To string }
-		_ = json.NewDecoder(r.Body).Decode(&in)
-		in.Name = strings.TrimSpace(in.Name)
-		in.To = strings.TrimSpace(in.To)
-		var err error
-		var applied profile.Applied
-		switch r.PathValue("action") {
-		case "save":
-			var p profile.Profile
-			if p, err = profile.Snapshot(); err == nil {
-				err = profile.Save(in.Name, p)
-			}
-		case "use":
-			var ps map[string]profile.Profile
-			if ps, err = profile.Load(); err == nil {
-				applied, err = profile.Apply(ps[in.Name])
-			}
-		case "delete":
-			err = profile.Delete(in.Name)
-		case "rename":
-			err = profile.Rename(in.Name, in.To)
-		default:
-			http.NotFound(rw, r)
-			return
-		}
-		if err != nil {
-			fail(rw, err)
-			return
-		}
-		s := state()
-		writeJSON(rw, struct {
-			stateJSON
-			Changed int `json:"changed"`
-		}{s, applied.Changed})
 	})
 	mux.HandleFunc("POST /api/sync", func(rw http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
@@ -4032,7 +3973,7 @@ func withLinked(s *stateJSON, l agent.Linked) {
 }
 
 func state() stateJSON {
-	s := stateJSON{Agents: []agentJSON{}, Profiles: []profileJSON{}, Catalog: catalog.Source(), Settings: settings.Shared()} // only encoded, never changed
+	s := stateJSON{Agents: []agentJSON{}, Catalog: catalog.Source(), Settings: settings.Shared()} // only encoded, never changed
 	s.Settings = stateSettings(s.Settings)
 	s.JSRoutings = middleware.Routings()
 	// state() is asked for after nearly every click, so the rate — a
@@ -4168,12 +4109,6 @@ func state() stateJSON {
 		s.Agents = append(s.Agents, aj)
 	}
 	menuConnect(s.Agents)
-	if ps, err := profile.Load(); err == nil {
-		for _, n := range profile.Names(ps) {
-			pj := profileJSON{Name: n, Summary: profile.Summary(ps[n]), Agents: profile.DetailsIn(ps[n], all), InUse: profile.InUse(ps[n], detected, now)}
-			s.Profiles = append(s.Profiles, pj)
-		}
-	}
 	s.Recovered = lastgood.Recovered()
 	return s
 }

@@ -57,7 +57,6 @@ func bigState() stateJSON {
 			Fields: []fieldJSON{{Key: "model", Label: "Model", Value: "provider/model-1", Options: opts}},
 		})
 	}
-	s.Profiles = []profileJSON{{Name: "work", Summary: "Work"}}
 	s.Catalog = "ok"
 	s.Notice = "restart Codex"
 	s.Served = 12000

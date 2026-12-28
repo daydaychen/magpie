@@ -77,7 +77,7 @@ const winRuntime = !web ? import("/wails/runtime.js").catch(() => null) : Promis
 // theme.js already applied the theme and text size before the first paint.
 if (window.bootPrefs) setLocale(window.bootPrefs.lang);
 
-let state = { agents: [], profiles: [], catalog: "", settings: {} };
+let state = { agents: [], catalog: "", settings: {} };
 let prefs = null; // the settings page: theme, lang, version, dir, gateway
 let providers = null; // { providers, presets, gateway }
 let view = "agents";
@@ -881,233 +881,8 @@ function renderAgents() {
   confirmAsk?.refreshAgents?.();
   paintUpdateAll();
   paintInstalls();
-  renderProfiles();
   fit(0, agentsGlide);
   agentsGlide = null;
-}
-
-// renderProfiles draws the saved profiles as chips, one on its way dimmed.
-// A click on a chip shows what the profile holds, and its Apply applies it
-// (#467).
-function renderProfiles() {
-  const chips = $("#profiles");
-  if (!state.profiles.some((p) => p.name === profileOpen)) profileOpen = null;
-  // Keep a profile's button under a press while fresh state replaces the cached read.
-  const names = new Set(state.profiles.map((p) => p.name));
-  const kept = new Map();
-  for (const child of [...chips.children]) {
-    if (names.has(child._profile)) kept.set(child._profile, child);
-    else child.remove();
-  }
-  $(".profiles > .chip-input")?.remove(); // a name field open goes with the list it was for
-  $(".profiles").classList.remove("naming", "detailed");
-  $("#save").textContent = t("＋ Save current");
-  $("#save").title = t("A profile holds each agent's settings and model list, and who gets what from the Library. Providers, routing and Settings stay as they are.");
-  // the panel's button names the profile in use, else how many there are
-  // (superhtoooth on X: a count read as a name)
-  const cur = state.profiles.find((p) => p.inUse);
-  const n = $("#profN");
-  n.textContent = cur ? cur.name : state.profiles.length || "";
-  n.classList.toggle("cur", !!cur);
-  n.title = cur ? t("In use") : "";
-  if (!state.profiles.length) chips.append(el("span", "hint", t("none yet · save the agents' settings and the Library's picks to switch back in one click")));
-  for (const [i, p] of state.profiles.entries()) {
-    const c = kept.get(p.name) || profileChip(p.name);
-    if (chips.children[i] !== c) chips.insertBefore(c, chips.children[i] || null);
-    c.classList.toggle("pending", profilePending.has(p.name));
-    const lib = profileLibrary(p.library);
-    c.title = tipLines(p.inUse && t("In use"), p.summary, lib);
-    // the one the setup is now, ticked as a menu ticks the item in effect
-    c.classList.toggle("cur", !!p.inUse);
-    if (p.inUse) c.setAttribute("aria-current", "true");
-    else c.removeAttribute("aria-current");
-    const tick = c.querySelector(".cur-tick"), mark = c.querySelector(".lib");
-    if (p.inUse && !tick) c.prepend(el("span", "cur-tick", "✓"));
-    if (!p.inUse) tick?.remove();
-    if (lib && !mark) c.querySelector(".x").before(el("span", "lib"));
-    if (!lib) mark?.remove();
-    paintArm(c);
-    c.classList.remove("on");
-    c.setAttribute("aria-expanded", "false");
-    c.onclick = () => toggleProfile(c, p);
-  }
-  const open = state.profiles.find((p) => p.name === profileOpen);
-  if (open) showProfile([...chips.children].find((c) => c._profile === open.name), open);
-}
-
-function profileChip(name) {
-  const c = el("button", "chip");
-  c._profile = name;
-  c.append(el("span", "", name));
-  for (const action of ["save", "delete"]) {
-    const x = el("span", "x");
-    x._arm = action;
-    x.onclick = (ev) => { ev.stopPropagation(); armOrDo(name, action); };
-    c.append(x);
-  }
-  return c;
-}
-
-// profileArm is a chip's ↻ or × clicked once: it then reads "Overwrite?"
-// or "Delete?", and a second click does it (#478: either acted on the first
-// click, so a slip overwrote or deleted a profile). It goes after a few
-// seconds, on Escape, or when the other one is clicked.
-let profileArm = null;
-const ARM = {
-  save: { glyph: "↻", title: "Update to the current setup", armed: "Overwrite?", armedTitle: "Click again to update {name} to the current setup" },
-  delete: { glyph: "×", title: "Delete profile", armed: "Delete?", armedTitle: "Click again to delete {name}" },
-};
-
-function armOrDo(name, action) {
-  if (profileArm?.name === name && profileArm.action === action) {
-    disarmProfile();
-    profileAction(action, name, action === "save");
-    return;
-  }
-  clearTimeout(profileArm?.timer);
-  profileArm = { name, action, timer: setTimeout(disarmProfile, 3500) };
-  for (const c of $("#profiles").children) paintArm(c);
-}
-
-function disarmProfile() {
-  if (!profileArm) return false;
-  clearTimeout(profileArm.timer);
-  profileArm = null;
-  for (const c of $("#profiles").children) paintArm(c);
-  return true;
-}
-
-// paintArm draws a chip's ↻ and × as profileArm has them.
-function paintArm(c) {
-  for (const s of c.querySelectorAll?.(":scope > .x") || []) {
-    const a = ARM[s._arm], on = profileArm?.name === c._profile && profileArm.action === s._arm;
-    s.classList.toggle("arm", on);
-    s.textContent = on ? t(a.armed) : a.glyph;
-    s.title = on ? t(a.armedTitle, { name: c._profile }) : t(a.title);
-  }
-}
-
-// profileOpen is the profile whose details are shown, by name. However they
-// close — a second click on the chip, their ×, Escape, Apply, the panel's
-// list closed — they stay closed, the list opening again on the chips alone
-// (#478: closed by hand they came back with the list).
-let profileOpen = null;
-
-function toggleProfile(chip, p) {
-  if (profileOpen === p.name) closeProfileDetail();
-  else {
-    profileOpen = p.name;
-    showProfile(chip, p);
-    fit();
-  }
-}
-
-// closeProfileDetail closes the details shown, if any: false if none were.
-// Details on the page close whether or not profileOpen still names them.
-function closeProfileDetail() {
-  if (!profileOpen && !$("#profiles > .prof-detail")) return false;
-  profileOpen = null;
-  $("#profiles > .prof-detail")?.remove();
-  $(".profiles").classList.remove("detailed");
-  for (const c of $("#profiles").querySelectorAll(".chip.on")) { c.classList.remove("on"); c.setAttribute("aria-expanded", "false"); }
-  fit();
-  return true;
-}
-
-// profileEscape is Escape for the profiles: it takes back a ↻ or × waiting
-// for its second click, else closes the details, else the panel's list —
-// one at a time, and never the tray panel with them (#478: Escape on the
-// details hid the whole panel). False if there was nothing to close.
-function profileEscape() {
-  if (disarmProfile()) return true;
-  const chip = $("#profiles .chip.on");
-  if (closeProfileDetail()) { chip?.focus(NO_SCROLL); return true; }
-  if (mode === "panel" && profBox.classList.contains("open")) { closeProfiles(); profBtn.focus(NO_SCROLL); return true; }
-  return false;
-}
-
-// showProfile draws what a profile holds, by agent, under its chip's line;
-// in the panel, where the list opens upward from its foot, over it, its
-// Apply at its foot by the chip, so the chip clicked stays where it is as the
-// details come in.
-function showProfile(chip, p) {
-  const chips = $("#profiles"), box = $(".profiles");
-  chips.querySelector(":scope > .prof-detail")?.remove();
-  box.classList.remove("detailed");
-  for (const c of chips.querySelectorAll(".chip.on")) { c.classList.remove("on"); c.setAttribute("aria-expanded", "false"); }
-  if (!chip) return;
-  chip.classList.add("on");
-  chip.setAttribute("aria-expanded", "true");
-  const panel = mode === "panel";
-  const was = chip.getBoundingClientRect().top;
-  const line = [...chips.querySelectorAll(":scope > .chip")].filter((c) => c.offsetTop === chip.offsetTop);
-  const d = profileDetail(p, panel);
-  box.classList.add("detailed"); // the window's label and Save at the chips' first line
-  if (panel) line[0].before(d);
-  else line[line.length - 1].after(d);
-  // grown past its height, the panel's list scrolls the details in above
-  // the chip rather than the chip down
-  if (panel) box.scrollTop += chip.getBoundingClientRect().top - was;
-}
-
-function profileDetail(p, footed) {
-  const d = el("div", "prof-detail");
-  d.setAttribute("role", "group");
-  d.setAttribute("aria-label", p.name);
-  const head = el("div", "pd-head");
-  const apply = el("button", "text primary pd-apply", t("Apply"));
-  apply.type = "button";
-  apply.title = t("Apply {name} to the agents", { name: p.name });
-  apply.onclick = () => profileAction("use", p.name);
-  const close = el("button", "pd-close", "×");
-  close.type = "button";
-  close.title = t("Close");
-  close.setAttribute("aria-label", t("Close"));
-  close.onclick = () => {
-    const chip = $("#profiles .chip.on");
-    closeProfileDetail();
-    chip?.focus(NO_SCROLL);
-  };
-  const rename = el("button", "text pd-rename", t("Rename"));
-  rename.type = "button";
-  rename.onclick = () => import("./profilerename.js").then(() => profRename(d, p), statusErr);
-  head.append(el("span", "pd-name", p.name));
-  if (p.inUse) head.append(el("span", "pd-cur", t("In use")));
-  head.append(apply, rename, close);
-  if (!footed) d.append(head);
-  const groups = p.agents || [];
-  if (!groups.length) d.append(el("div", "pd-none", t("No agent settings saved")));
-  for (const g of groups) {
-    const sec = el("div", "pd-agent");
-    const gh = el("div", "pd-gh");
-    gh.append(icon(g.icon || "generic"), el("span", "pd-gn", g.name));
-    const rows = el("dl", "pd-fields");
-    const row = (label, value, cls) => {
-      const v = el("dd", cls || "", value);
-      v.title = value;
-      rows.append(el("dt", "", label), v);
-    };
-    for (const f of g.fields || []) {
-      const effort = f.key === "effort" || f.label === "effort" || f.label === "thinking";
-      // a Claude Code tier left to follow the main model (#480), and to what
-      const main = f.follows && g.fields.find((x) => x.key === f.follows && !x.hidden)?.value;
-      if (f.hidden) row(t(f.label), "••••••", "pd-hidden");
-      else if (f.follows) row(t(f.label), main ? t("follows the main model ({model})", { model: main }) : t("follows the main model"), "pd-default");
-      else if (!f.value) row(t(f.label), t("agent default"), "pd-default");
-      else row(t(f.label), effort ? effortName({ value: f.value }) : f.value);
-    }
-    // the models its list shows, which applying it switches to (#1368)
-    const m = g.models;
-    if (m) row(t("Model list"), m.only ? t("only the {n} picked", { n: m.picked }) : m.hidden ? t("{n} hidden", { n: m.hidden }) : t("every model shown"), m.only || m.hidden ? "" : "pd-default");
-    if (g.servers?.length) row(t("MCP servers"), g.servers.join(t(", ")));
-    if (g.skills?.length) row(t("Skills"), g.skills.join(t(", ")));
-    if (g.instructions) row(t("Instructions"), t("on"));
-    sec.append(gh, rows);
-    d.append(sec);
-  }
-  if (groups.some((g) => g.fields?.some((f) => f.hidden))) d.append(el("div", "pd-none", t("•••••• looks like a key or a token, and is not shown")));
-  if (footed) { head.classList.add("pd-foot"); d.append(head); }
-  return d;
 }
 
 // driftFix: an amber pill after a drifted agent's name (its config was
@@ -6053,103 +5828,8 @@ document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape" || pick) return;
   if (editing !== null || importingApps) cancelEdit();
   else if (adding && !$("#view-providers").hidden && providers.providers.length) closeAddSheet();
-  else if (profileEscape()) e.preventDefault();
   else if (mode === "panel") api("window/hide", {});
 });
-
-// ---------- profiles ----------
-
-// profileLibrary is what a profile gives out from the Library, in a few
-// words; "" for one saved without it.
-function profileLibrary(l) {
-  if (!l) return "";
-  const parts = [];
-  if (l.servers) parts.push(t(l.servers === 1 ? "{n} server" : "{n} servers", { n: l.servers }));
-  if (l.skills) parts.push(t(l.skills === 1 ? "{n} skill" : "{n} skills", { n: l.skills }));
-  if (l.instructions) parts.push(t("instructions"));
-  return parts.length ? t("+ Library: {what}", { what: parts.join(t(", ")) }) : t("+ Library: nothing on");
-}
-
-// profilePending are the profiles a save, update, delete, rename or use is
-// on its way for: the click shows at once, not seconds later when magpie
-// has read every agent again. An error puts the list back.
-const profilePending = new Set();
-
-// A rename (to) keeps what the profile holds and its details open (#2721).
-async function profileAction(action, name, update, to) {
-  const before = state.profiles, open = profileOpen, key = to || name;
-  // where magpie will list it: by name, as Go's sort.Strings has them
-  const byName = (l) => l.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-  if (action === "delete") state.profiles = before.filter((p) => p.name !== name);
-  else if (to) {
-    state.profiles = byName(before.map((p) => (p.name === name ? { ...p, name: to } : p)));
-    if (open === name) profileOpen = to;
-  } else if (action === "save" && !before.some((p) => p.name === name)) state.profiles = byName([...before, { name, summary: "" }]);
-  if (action !== "delete") profilePending.add(key);
-  renderProfiles();
-  fit();
-  try {
-    const data = await api("profile/" + action, { name, to });
-    profilePending.delete(key);
-    state = data;
-    renderAgents();
-    if (action === "use") {
-      // the details close, renderAgents having drawn them again (#489:
-      // profileOpen dropped first, closeProfileDetail found nothing open and
-      // left them there, their × doing nothing)
-      closeProfileDetail();
-      closeProfiles(); // the agents, as they are now, in sight
-      let msg = t(data.changed === 1 ? "{name} applied · {n} setting changed" : "{name} applied · {n} settings changed", { name, n: data.changed });
-      const lib = data.library;
-      if (lib?.missing?.length) msg += " · " + t("skipped, no longer in the Library: {names}", { names: lib.missing.map((m) => m.replace(/^\w+:/, "")).join(", ") });
-      if (lib?.problems?.length) status(msg + " · " + t("some of the Library couldn't be given; see Library"), "err", 6000);
-      else status(msg, "ok", lib?.missing?.length ? 6000 : 3500);
-    }
-    else if (action === "save") status(t(update ? "Updated {name} to the current setup" : "Saved {name}", { name }), "ok");
-    else if (to) status(t("Renamed {name} to {new}", { name, new: to }), "ok");
-    else status(t("Deleted {name}", { name }));
-  } catch (e) {
-    profilePending.delete(key);
-    state.profiles = before;
-    profileOpen = open;
-    renderProfiles();
-    fit();
-    statusErr(e);
-  }
-}
-
-// ＋ Save current opens a name field beside it, and the button is Save; a
-// click on it saves as Enter does (it did nothing: the field lost focus to
-// it and went). The field goes where the button is, not at the head of the
-// list: in the panel it drew the list up under the tabs, the field's top
-// cut off, or put the button out of sight below it.
-const saveCurrent = $("#save");
-const saveField = () => $(".profiles > .chip-input");
-const closeSave = (input) => {
-  input.remove();
-  if (!saveField()) { saveCurrent.textContent = t("＋ Save current"); $(".profiles").classList.remove("naming"); }
-};
-saveCurrent.onmousedown = (e) => { if (saveField()) e.preventDefault(); }; // the field keeps focus
-saveCurrent.onclick = () => {
-  const open = saveField();
-  if (open) {
-    if (open.value.trim()) profileAction("save", open.value.trim());
-    else open.focus(NO_SCROLL);
-    return;
-  }
-  const input = el("input", "chip-input");
-  input.placeholder = t("Profile name");
-  input.onkeydown = (e) => {
-    if (e.key === "Enter" && input.value.trim()) profileAction("save", input.value.trim());
-    else if (e.key === "Escape") closeSave(input);
-    e.stopPropagation();
-  };
-  input.onblur = () => setTimeout(() => closeSave(input), 100);
-  saveCurrent.before(input);
-  $(".profiles").classList.add("naming"); // for the panel's hint: :has() came in Safari 15.4 (#220)
-  saveCurrent.textContent = t("Save");
-  input.focus(NO_SCROLL);
-};
 
 // ---------- providers view ----------
 //
@@ -17102,37 +16782,6 @@ if (mode === "panel") document.addEventListener("visibilitychange", () => {
 
 // The tray panel's four tabs: agents, allowances ("usage"), totals ("stats")
 // and latest requests; Profiles opens at the Agents tab's foot.
-const profBtn = $("#profBtn"), profBox = $(".profiles");
-function placeProfiles() {
-  if (!profBox.classList.contains("open")) return;
-  const r = profBtn.getBoundingClientRect(), top = $("#ptabs").getBoundingClientRect().bottom;
-  profBox.style.bottom = Math.round(innerHeight - r.top + 6) + "px";
-  profBox.style.maxHeight = Math.max(120, Math.round(r.top - 6 - top - 4)) + "px";
-}
-function openProfiles() {
-  profBox.classList.add("open");
-  profBtn.setAttribute("aria-expanded", "true");
-  placeProfiles();
-}
-function closeProfiles() {
-  if (!profBox.classList.contains("open")) return;
-  disarmProfile();
-  closeProfileDetail(); // closed as by hand or by Apply, they open on the chips
-  profBox.classList.remove("open");
-  profBtn.setAttribute("aria-expanded", "false");
-  const f = $(".profiles > .chip-input");
-  if (f) closeSave(f);
-}
-if (mode === "panel") {
-  profBtn.hidden = false;
-  document.body.append(profBox); // over the page, not in the list's scroll
-  profBtn.onclick = () => profBox.classList.contains("open") ? closeProfiles() : openProfiles();
-  document.addEventListener("mousedown", (e) => {
-    if (profBox.classList.contains("open") && !profBox.contains(e.target) && !profBtn.contains(e.target)) closeProfiles();
-  }, true);
-  // Escape closes them in profileEscape, and the name field's is its own
-  addEventListener("resize", placeProfiles);
-}
 let panelTab = "agents";
 try { panelTab = localStorage.getItem("magpie.panelTab") || "agents"; } catch {}
 function setPanelTab(tab) {
@@ -17141,7 +16790,6 @@ function setPanelTab(tab) {
   // foot), nor for a page a built-in plugin switched off (Routing)
   const b = tabs.querySelector(`[data-ptab="${tab}"]`);
   if (!b || b.hidden || featureHides(b)) tab = "agents";
-  closeProfiles();
   if (tab !== "usage") panelPeek = "";
   panelTab = tab;
   try { localStorage.setItem("magpie.panelTab", tab); } catch {}

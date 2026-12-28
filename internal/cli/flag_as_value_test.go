@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/yetone/magpie/internal/access"
-	"github.com/yetone/magpie/internal/profile"
 	"github.com/yetone/magpie/internal/provider"
 )
 
@@ -89,13 +88,5 @@ func TestCLIRefusesFlagsAsValues(t *testing.T) {
 	}
 	if ks, err := access.List(); err != nil || len(ks) != 0 {
 		t.Fatalf("gateway keys after refused --readonly = %+v (err=%v), want empty", ks, err)
-	}
-
-	// `magpie save --force` must not create a profile named "--force".
-	if err := profiles([]string{"save", "--force"}); err == nil {
-		t.Fatal("save --force succeeded, want error")
-	}
-	if ps, err := profile.Load(); err != nil || len(ps) != 0 {
-		t.Fatalf("profiles after refused --force = %+v (err=%v), want empty", ps, err)
 	}
 }

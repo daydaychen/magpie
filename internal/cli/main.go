@@ -24,7 +24,6 @@ import (
 	"github.com/yetone/magpie/internal/claudecode"
 	"github.com/yetone/magpie/internal/claudetui"
 	"github.com/yetone/magpie/internal/codexrelay"
-	"github.com/yetone/magpie/internal/fasttools"
 	"github.com/yetone/magpie/internal/gateway"
 	"github.com/yetone/magpie/internal/imagemcp"
 	"github.com/yetone/magpie/internal/netproxy"
@@ -32,7 +31,6 @@ import (
 	"github.com/yetone/magpie/internal/plugin"
 	"github.com/yetone/magpie/internal/pluginrt"
 	"github.com/yetone/magpie/internal/proc"
-	"github.com/yetone/magpie/internal/profile"
 	"github.com/yetone/magpie/internal/provider"
 	"github.com/yetone/magpie/internal/sessions"
 	"github.com/yetone/magpie/internal/settings"
@@ -53,21 +51,7 @@ const usage = `magpie — one place to pick every agent's model
                                   behind a reverse proxy, MAGPIE_WEB_URL=https://<the page there> prints the link through it
                                   --gateway: gateway mode, no Agents, Sessions or Library (on by itself with no agents here; Settings › General turns it off)
                                   --tls-cert/--tls-key: the page and the gateway over https:// to other computers
-  magpie ls                       list detected agents and their settings
-  magpie <agent>                  show its current settings
-  magpie <agent> <model>          set an agent's model   e.g. magpie claude deepseek/deepseek-chat
-  magpie <agent> <field>          show one field   e.g. magpie codex effort
-  magpie <agent> <field> <value>  set another field   e.g. magpie codex effort high
-  magpie <agent> disconnect       take magpie out and restore the agent's previous settings
-  magpie <agent> default          disconnect if connected, otherwise reset its model
-  magpie <agent> <field> default  that field back to the agent's own default
-  magpie <command> --help         what a command or an agent takes; -h or --help anywhere does nothing else
-
-  magpie save <name>              snapshot every agent's settings as a profile
-  magpie use <name>               apply a profile
-  magpie profiles                 list profiles
-  magpie rename <old> <new>       rename a profile
-  magpie rm <name>                delete a profile
+  magpie <command> --help         what a command takes; -h or --help anywhere does nothing else
 
   magpie backup [--no-keys] [--no-library] [file]    providers, keys, settings, profiles, agent models, the library and the usage history in one file, sealed with a passphrase
   magpie restore [--no-agents] [--no-library] <file> put a backup in on this machine; its usage history is merged with the one here
@@ -171,7 +155,6 @@ const usage = `magpie — one place to pick every agent's model
   magpie gateway-key oidc add --key <id> --repo owner/name [--ref refs/heads/main] [--environment name] [--claim name=value]… [--ttl 1h] [--issuer URL] [--audience aud]
                                          let a CI job's OIDC token (GitHub Actions by default) be traded for a key issued under <id> (POST /v1/magpie/keys/oidc); oidc list | remove <rule id>
   magpie mcp image                the image and video generation MCP server an agent is given from the library (stdio)
-  magpie fast-tools mcp|session-start   what Antigravity's fast-tools plugin starts (magpie agy fasttools on): batched search, reads, edits and checks (stdio MCP), and the workspace snapshot hook
   magpie tools [<name>]           the tools magpie's MCP servers give agents (images, vision, web search, plugins'), with their parameters
   magpie tool <name> [--<param> <value>…] [<words>] [-o <file|folder>] [--json]   call one through the running magpie; an image or video it makes is saved
   magpie usage [today|7d|30d|all] tokens and cost per agent, model and subscription account (30d)
@@ -184,12 +167,6 @@ const usage = `magpie — one place to pick every agent's model
                                   each window's readings over time, kept 45 days
   magpie statusline [<provider|account>]   one line for Claude Code's status line: the session's model and each account's windows
   magpie sync                     refresh the model catalog and vendor model lists
-  magpie agents                   list every supported agent
-  magpie agents uninstall <agent> [--sessions] [--yes]
-                                  uninstall an agent's CLI with the package manager that installed it
-  magpie agent config <agent> --gateway <url> (--key-env <NAME>|--key <key>|-) [--model <m>] [--models <a,b>] [--version <v>] [--json]
-                                  an agent's config files for a computer magpie isn't on (codex, claude, opencode, dsh),
-                                  printed with their paths under its HOME; nothing is written here
   magpie settings [list|get <key>|set <key> <value>|reset <key>] [--json]
                                   every setting the window's Settings page saves, read and set as it saves them (magpie settings help)
   magpie update [check] [--proxy <url>] [--mirror <prefix>] [--addr host:port] [--force]
@@ -207,8 +184,6 @@ const usage = `magpie — one place to pick every agent's model
                                   whether the app looks for updates by itself, how often (6h), and whether
                                   it downloads one at once or only says it is out (notify: for metered networks)
   magpie licenses                 the third-party notices of what magpie is built with
-
-agents: claude (cc), codex, gemini, opencode (oc), mimocode, deveco, pi, goose, cursor, zed, copilot, crush, aside
 `
 
 var (
@@ -362,12 +337,6 @@ func run(args []string) error {
 		catalog.Changed = was
 		plugin.ListInBackground(listed)
 	}()
-	// what a shell's agy, or another agent's function, runs
-	// (start_cli.go): every argument after run is the agent's, --help
-	// too, and nothing is moved or started first
-	if ok, err := startCmd(args); ok {
-		return err
-	}
 	// before anything is read, moved or started: --help on any command
 	// prints its usage and does nothing else
 	if helpAsked(args) {
@@ -430,12 +399,6 @@ func run(args []string) error {
 		// files, and moves nothing
 		return logCmd(args[1:])
 	}
-	if len(args) == 2 && args[0] == agent.DryRunArg {
-		// an agent disconnected on a copy of its files under a temporary
-		// home, for the Agents page to show what disconnecting changes
-		// (agent.DisconnectPreview)
-		return agent.DryRun(args[1])
-	}
 	if len(args) > 1 && (args[0] == "accounts" || args[0] == "account") && args[1] == "discovery" {
 		return accountsDiscoveryCmd(args[2:])
 	}
@@ -466,8 +429,6 @@ func run(args []string) error {
 				return browsermcp.RunSettings(args[2:])
 			}
 			return imagemcp.Run(args[1:])
-		case "fast-tools": // what Antigravity's fast-tools plugin starts: its MCP server and SessionStart hook
-			return fasttools.Run(args[1:])
 		case claudetui.Command: // internal: Claude Code's interactive mode for the bridge
 			// it ends its Claude Code and removes its files on SIGINT,
 			// SIGTERM and SIGHUP itself: magpie dying of the signal first
@@ -591,23 +552,6 @@ func run(args []string) error {
 	case "-h", "--help", "help":
 		fmt.Print(usage)
 		return nil
-	case "ls", "list":
-		// in the order the app lists them; those hidden there come last, dimmed
-		shown, hidden := settings.Arrange(settings.Load(), agent.Detected(), func(a *agent.Agent) string { return a.ID })
-		return list(append(shown, hidden...), true, len(shown))
-	case "agents":
-		if len(args) > 1 && args[1] == "uninstall" {
-			return agentUninstallCmd(args[2:])
-		}
-		if len(args) > 1 {
-			return agentConfigCmd(args[1:])
-		}
-		return list(agent.All(), false, -1)
-	case "agent":
-		if len(args) > 1 && args[1] == "uninstall" {
-			return agentUninstallCmd(args[2:])
-		}
-		return agentConfigCmd(args[1:])
 	case "sync":
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
@@ -617,8 +561,6 @@ func run(args []string) error {
 		fmt.Println(green.Render("✓"), "catalog saved to", catalog.CachePath())
 		refreshLive(ctx)
 		return nil
-	case "save", "use", "rm", "rename", "profiles":
-		return profiles(args)
 	case "import":
 		return importCmd(args[1:])
 	case "providers":
@@ -660,454 +602,7 @@ func run(args []string) error {
 	case "settings":
 		return settingsCmd(args[1:])
 	}
-
-	// the agent of a plugin that is gone (deleted on disk) is no agent
-	// here, but what magpie stashed of its file puts it back (#3810)
-	explicitDisconnect := len(args) == 2 && strings.EqualFold(args[1], "disconnect")
-	if explicitDisconnect || (len(args) == 2 && strings.EqualFold(args[1], "default")) {
-		if g, ok, err := agent.RestoreGone(args[0]); ok {
-			return goneDefault(args[0], g, err)
-		}
-	}
-	a, err := agent.Find(args[0])
-	if err != nil {
-		return err
-	}
-	// no agent form takes a flag: one is never set as a model or a value
-	// (`magpie snow --verbose` would take magpie out of Snow, #1457)
-	if f := flagArg(args[1:]); f != "" {
-		return fmt.Errorf("unknown flag %s: nothing was changed\n\n%s", f, strings.TrimRight(agentHelp(a), "\n"))
-	}
-	if explicitDisconnect {
-		if len(a.Fields) == 0 && a.Import != nil {
-			return fmt.Errorf("remove magpie in %s", a.Name)
-		}
-		if !a.Wired() {
-			fmt.Printf("%s is already disconnected from magpie\n", a.Name)
-			return nil
-		}
-		return disconnect(a)
-	}
-	if len(a.Fields) == 0 && a.Import != nil {
-		// `magpie cindy`: it takes magpie through its own link, confirmed there
-		if len(args) > 1 {
-			link := a.Import()
-			if link == "" {
-				// Lody takes only a gateway on this computer's loopback
-				return fmt.Errorf("%s takes magpie only at a loopback address, and the gateway is at %s: nothing was opened", a.Name, gateway.URL())
-			}
-			// handed over only when something here opens it, or nothing
-			// opens and nothing says so (sungt, 10-29)
-			openApp := func(u string) error { return appLink(u, func(u string) error { openInBrowser(u); return nil }) }
-			handOver := openApp
-			if a.ID == "lody" {
-				// Lody on Linux is run with the link (agent.OpenLody)
-				handOver = func(u string) error { return agent.OpenLody(u, openApp) }
-			}
-			if err := handOver(link); err != nil {
-				return fmt.Errorf("%w. Open %s once or install it again, then run this again", err, a.Name)
-			}
-			fmt.Println(green.Render("✓"), bold.Render(a.Name), muted.Render("opened to add magpie — confirm it there"))
-			fmt.Println(muted.Render("  " + link))
-			return nil
-		}
-	}
-	switch len(args) {
-	case 1:
-		return list([]*agent.Agent{a}, true, -1)
-	case 2:
-		// default is magpie's word in any case, as an agent's name and a
-		// field's are: magpie codex DEFAULT wrote model = "DEFAULT"
-		if strings.EqualFold(args[1], "default") {
-			if a.Wired() {
-				return disconnect(a)
-			}
-			return set(a, a.Fields[0].Key, "")
-		}
-		// `magpie codex model`: a field's name alone asks what it is set to,
-		// where it was set as the model (model = "model"). Claude Code's
-		// opus is a model's name as well as a tier's, and stays the model
-		if f := a.Field(args[1]); f != nil && !modelAlias(a, args[1]) {
-			return showField(a, f)
-		}
-		// `magpie codex xhigh`: a bare value that belongs to a non-model field
-		// (effort levels, for instance) is routed there; anything else is a model.
-		if f := fieldForValue(a, args[1]); f != nil {
-			return set(a, f.Key, args[1])
-		}
-		return set(a, a.Fields[0].Key, args[1])
-	case 3:
-		value := args[2]
-		if strings.EqualFold(value, "default") {
-			value = ""
-		}
-		return set(a, args[1], value)
-	}
-	return fmt.Errorf("too many arguments\n\n%s", usage)
-}
-
-func set(a *agent.Agent, key, value string) error {
-	f := a.Field(key)
-	if f == nil {
-		var keys []string
-		for _, f := range a.Fields {
-			keys = append(keys, f.Key)
-		}
-		return fmt.Errorf("%s has no field %q (fields: %s)", a.Name, key, strings.Join(keys, ", "))
-	}
-	// a field's name is no value: magpie codex subagent effort ran Codex's
-	// subagents on a model called effort. Claude Code's opus is a model's
-	// name as well as a tier's
-	if g := a.Field(value); value != "" && g != nil && !modelAlias(a, value) {
-		return fieldAsValue(a, f, g, value)
-	}
-	value, err := a.Spell(f.Key, value)
-	if err != nil {
-		return err
-	}
-	before := f.Get()
-	wired := a.Wired()
-	linked := agent.LinkedOf(a)
-	// a magpie model picked on an agent not connected yet connects it
-	// first, as the Agents page's picker does (#1900): the agent is wired
-	// in, and Disconnect puts back what it had before
-	if err := a.Pick(f.Key, value); err != nil {
-		return err
-	}
-	// what the config reads now, not what was asked: an agent may name the
-	// model under a provider of its own (OpenCode's magpie-relay/…), and a
-	// value it had already is said to be so
-	now := f.Get()
-	shown := now
-	if value == "" || now == "" {
-		shown = muted.Render("default")
-	}
-	if now == before {
-		shown += " " + muted.Render("(unchanged)")
-	}
-	fmt.Println(green.Render("✓"), bold.Render(a.Name), muted.Render(f.Label), shown)
-	// a value that is the agent's own, not one of magpie's, takes magpie
-	// out: said, as Disconnect is, with the way back (#2000: magpie claude
-	// sonnet put Claude Code back on its DeepSeek endpoint, which refused
-	// Sonnet, and only "✓ Claude Code model sonnet" was printed)
-	if wired && now != "" && !a.Wired() {
-		fmt.Println(muted.Render(fmt.Sprintf("  disconnected from magpie: %s is %s's own, sent to the endpoint it had before magpie; magpie %s <model> with one of magpie's models connects it again", now, a.Name, a.ID)))
-	}
-	if a.Notice != nil && (!f.Live || !wired && a.Wired()) {
-		if n := a.Notice(); n != "" {
-			fmt.Println(muted.Render("  ↻ " + n))
-		}
-	}
-	// Paseo connected while its Claude Code isn't: its menu's models
-	// answer /login (agent.MenuNotOn, BoYanZh on Discord)
-	if id := agent.MenuOfHere(a); id != "" {
-		if b, err := agent.Find(id); err == nil {
-			if said := agent.MenuNotOnSaid(a, []*agent.Agent{b}); said != "" {
-				fmt.Println(muted.Render("  " + said + " (magpie " + id + " <model> connects it)"))
-			}
-		}
-	}
-	saidLinked(linked)
-	return nil
-}
-
-// modelAlias says whether a word names the agent's model, in any case,
-// though a field goes by it too: Claude Code's opus, a tier's name as well
-func modelAlias(a *agent.Agent, w string) bool {
-	return slices.ContainsFunc(a.ModelAliases, func(m string) bool { return strings.EqualFold(m, w) })
-}
-
-// fieldAsValue refuses field g's name given as field f's value, for what
-// was meant: two words that are one field's label (magpie codex subagent
-// effort), a switch, which is turned on (Claude Code's ultracode), or the
-// field, which its name alone shows.
-func fieldAsValue(a *agent.Agent, f, g *agent.Field, value string) error {
-	for _, name := range []string{f.Key + " " + value, f.Key + "_" + value} {
-		if h := a.Field(name); h != nil {
-			return fmt.Errorf("%q is one field of %s's: magpie %s %s shows it", h.Label, a.Name, a.ID, h.Key)
-		}
-	}
-	if g.Options != nil {
-		if o := g.Options(a.Values()); len(o) == 1 && o[0].Value == "on" {
-			return fmt.Errorf("%q is a switch of %s's, not a value for its %s: magpie %s %s on", value, a.Name, f.Label, a.ID, g.Key)
-		}
-	}
-	return fmt.Errorf("%q is a field of %s's, not a value for its %s: magpie %s %s shows it", value, a.Name, f.Label, a.ID, g.Key)
-}
-
-// showField is `magpie <agent> <field>`: what the field is set to, as set
-// prints it
-func showField(a *agent.Agent, f *agent.Field) error {
-	v := f.Get()
-	if v == "" {
-		v = muted.Render("default")
-	}
-	fmt.Println(bold.Render(a.Name), muted.Render(f.Label), v)
-	return nil
-}
-
-// disconnect is `magpie <agent> default` on an agent magpie is wired into:
-// the Agents page's Disconnect, which puts back what the user had before
-// magpie — Claude Code's own model, its endpoint — where a field's default
-// leaves the agent as installed (__jingling on X: magpie claude default
-// took the model they had set away with magpie's)
-func disconnect(a *agent.Agent) error {
-	before := a.Values()
-	linked := agent.LinkedOf(a)
-	if err := a.Disconnect(); err != nil {
-		return err
-	}
-	now := a.Values()
-	for _, f := range a.Fields {
-		if before[f.Key] == now[f.Key] {
-			continue
-		}
-		shown := now[f.Key]
-		if shown == "" {
-			shown = muted.Render("default")
-		}
-		fmt.Println(green.Render("✓"), bold.Render(a.Name), muted.Render(f.Label), shown)
-	}
-	fmt.Println(muted.Render("  disconnected from magpie, back to what it had before"))
-	if a.Notice != nil {
-		if n := a.Notice(); n != "" {
-			fmt.Println(muted.Render("  ↻ " + n))
-		}
-	}
-	saidLinked(linked)
-	return nil
-}
-
-// saidLinked prints what a change switched in the agents linked to the
-// one changed (agent.Linked: Orca with the Codex it runs), so neither
-// moves unsaid (eerttreeeert on X)
-func saidLinked(l agent.Linked) {
-	if said := l.Said(); said != "" {
-		fmt.Println(muted.Render("  ↻ " + said))
-	}
-}
-
-// goneDefault says what `magpie <id> default` did for the agent of a
-// plugin that is gone.
-func goneDefault(id string, g agent.Gone, err error) error {
-	for _, p := range g.Put {
-		fmt.Println(green.Render("✓"), bold.Render(id), muted.Render(p))
-	}
-	for _, p := range g.Off {
-		fmt.Println(green.Render("✓"), bold.Render(id), muted.Render(p+": magpie was out of it already"))
-	}
-	if len(g.Put) > 0 {
-		fmt.Println(muted.Render("  its plugin is gone; disconnected from magpie, back to what it had before"))
-	}
-	if g.PluginOff != "" {
-		fmt.Println(green.Render("✓"), bold.Render(g.PluginOff), muted.Render("is not on magpie: its plugin is off, and magpie put back what it had when the plugin was turned off"))
-	}
-	if err != nil {
-		return fmt.Errorf("%s's plugin is gone, and magpie couldn't put its config back: %w", id, err)
-	}
-	return nil
-}
-
-func fieldForValue(a *agent.Agent, v string) *agent.Field {
-	vals := a.Values()
-	// the agent's suffix after a model (omp's ":max") aside: a role on the
-	// same model at that level offers it as typed, and would take it. A list
-	// of models no picker offers: it is for the model
-	if a.SplitSuffix != nil {
-		m, _, one := a.SplitSuffix(v)
-		if !one {
-			return nil
-		}
-		v = m
-	}
-	// a model stays with the model, even where other fields offer it too
-	// (Claude Code's opus/sonnet/haiku/fable)
-	for _, o := range a.Fields[0].Options(vals) {
-		if o.Value == v {
-			return nil
-		}
-	}
-	for i := 1; i < len(a.Fields); i++ {
-		for _, o := range a.Fields[i].Options(vals) {
-			if o.Value == v {
-				return &a.Fields[i]
-			}
-		}
-	}
-	return nil
-}
-
-// list prints the agents; those from dimFrom on (when not -1) are the ones
-// hidden in the app, and are dimmed.
-func list(agents []*agent.Agent, detectedOnly bool, dimFrom int) error {
-	if len(agents) == 0 {
-		return fmt.Errorf("no agents on this computer · an agent on another computer connects with magpie agent config <agent> --gateway <url> --key-env <NAME>")
-	}
-	type row struct{ name, vals, path string }
-	var rows []row
-	nameW, valW := 0, 0
-	for i, a := range agents {
-		r := row{name: a.Name, path: tilde(a.Path)}
-		if !detectedOnly && !a.Detected() {
-			r.name = faint.Render(a.Name)
-			r.vals = faint.Render("not detected")
-			r.path = ""
-		} else if a.CLIMissing() {
-			// its folder left by an uninstall (#2173): what it holds is
-			// read by nothing
-			r.name = faint.Render(a.Name)
-			r.vals = faint.Render("CLI not found")
-		} else {
-			vals := a.Values()
-			dim := dimFrom >= 0 && i >= dimFrom
-			label, value := muted, lipgloss.NewStyle()
-			if dim {
-				label, value = faint, faint
-			}
-			var parts []string
-			for _, f := range a.Fields {
-				v := vals[f.Key]
-				if v == "" && f.Quiet {
-					continue
-				}
-				if v == "" {
-					v = faint.Render("—")
-				} else {
-					v = value.Render(v)
-				}
-				if f.Label == "model" {
-					parts = append(parts, v)
-				} else {
-					parts = append(parts, label.Render(f.Label)+" "+v)
-				}
-			}
-			r.name = bold.Render(a.Name)
-			if dim {
-				r.name = faint.Render(a.Name) + " " + faint.Render("hidden")
-			}
-			r.vals = strings.Join(parts, label.Render("  ·  "))
-			// through magpie for account failover while not connected (#1385)
-			// and on magpie through another app's gateway (agent.ThroughSaid)
-			said := a.FailoverSaid()
-			if said == "" {
-				said = a.ThroughSaid()
-			}
-			// Paseo's Claude Code not on magpie: its menu's models answer
-			// /login (agent.MenuNotOn, BoYanZh on Discord)
-			if said == "" {
-				said = agent.MenuNotOnSaid(a, agents)
-			}
-			if said != "" {
-				r.vals += label.Render("  ·  " + said)
-			}
-			if a.Import != nil {
-				// unknown reads as not added here: the line only offers the
-				// command, never says magpie is missing
-				added := false
-				if a.Added != nil {
-					added, _ = a.Added()
-				}
-				if added {
-					r.vals = value.Render("magpie added")
-				} else {
-					r.vals = label.Render("magpie "+a.ID+" add") + faint.Render("  to add magpie")
-				}
-			}
-		}
-		nameW = max(nameW, lipgloss.Width(r.name))
-		valW = max(valW, lipgloss.Width(r.vals))
-		rows = append(rows, r)
-	}
-	for _, r := range rows {
-		fmt.Printf("  %s  %s  %s\n", pad(r.name, nameW), pad(r.vals, valW), faint.Render(r.path))
-	}
-	return nil
-}
-
-func tilde(p string) string {
-	if home, err := os.UserHomeDir(); err == nil && strings.HasPrefix(p, home) {
-		return "~" + p[len(home):]
-	}
-	return p
-}
-
-func profiles(args []string) error {
-	switch args[0] {
-	case "profiles":
-		ps, err := profile.Load()
-		if err != nil {
-			return err
-		}
-		if len(ps) == 0 {
-			fmt.Println(muted.Render("no profiles yet · magpie save <name>"))
-			return nil
-		}
-		detected := agent.Detected()
-		for _, n := range profile.Names(ps) {
-			// ✓ the one the setup is now (superhtoooth on X)
-			mark := " "
-			if profile.InUse(ps[n], detected, nil) {
-				mark = green.Render("✓")
-			}
-			fmt.Printf("%s %s  %s\n", mark, bold.Render(n), muted.Render(profile.LongSummary(ps[n])))
-		}
-		return nil
-	case "save":
-		if len(args) != 2 || strings.HasPrefix(args[1], "-") {
-			return fmt.Errorf("usage: magpie save <name>")
-		}
-		p, err := profile.Snapshot()
-		if err != nil {
-			return err
-		}
-		if err := profile.Save(args[1], p); err != nil {
-			return err
-		}
-		fmt.Println(green.Render("✓"), "saved profile", bold.Render(args[1]))
-		return nil
-	case "use":
-		if len(args) < 2 {
-			return fmt.Errorf("usage: magpie use <name>")
-		}
-		ps, err := profile.Load()
-		if err != nil {
-			return err
-		}
-		p, ok := ps[args[1]]
-		if !ok {
-			return fmt.Errorf("no profile named %q", args[1])
-		}
-		a, err := profile.Apply(p)
-		if err != nil {
-			return err
-		}
-		fmt.Println(green.Render("✓"), "applied", bold.Render(args[1]), muted.Render(fmt.Sprintf("(%d changed)", a.Changed)))
-		for _, line := range profile.Report(a) {
-			fmt.Println(" ", muted.Render(line))
-		}
-		return nil
-	case "rm":
-		if len(args) < 2 {
-			return fmt.Errorf("usage: magpie rm <name>")
-		}
-		if err := profile.Delete(args[1]); err != nil {
-			return err
-		}
-		fmt.Println(green.Render("✓"), "deleted profile", bold.Render(args[1]))
-		return nil
-	case "rename":
-		// a flag is never taken for a name to write (magpie snow --help
-		// wrote "--help" into a profile)
-		if len(args) != 3 || strings.HasPrefix(args[2], "-") {
-			return fmt.Errorf("usage: magpie rename <old> <new>")
-		}
-		if err := profile.Rename(args[1], args[2]); err != nil {
-			return err
-		}
-		fmt.Println(green.Render("✓"), "renamed profile", bold.Render(args[1]), "to", bold.Render(args[2]))
-		return nil
-	}
-	return nil
+	return fmt.Errorf("unknown command %q\n\n%s", args[0], usage)
 }
 
 func pad(s string, w int) string {
@@ -1115,4 +610,11 @@ func pad(s string, w int) string {
 		return s + strings.Repeat(" ", n)
 	}
 	return s
+}
+
+func tilde(p string) string {
+	if home, err := os.UserHomeDir(); err == nil && home != "" && strings.HasPrefix(p, home) {
+		return "~" + p[len(home):]
+	}
+	return p
 }
