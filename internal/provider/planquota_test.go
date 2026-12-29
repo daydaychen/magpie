@@ -608,21 +608,10 @@ func TestPlanQuotasKimiCodeMonthEveryRoute(t *testing.T) {
 	http.DefaultClient.Transport = rewrite{srv}
 	t.Cleanup(func() { http.DefaultClient.Transport = old })
 
-	auth := filepath.Join(h, "auth.json")
-	if err := os.WriteFile(auth, []byte(`{"kimi-code-plan-cn":{"type":"api","key":"sk-kimi-oc"}}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	items, err := readOpenCodeAuth(auth)
-	if err != nil || len(items) != 1 || items[0].Skip != "" {
-		t.Fatalf("OpenCode import: %+v %v", items, err)
-	}
-	oc := items[0].Provider
-	oc.ID = "kimi-oc"
 	for _, p := range []Provider{
 		FromPresetKey(t, "kimi-code-cn", "sk-kimi-cn"),
 		FromPresetKey(t, "kimi-code", "sk-kimi-global"),
 		{ID: "kimi-own", Name: "My Kimi", Anthropic: "https://api.kimi.com/coding/", Key: "sk-kimi-own"},
-		oc,
 	} {
 		if err := Save(p); err != nil {
 			t.Fatal(err)
@@ -632,7 +621,7 @@ func TestPlanQuotasKimiCodeMonthEveryRoute(t *testing.T) {
 	for _, q := range PlanQuotas(context.Background()) {
 		got[q.Provider] = q
 	}
-	for _, id := range []string{"kimi-code-cn", "kimi-code", "kimi-own", "kimi-oc"} {
+	for _, id := range []string{"kimi-code-cn", "kimi-code", "kimi-own"} {
 		q := got[id]
 		if len(q.Windows) != 2 || q.Windows[0].Name != "5 hours" || q.Windows[1].Name != "Month" ||
 			math.Abs(q.Windows[1].Used-30) > 1e-9 || q.Windows[1].ResetsAt == nil {

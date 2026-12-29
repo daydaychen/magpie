@@ -272,9 +272,6 @@ type settingsJSON struct {
 	// magpie writing none (magpie web)
 	Log     string `json:"log,omitempty"`
 	OTelEnv bool   `json:"otelEnv,omitempty"`
-	// NoAccountsEnv is MAGPIE_NO_ACCOUNTS set, which keeps account
-	// discovery off for this run whatever Settings has (#1535)
-	NoAccountsEnv bool `json:"noAccountsEnv,omitempty"`
 	// whether the page is in gateway mode and why (gatewayMode); Web says
 	// it is served by magpie web, where the mode can be set
 	GatewayOn  bool   `json:"gatewayOn,omitempty"`
@@ -676,7 +673,6 @@ func settingsState() settingsJSON {
 	}
 	s.ProxyNow, s.ProxySource = netproxy.Describe()
 	s.Settings.Proxies, s.SavedProxies = nil, savedProxies() // passwords stay on disk
-	s.NoAccountsEnv = settings.AccountDiscoveryOff() && !s.NoAccountDiscovery
 	for _, name := range []string{"MAGPIE_OTEL_ENABLED", "MAGPIE_OTEL_ENDPOINT", "MAGPIE_OTEL_HEADERS", "MAGPIE_OTEL_METRICS", "MAGPIE_OTEL_BODIES", "MAGPIE_OTEL_BODIES_WHOLE", "MAGPIE_OTEL_SESSIONS"} {
 		if _, ok := os.LookupEnv(name); ok {
 			s.OTelEnv = true
@@ -1303,25 +1299,7 @@ func Handler(w Windows, gw *gateway.Server) http.Handler {
 		}
 		writeJSON(rw, settingsState())
 	})
-	// whether agents' sign-ins are read and served as subscriptions
-	// (#1535): saved, the accounts read before are forgotten at once
-	mux.HandleFunc("POST /api/settings/account-discovery", func(rw http.ResponseWriter, r *http.Request) {
-		var in struct {
-			Off bool `json:"off"`
-		}
-		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-			fail(rw, err)
-			return
-		}
-		s := settings.Load()
-		s.NoAccountDiscovery = in.Off
-		if err := settings.Save(s); err != nil {
-			fail(rw, err)
-			return
-		}
-		provider.ForgetAccounts()
-		writeJSON(rw, settingsState())
-	})
+
 	// whether the agents' lists name a model with its provider's after it or
 	// alone (#335): their files are written again, and Codex asks again
 	mux.HandleFunc("POST /api/settings/plain-names", func(rw http.ResponseWriter, r *http.Request) {

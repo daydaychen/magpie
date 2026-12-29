@@ -2,8 +2,9 @@ package gui
 
 import (
 	"fmt"
-	"github.com/yetone/magpie/internal/usage"
 	"time"
+
+	"github.com/yetone/magpie/internal/usage"
 
 	"github.com/yetone/magpie/internal/gateway"
 )

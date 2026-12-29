@@ -234,7 +234,6 @@ func TestSettingsSaveKeepsWhatItDoesNotSend(t *testing.T) {
 		SearchAll:               true,
 		SearchCount:             9,
 		PageReader:              "crawl-search:crawl",
-		NoAccountDiscovery:      true,
 		AgentTelemetryOff:       true,
 		RedactModel:             true,
 		RedactModelName:         "astrlink-guard",

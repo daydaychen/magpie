@@ -655,13 +655,6 @@ type Settings struct {
 	// chain of its own waited that long before it moved on. The account
 	// rests as long either way. Unset, the wait goes out as it is.
 	RetryAfterCap *int `json:"retryAfterCap,omitempty"`
-	// NoAccountDiscovery leaves every agent's sign-in unread (#1535,
-	// MaxHaiCom): no credential file, Keychain item or agent CLI is asked
-	// who is signed in, and no subscription is offered; API-key providers
-	// work as before (see AccountDiscoveryOff, provider/discovery.go). Off,
-	// as by default, subscriptions are found as ever. This computer's own
-	// (KeepOwn), set only by its own switch or `magpie accounts discovery`.
-	NoAccountDiscovery bool `json:"noAccountDiscovery,omitempty"`
 	// SignInLinkOnly keeps an account's sign-in page out of the default
 	// browser: the window (and the command line) shows its link to copy
 	// into a browser the user picks, a separate or fingerprint browser
@@ -882,10 +875,6 @@ type Settings struct {
 	// agents work through the gateway and for a while after (xiao_wang24004
 	// on X; internal/awake). This computer's own (KeepOwn).
 	KeepAwake bool `json:"keepAwake,omitempty"`
-	// NoWSLAgents stops magpie looking in WSL on its own, on Windows
-	// (#1264): no distro is listed or probed for agents, their sessions or
-	// Claude Code, and the agents found there before aren't shown.
-	NoWSLAgents bool `json:"noWSLAgents,omitempty"`
 	// KeepAwakeDisplay keeps the display on too while KeepAwake holds the
 	// computer awake (#975, Hu9956: an agent recording the screen to check
 	// its work found it locked). This computer's own (KeepOwn).
@@ -2203,9 +2192,7 @@ func (s *Settings) KeepOwn(cur Settings) {
 	s.TrayUsages, s.TrayUsage, s.TrayUsageEvery, s.TrayNoLogos, s.TrayNoBird, s.TrayPace, s.TrayNoCost = cur.TrayUsages, cur.TrayUsage, cur.TrayUsageEvery, cur.TrayNoLogos, cur.TrayNoBird, cur.TrayPace, cur.TrayNoCost
 	s.TrayWindows, s.TrayNoNumber, s.TrayCurrency, s.TrayAnthropicMark = cur.TrayWindows, cur.TrayNoNumber, cur.TrayCurrency, cur.TrayAnthropicMark
 	s.GatewayMode = cur.GatewayMode
-	s.NoWSLAgents = cur.NoWSLAgents
 	s.QuotaReads = cur.QuotaReads
-	s.NoAccountDiscovery = cur.NoAccountDiscovery
 	s.AllowIPs, s.MTLS, s.HTTPS = cur.AllowIPs, cur.MTLS, cur.HTTPS
 	s.DesktopGateway = cur.DesktopGateway // an address of this computer
 	s.RouterNote, s.RouterAllTools, s.RouterNoCode = cur.RouterNote, cur.RouterAllTools, cur.RouterNoCode

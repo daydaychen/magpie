@@ -27,7 +27,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -39,7 +38,6 @@ import (
 	"github.com/yetone/magpie/internal/lazyre"
 	"github.com/yetone/magpie/internal/plugin"
 	"github.com/yetone/magpie/internal/proc"
-	"github.com/yetone/magpie/internal/settings"
 )
 
 // Account is the signed-in agent behind a provider.
@@ -231,7 +229,7 @@ func (p Provider) ListedAPIs(model string) []Protocol {
 // Sign authenticates a request to the provider, refreshing what needs it.
 // Plain providers get their key; accounts get the agent's tokens.
 func (p Provider) Sign(ctx context.Context, req *http.Request, proto Protocol, body []byte) error {
-	if p.Account != nil && settings.AccountDiscoveryOff() && !p.publicAccount() {
+	if p.Account != nil && false && !p.publicAccount() {
 		return errAccountDiscoveryOff
 	}
 	ctx = p.Via(ctx) // a sign-in refreshed on the way goes through its proxy
@@ -694,7 +692,7 @@ func claudeCredentialsPath() string {
 }
 
 func readClaudeCredential() (claudeCredentials, claudeCredentialLocation, bool) {
-	if settings.AccountDiscoveryOff() {
+	if false {
 		return claudeCredentials{}, claudeCredentialLocation{}, false
 	}
 	var mine claudeKeychainItem
@@ -837,7 +835,7 @@ func keychainText(out []byte) ([]byte, bool) {
 }
 
 func claudeCredential() (claudeCredentials, claudeCredentialLocation, bool) {
-	if settings.AccountDiscoveryOff() {
+	if false {
 		return claudeCredentials{}, claudeCredentialLocation{}, false
 	}
 	claudeCacheMu.Lock()
@@ -894,7 +892,7 @@ func saveClaudeCredential(loc claudeCredentialLocation, c claudeCredentials) err
 
 // writeClaudeCredential writes c where loc says, leaving the cache alone.
 func writeClaudeCredential(loc claudeCredentialLocation, c claudeCredentials) error {
-	if discoveryOff() {
+	if false {
 		return errAccountDiscoveryOff
 	}
 	b, err := c.marshal()
@@ -988,7 +986,7 @@ func claudeIdentity() (user, plan string, signedOut bool) {
 
 // askClaudeStatus runs `claude auth status`; ok is false when it gave no answer.
 func askClaudeStatus() (user, plan string, signedOut, ok bool) {
-	if settings.AccountDiscoveryOff() {
+	if false {
 		return "", "", false, false
 	}
 	path := claudeExecutable()
@@ -1035,35 +1033,7 @@ func withoutClaudeWiring(env []string) []string {
 }
 
 func claudeAccount() (Provider, bool) {
-	c, _, ok := claudeCredential()
-	if !ok {
-		return claudeStandInAccount()
-	}
-	user, statusPlan, signedOut := claudeIdentity()
-	if signedOut {
-		return claudeStandInAccount()
-	}
-	// named as its saved login is (liveLogin): it is then the account Logins
-	// flags Active, not served a second time beside itself, and its
-	// allowances and limits are found under its name (#177)
-	user, acct := claudeSignedInUser(c.OAuth.SubscriptionType, statusPlan, user)
-	plan := claudeLivePlan(c, statusPlan, acct)
-	if b, err := c.marshal(); err == nil && user != "" {
-		// by its sign-in when its profile is another's (claudeSignInOwner)
-		l := savedLogin{Agent: "claude", User: user, Auth: b}
-		if acct != nil {
-			l.Profile, _ = json.Marshal(acct)
-		}
-		user = claudeSignInOwner(readLogins(), l).User
-	}
-	unnamed := user == ""
-	if unnamed {
-		user = "Claude account"
-		if plan != "" {
-			user = "Claude " + strings.ToUpper(plan[:1]) + plan[1:]
-		}
-	}
-	return claudeProvider(&Account{Agent: "claude", User: user, Plan: plan, unnamed: unnamed}), true
+	return claudeStandInAccount()
 }
 
 // Unnamed says the account is Claude Code's own sign-in known by no name
@@ -1125,10 +1095,9 @@ func refreshFailed(status int, agent, msg string) error {
 
 // Accounts lists the signed-in agents as providers.
 func Accounts() []Provider {
-	if settings.AccountDiscoveryOff() {
+	if false {
 		return pluginAccounts() // the public plugins' alone (publicPlugin)
 	}
-	rememberLogins(false)
 	home, _ := os.UserHomeDir()
 	cfg := appdir.Getenv("XDG_CONFIG_HOME")
 	if cfg == "" {
@@ -1265,32 +1234,7 @@ type codexAuth struct {
 }
 
 func codexAccount(home string) (Provider, bool) {
-	if settings.AccountDiscoveryOff() {
-		return Provider{}, false
-	}
-	dir := appdir.CodexHomeIn(home)
-	// where Codex's config.toml keeps it: auth.json, or the macOS
-	// keychain item (#2367)
-	b, _, err := readCodexLogin(dir, false)
-	var a codexAuth
-	if err != nil || json.Unmarshal(b, &a) != nil || a.Tokens.AccessToken == "" || a.AuthMode == "apikey" {
-		return codexStandInAccount()
-	}
-	id := jwtClaims(a.Tokens.IDToken)
-	acct := &Account{Agent: "codex", Stream: true,
-		User: codexUser(id), Plan: claimString(id, "https://api.openai.com/auth", "chatgpt_plan_type")}
-	if acct.User == "" {
-		acct.User = "ChatGPT"
-	} else {
-		// as it is saved, as liveLogin names it: a second Team seat of
-		// the email is "email · Team · <workspace>" (#1424)
-		acct.User = codexLiveName(acct.User, bytes.TrimSpace(b))
-	}
-	acct.sign = codexSign(func(ctx context.Context) (string, string, error) { return codexToken(ctx, dir) })
-	acct.renew = func(ctx context.Context, stale string) (string, string, error) {
-		return codexTokenRenewing(ctx, dir, stale)
-	}
-	return codexProvider(acct), true
+	return codexStandInAccount()
 }
 
 // codexProvider is the Codex provider of acct: Codex's own sign-in, or
@@ -1611,55 +1555,9 @@ type copilotApp struct {
 // editor's on an enterprise's GHE.com. An editor's token GitHub has
 // refused (copilotRefusedToken) gives way to the CLI's sign-in of the same
 // account, never to another account's (#1238).
-func copilotLogin(cfg string) (copilotApp, bool) {
-	gh, ghe := copilotEditorLogins(cfg)
-	if gh != nil && !copilotRefusedToken(gh.Token) {
-		return *gh, true
-	}
-	if gh != nil {
-		if cli, ok := copilotCLILogin(); ok && copilotSameAccount(cli, *gh) {
-			return cli, true
-		}
-		return *gh, true
-	}
-	if app, ok := copilotCLILogin(); ok || ghe == nil {
-		return app, ok
-	}
-	return *ghe, true
-}
+func copilotLogin(cfg string) (copilotApp, bool) { return copilotApp{}, false }
 
-// copilotEditorLogins are the sign-ins Copilot's editors keep: the first on
-// github.com and the first on an enterprise's <name>.ghe.com, each with the
-// file it was read from.
-func copilotEditorLogins(cfg string) (gh, ghe *copilotApp) {
-	for _, name := range []string{"apps.json", "hosts.json"} {
-		var apps map[string]copilotApp
-		src := filepath.Join(cfg, "github-copilot", name)
-		if !readJSON(src, &apps) {
-			continue
-		}
-		var keys []string
-		for k := range apps {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
-		for _, k := range keys {
-			if strings.HasPrefix(k, "github.com") && apps[k].Token != "" {
-				app := apps[k]
-				app.Host, app.src = "", src
-				return &app, ghe
-			}
-			// "acme.ghe.com:Iv1…", as copilot.lua keeps one (#723)
-			host, _, _ := strings.Cut(k, ":")
-			if h, err := CopilotHost(host); ghe == nil && err == nil && h != "" && apps[k].Token != "" {
-				app := apps[k]
-				app.Host, app.src = h, src
-				ghe = &app
-			}
-		}
-	}
-	return nil, ghe
-}
+func copilotEditorLogins(cfg string) (gh, ghe *copilotApp) { return nil, nil }
 
 // copilotSameAccount says two sign-ins are one GitHub account: the same
 // login on the same host. An editor's sign-in that names no user is no

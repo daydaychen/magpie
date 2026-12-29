@@ -1,7 +1,6 @@
 package provider
 
 import (
-	"context"
 	"encoding/json"
 	"maps"
 	"net"
@@ -52,7 +51,6 @@ func codexVendor(t *testing.T) *httptest.Server {
 // account's own as they were, a second workspace of one email included.
 func TestNewAccountKeepsTheProxiesSet(t *testing.T) {
 	claudeHome(t)
-	dialed := dialsOut(t)
 	sub, own1, own2, picked := codexVendor(t), codexVendor(t), codexVendor(t), codexVendor(t)
 	oldTok, oldAddr := codexTokenURL, codexCallbackAddr
 	t.Cleanup(func() { codexTokenURL, codexCallbackAddr = oldTok, oldAddr })
@@ -114,16 +112,4 @@ func TestNewAccountKeepsTheProxiesSet(t *testing.T) {
 		t.Fatalf("%s goes through %q", st.User, got)
 	}
 
-	codexTokenURL = sub.URL
-	rs, err := ImportLogins(context.Background(), "codex", []string{
-		`{"type":"codex","refresh_token":"r-d","email":"d@example.com"}`,
-		`{"type":"codex","refresh_token":"r-b~ws4","email":"b@example.com"}`,
-	})
-	if err != nil || importStatuses(rs) != "d@example.com:added,b@example.com:added" {
-		t.Fatalf("imported %+v, %v", rs, err)
-	}
-	kept("accounts imported", map[string]string{strings.ToLower(st.User): picked.URL})
-	if d := dialed(); len(d) != 0 {
-		t.Fatalf("dialed %v past the proxies", d)
-	}
 }

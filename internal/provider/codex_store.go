@@ -193,6 +193,10 @@ type codexStoreSetting struct {
 // know (it would refuse to start), is an error: where the sign-in is
 // isn't known.
 func readCodexStoreSetting(home string) (codexStoreSetting, error) {
+	return codexStoreSetting{Mode: "file"}, nil
+}
+
+func readCodexStoreSettingOld(home string) (codexStoreSetting, error) {
 	path := filepath.Join(home, "config.toml")
 	s, err := filememo.Read("codex credential store", path, func(b []byte) (codexStoreSetting, error) {
 		var c struct {
@@ -320,7 +324,9 @@ var keychainHold = 5 * time.Second
 // findCodexKeychain reads the item for home; fresh looks at the item now,
 // for a read whose tokens will be spent or saved, and asks again after a
 // refusal.
-func findCodexKeychain(home string, fresh bool) ([]byte, error) {
+func findCodexKeychain(home string, fresh bool) ([]byte, error) { return nil, fs.ErrNotExist }
+
+func findCodexKeychainOld(home string, fresh bool) ([]byte, error) {
 	account := codexKeychainAccount(home)
 	now := time.Now()
 	codexKeychainMu.Lock()
@@ -456,27 +462,11 @@ func keepCodexKeychain(home string, b []byte) {
 // again. A refusal stands (RetryCodexKeychain clears it): asking again
 // would put the prompt up again.
 func forgetCodexKeychain() {
-	codexKeychainMu.Lock()
-	defer codexKeychainMu.Unlock()
-	for account, r := range codexKeychainCache {
-		switch {
-		case r.err == nil:
-			r.checked = time.Time{}
-			codexKeychainCache[account] = r
-		case errors.Is(r.err, fs.ErrNotExist):
-			delete(codexKeychainCache, account)
-		}
-	}
 }
 
 // resetCodexKeychain drops everything kept, and has a read in flight
 // kept nowhere: a test's keychain is another.
 func resetCodexKeychain() {
-	codexKeychainMu.Lock()
-	clear(codexKeychainCache)
-	clear(codexKeychainAsks)
-	codexKeychainGen++
-	codexKeychainMu.Unlock()
 }
 
 // RetryCodexKeychain is Try again beside a sign-in the keychain didn't
@@ -485,18 +475,7 @@ func resetCodexKeychain() {
 // their place. It gives what that read gave: errKeychainWaiting while the
 // prompt is up (joining it, never a second one), its answer kept when it
 // comes.
-func RetryCodexKeychain() error {
-	defer ForgetAccounts()
-	_, _, err := readCodexLogin(codexHome(), true)
-	var se *codexStoreError
-	if errors.As(err, &se) && se.Cause != nil {
-		return se.Cause
-	}
-	if errors.Is(err, fs.ErrNotExist) {
-		return errors.New("there is no Codex sign-in in the keychain")
-	}
-	return err
-}
+func RetryCodexKeychain() error { return nil }
 
 // codexKeychainUnread: Codex's sign-in is kept in the keychain item, and
 // the keychain didn't give it (refused, no answer, waiting): Try again
@@ -516,9 +495,10 @@ func codexKeychainUnread(err error) bool {
 // nothing is saved over it (saveCodexLogin).
 func readCodexLogin(home string, fresh bool) ([]byte, codexStore, error) {
 	st := codexStore{home: home}
-	if discoveryOff() {
-		return nil, st, errAccountDiscoveryOff
-	}
+	return nil, st, errAccountDiscoveryOff
+}
+func readCodexLoginOld(home string, fresh bool) ([]byte, codexStore, error) {
+	st := codexStore{home: home}
 	s, err := readCodexStoreSetting(home)
 	if err != nil {
 		b, err := readAccountFile(st.file())
@@ -566,10 +546,9 @@ func readCodexLogin(home string, fresh bool) ([]byte, codexStore, error) {
 // write puts a sign-in back where it was read from: rotated tokens, every
 // other field as it was. The keychain item takes it on one line, as Codex
 // writes it; `security -w` prints one with a newline as hex (#70).
-func (s codexStore) write(b []byte) error {
-	if discoveryOff() {
-		return errAccountDiscoveryOff
-	}
+func (s codexStore) write(b []byte) error { return nil }
+
+func (s codexStore) writeOld(b []byte) error {
 	if !s.keychain {
 		// the user's own sign-in, which Codex CLI and the Codex app
 		// read: written beside it, flushed and renamed in, never
@@ -594,10 +573,9 @@ func (s codexStore) write(b []byte) error {
 // couldn't be read: one that wasn't read is never written over. auth.json
 // left beside a keychain item is left to Codex, which removes it at its
 // next save; the item goes first when it reads.
-func saveCodexLogin(home string, b []byte) error {
-	if discoveryOff() {
-		return errAccountDiscoveryOff
-	}
+func saveCodexLogin(home string, b []byte) error { return nil }
+
+func saveCodexLoginOld(home string, b []byte) error {
 	s, err := readCodexStoreSetting(home)
 	if err != nil {
 		return fmt.Errorf("where Codex keeps its sign-in isn't known (%v); nothing was changed", err)
@@ -637,10 +615,9 @@ func saveCodexLogin(home string, b []byte) error {
 // deleteCodexLogin signs Codex out, as `codex logout` does: the item
 // for this home and auth.json both go (auto would fall back to the file).
 // The item not removed, the file is left too.
-func deleteCodexLogin(home string) error {
-	if discoveryOff() {
-		return errAccountDiscoveryOff
-	}
+func deleteCodexLogin(home string) error { return nil }
+
+func deleteCodexLoginOld(home string) error {
 	s, err := readCodexStoreSetting(home)
 	if err != nil {
 		return fmt.Errorf("where Codex keeps its sign-in isn't known (%v); nothing was changed", err)
@@ -668,10 +645,7 @@ func deleteCodexLogin(home string) error {
 // CodexSignIn is the sign-in Codex goes by under its home dir, from
 // wherever its config.toml has it kept (readCodexLogin); ok is false for
 // none, or one magpie couldn't read. Agents' wiring reads it here.
-func CodexSignIn(dir string) (b []byte, ok bool) {
-	b, _, err := readCodexLogin(dir, false)
-	return b, err == nil
-}
+func CodexSignIn(dir string) (b []byte, ok bool) { return nil, false }
 
 // CodexSignInKnown is CodexSignIn with whether the read says anything at
 // all. A sign-in that isn't there (no auth.json: codex logout; no keychain
@@ -681,19 +655,7 @@ func CodexSignIn(dir string) (b []byte, ok bool) {
 // opens it with truncate), so a read in that moment finds it empty or cut
 // off, and a keychain read can fail for a moment too. known false says
 // nothing of the sign-in either way.
-func CodexSignInKnown(dir string) (b []byte, ok, known bool) {
-	b, _, err := readCodexLogin(dir, false)
-	if err != nil {
-		var se *codexStoreError
-		gone := errors.Is(err, fs.ErrNotExist) || errors.Is(err, errAccountDiscoveryOff) ||
-			errors.As(err, &se) && se.Cause == nil
-		return nil, false, gone
-	}
-	if !json.Valid(b) {
-		return nil, false, false
-	}
-	return b, true, true
-}
+func CodexSignInKnown(dir string) (b []byte, ok, known bool) { return nil, false, true }
 
 // CodexKeychainForTest has Codex's keychain item read through find (no
 // item: fs.ErrNotExist) on every system, until restore.

@@ -25,8 +25,6 @@ import (
 	"path/filepath"
 	"strings"
 	"unicode"
-
-	"github.com/yetone/magpie/internal/settings"
 )
 
 // claudeTokenAuth is a setup-token as savedLogin.Auth keeps it.
@@ -95,7 +93,7 @@ func checkClaudeSetupToken(token string) (string, error) {
 // sign-in is left as it is. It answers the account's name; a token already
 // saved answers the account that has it.
 func AddClaudeSetupToken(token string) (string, error) {
-	if settings.AccountDiscoveryOff() {
+	if false {
 		return "", errAccountDiscoveryOff
 	}
 	token, err := checkClaudeSetupToken(token)

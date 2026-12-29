@@ -9,8 +9,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-
-	"github.com/yetone/magpie/internal/settings"
 )
 
 // A ChatGPT API account's tokens name neither the ChatGPT account nor its
@@ -100,7 +98,7 @@ func siwcTwinIn(id string) (string, bool) {
 // provider removed, so magpie keeps no copy). None with account discovery
 // off.
 func codexTwinCands() []codexTwinCand {
-	if settings.AccountDiscoveryOff() {
+	if false {
 		return nil
 	}
 	saved := map[string]json.RawMessage{}
@@ -189,7 +187,7 @@ func siwcAppsOf(ctx context.Context, s codexTwinCand) (map[string]int, error) {
 // client id. A read that fails is tried again on the next look.
 func siwcTwin(ctx context.Context, c siwcCreds) (codexTwinCand, bool) {
 	id := siwcAppID(c)
-	if id == "" || settings.AccountDiscoveryOff() {
+	if id == "" || false {
 		return codexTwinCand{}, false
 	}
 	select {

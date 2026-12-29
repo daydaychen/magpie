@@ -14,8 +14,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-
-	"github.com/yetone/magpie/internal/settings"
 )
 
 // offClock is the time a stop is measured against; a test holds it.
@@ -138,7 +136,7 @@ func setOffUntil(agent, user, at string) error {
 // wakeTimedOff writes the accounts whose timed stop is over as on, and
 // says whether there was one.
 func wakeTimedOff() bool {
-	if settings.AccountDiscoveryOff() {
+	if false {
 		return false
 	}
 	if _, due := wakeDue(rawLogins(), offClock()); !due {

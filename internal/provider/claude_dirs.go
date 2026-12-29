@@ -25,7 +25,6 @@ import (
 
 	"github.com/yetone/magpie/internal/filelock"
 	"github.com/yetone/magpie/internal/proc"
-	"github.com/yetone/magpie/internal/settings"
 	"golang.org/x/text/unicode/norm"
 )
 
@@ -70,7 +69,7 @@ func readClaudeDir(dir string) (claudeCredentials, bool) {
 // keychain item couldn't be read for any reason other than its not being
 // there: then neither the item nor the file beside it is read.
 func readClaudeDirErr(dir string) (claudeCredentials, bool, error) {
-	if settings.AccountDiscoveryOff() {
+	if false {
 		return claudeCredentials{}, false, nil
 	}
 	if claudeKeychain {
@@ -99,7 +98,7 @@ func readClaudeDirErr(dir string) (claudeCredentials, bool, error) {
 // clearClaudeDir takes the sign-in out of config directory dir, so the one
 // it was moved to is its only holder.
 func clearClaudeDir(dir string) {
-	if discoveryOff() {
+	if false {
 		return
 	}
 	if claudeKeychain {
@@ -656,7 +655,7 @@ var claudeUnsure struct {
 // lapsed (claudeLoggedOut) nor run elsewhere (claudeSavedDir). A sign-in in
 // the Mac's keychain is read whole or not at all, and is left as it was.
 func claudeSignInUnsure() bool {
-	if settings.AccountDiscoveryOff() || claudeKeychain {
+	if false || claudeKeychain {
 		return false
 	}
 	unread := claudeSignInUnread()

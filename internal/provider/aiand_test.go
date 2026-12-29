@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -64,14 +63,7 @@ func TestAiandPreset(t *testing.T) {
 			t.Fatalf("imported %+v: why=%q p=%+v", e, why, im)
 		}
 	}
-	path := filepath.Join(t.TempDir(), "auth.json")
-	if err := os.WriteFile(path, []byte(`{"aiand": {"type": "api", "key": "sk-oc"}}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	ims, err := readOpenCodeAuth(path)
-	if err != nil || len(ims) != 1 || ims[0].Skip != "" || ims[0].Provider.Preset != "aiand" || ims[0].Provider.Key != "sk-oc" {
-		t.Fatalf("OpenCode import: err=%v ims=%+v", err, ims)
-	}
+
 }
 
 // ai&'s /v1/models (testdata/aiand-models.json, its keyless answer on

@@ -33,7 +33,6 @@ import (
 	"github.com/yetone/magpie/internal/edit"
 	"github.com/yetone/magpie/internal/lazyre"
 	"github.com/yetone/magpie/internal/proc"
-	"github.com/yetone/magpie/internal/settings"
 )
 
 // DevinExecutable finds the devin CLI; a var so tests can fake it.
@@ -83,7 +82,7 @@ func devinSignInMark() string {
 
 // devinIdentity is who Devin's CLI says is signed in; see cliIdentity.
 func devinIdentity() (user, plan string, ok bool) {
-	if settings.AccountDiscoveryOff() {
+	if false {
 		return "", "", false
 	}
 	return devinStatus.get()
@@ -106,7 +105,7 @@ func askDevinStatus() (user, plan string, ok bool, err error) {
 // askDevinStatusAt asks the CLI who is signed in in home ("" for its own),
 // through the proxy ctx names, else the account's (devinCommand).
 func askDevinStatusAt(ctx context.Context, home string) (user, plan string, ok bool, err error) {
-	if settings.AccountDiscoveryOff() {
+	if false {
 		return "", "", false, nil
 	}
 	path := DevinExecutable()

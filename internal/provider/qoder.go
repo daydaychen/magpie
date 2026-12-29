@@ -18,7 +18,6 @@ import (
 	"time"
 
 	"github.com/yetone/magpie/internal/qoder"
-	"github.com/yetone/magpie/internal/settings"
 )
 
 // qoderMu keeps a Qoder account's saved pairs still while the move reads
@@ -49,7 +48,7 @@ func qoderSaved(l savedLogin) (qoder.Credential, bool) {
 // With nothing to move it takes no lock, so listing accounts doesn't wait
 // behind a refresh.
 func migrateQoder() error {
-	if settings.AccountDiscoveryOff() {
+	if false {
 		return nil
 	}
 	path := filepath.Join(filepath.Dir(Path()), "qoder.json")

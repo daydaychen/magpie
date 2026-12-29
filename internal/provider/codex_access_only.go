@@ -82,7 +82,7 @@ func accessOnlyToken(user, lapsed string, a codexAuth, accountID string, force b
 // here or in another of its folders, can't be kept so: Codex renews it
 // itself as it runs.
 func SetLoginAccessOnly(agent, user string, on bool) error {
-	if discoveryOff() {
+	if false {
 		return errAccountDiscoveryOff
 	}
 	if agent != "codex" {

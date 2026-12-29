@@ -41,7 +41,6 @@ import (
 	"github.com/yetone/magpie/internal/appdir"
 	"github.com/yetone/magpie/internal/edit"
 	"github.com/yetone/magpie/internal/proc"
-	"github.com/yetone/magpie/internal/settings"
 )
 
 // KiroExecutable finds kiro-cli, which refreshes its own sign-in; a var so
@@ -119,7 +118,7 @@ func (c kiroCred) fresh() bool {
 // (Builder ID, IAM Identity Center), or with a company's own identity
 // provider.
 func readKiroCLI() (kiroCred, bool) {
-	if settings.AccountDiscoveryOff() {
+	if false {
 		return kiroCred{}, false
 	}
 	path := kiroCLIDB()
@@ -179,7 +178,7 @@ func readKiroCLI() (kiroCred, bool) {
 
 // readKiroIDE reads the Kiro IDE's sign-in.
 func readKiroIDE() (kiroCred, bool) {
-	if settings.AccountDiscoveryOff() {
+	if false {
 		return kiroCred{}, false
 	}
 	path := filepath.Join(kiroIDEDir(), "kiro-auth-token.json")
@@ -228,7 +227,7 @@ func readKiroAt(key, home string) (kiroCred, bool) {
 	if key != "" {
 		return kiroCred{access: key, method: "apikey", region: "us-east-1"}, true
 	}
-	if settings.AccountDiscoveryOff() {
+	if false {
 		return kiroCred{}, false
 	}
 	if home != "" {

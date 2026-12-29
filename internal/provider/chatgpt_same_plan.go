@@ -6,8 +6,6 @@ import (
 	"encoding/json"
 	"maps"
 	"strings"
-
-	"github.com/yetone/magpie/internal/settings"
 )
 
 // One ChatGPT plan, two ways in (jctaoo on Discord): an account signed in
@@ -186,7 +184,7 @@ func samePlanReadings(ctx context.Context, own map[string]SubscriptionQuota) map
 		return own
 	}
 	var read map[string]SubscriptionQuota
-	if !settings.AccountDiscoveryOff() && leftAlone("codex") {
+	if !false && leftAlone("codex") {
 		read = keptLoginUsage(want)
 	} else {
 		read = someLoginUsage(ctx, "codex", users...)

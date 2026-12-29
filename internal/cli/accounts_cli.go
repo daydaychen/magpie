@@ -29,10 +29,7 @@ import (
 // — the subscriptions magpie remembers, how much of each one's allowance is
 // used, and switching the agent between them.
 func accountsCmd(args []string) error {
-	if len(args) > 1 && args[1] == "discovery" {
-		return accountsDiscoveryCmd(args[2:])
-	}
-	const usage = "usage: magpie accounts [claude|codex|grok|copilot|gemini|antigravity|zed|factory|mimo|<plugin>] [--json] | magpie accounts add <claude|codex|gemini|antigravity|zed|factory|mimo|<plugin>> | magpie accounts add copilot [--host <name>.ghe.com] | magpie accounts import <codex|claude|antigravity|factory|<plugin>> <file>... [--yes] | magpie accounts import codex <file>... --access-only [--yes] | magpie accounts access-only codex <email> [on|off] | magpie accounts refresh [--json] | magpie accounts checkin [--json] | magpie accounts switch|forget <claude|codex|gemini|antigravity|zed|factory|mimo|<plugin>> <email> | magpie accounts switch <claude|codex> next | magpie accounts switch|forget copilot <login>[@<name>.ghe.com] [--host <name>.ghe.com] | magpie accounts project <gemini|antigravity> <email> <gcp-project-id> | magpie accounts alias <agent|<plugin>> <email> [<name>|--clear] | magpie accounts switch-only <codex|claude|agy-cli> [on|off] | magpie accounts auto-switch agy-cli [on|off] | magpie accounts signin <workbuddy|workbuddy-ai> [switch|forget <name>]"
+	const usage = "usage: magpie accounts [claude|codex|grok|copilot|gemini|antigravity|zed|factory|mimo|<plugin>] [--json] | magpie accounts add <claude|codex|gemini|antigravity|zed|factory|mimo|<plugin>> | magpie accounts add copilot [--host <name>.ghe.com] | magpie accounts access-only codex <email> [on|off] | magpie accounts refresh [--json] | magpie accounts checkin [--json] | magpie accounts project <gemini|antigravity> <email> <gcp-project-id> | magpie accounts alias <agent|<plugin>> <email> [<name>|--clear]"
 	agentID := func(s string) (string, error) {
 		switch strings.ToLower(s) {
 		case "claude", "cc":
@@ -125,21 +122,6 @@ func accountsCmd(args []string) error {
 		}
 		return nil
 	}
-	if len(args) > 1 && args[1] == "switch-only" {
-		return switchOnlyCmd(args[2:])
-	}
-	if len(args) > 1 && args[1] == "auto-switch" {
-		return autoSwitchCmd(args[2:])
-	}
-	if len(args) > 1 && args[1] == "signin" {
-		return appSignInCmd(args[2:])
-	}
-	if len(args) > 1 && args[1] == "import" {
-		return importAccounts(args[2:])
-	}
-	if len(args) > 1 && args[1] == "export" {
-		return exportAccounts(args[2:])
-	}
 	if len(args) > 1 && args[1] == "access-only" {
 		return accessOnlyCmd(args[2:])
 	}
@@ -180,7 +162,7 @@ func accountsCmd(args []string) error {
 		}
 		return addAccount(id)
 	}
-	if len(args) > 1 && (args[1] == "switch" || args[1] == "forget") {
+	if len(args) > 1 && args[1] == "forget" {
 		// a Copilot account's host, for a login on more than one (#1220)
 		host, hasHost := "", false
 		for i := 2; i < len(args); i++ {
@@ -202,11 +184,6 @@ func accountsCmd(args []string) error {
 		if err != nil {
 			return err
 		}
-		if id == "antigravity" && args[1] == "switch" {
-			if id, err = antigravitySwitched(); err != nil {
-				return err
-			}
-		}
 		if hasHost {
 			if id != "copilot" {
 				return fmt.Errorf("--host names a Copilot account's host\n%s", usage)
@@ -218,63 +195,15 @@ func accountsCmd(args []string) error {
 			login, _, _ := strings.Cut(args[3], "@")
 			args[3] = provider.CopilotAccountName(login, h)
 		}
-		over := false
-		if args[1] == "switch" && strings.EqualFold(args[3], "next") {
-			// the next account in order with room, or the one with the most
-			// room left when every one is past its line
-			if args[3], over, err = provider.NextInOrder(context.Background(), id); err != nil {
-				return err
-			}
-		} else if args[3], err = accountNamed(id, args[3]); err != nil {
+		user, err := accountNamed(id, args[3])
+		if err != nil {
 			return err
 		}
-		who := shownAccount(id, args[3]) // by the name the user gave it
-		if over {
-			fmt.Println(muted.Render("every other account is past its line; " + who + " has the most room left"))
-		}
-		if args[1] == "forget" {
-			if err := provider.ForgetLogin(id, args[3]); err != nil {
-				return err
-			}
-			fmt.Println(green.Render("✓"), "forgot", who)
-			return nil
-		}
-		if err := provider.SwitchLogin(id, args[3]); err != nil {
+		who := shownAccount(id, user) // by the name the user gave it
+		if err := provider.ForgetLogin(id, user); err != nil {
 			return err
 		}
-		provider.NoteReordered(id)
-		if p, err := provider.Find(id); err == nil && id == provider.PluginID(provider.AgyCLIID) && p.SwitchOnly {
-			fmt.Println(green.Render("✓"), "agy is now signed in as", who, muted.Render("· the Antigravity app takes it when it starts again"))
-			return nil
-		}
-		if _, plug := provider.PluginOf(id); plug || id == "gemini" || id == "antigravity" || id == "copilot" {
-			fmt.Println(green.Render("✓"), "magpie now uses", who, "for", id)
-			if id == provider.PluginID(provider.AgyCLIID) {
-				// magpie's order only: agy and the app keep their sign-in (#1762)
-				fmt.Println(" ", muted.Render("agy and the Antigravity app stay signed in as they are; to switch them too: magpie accounts switch-only agy-cli on"))
-			}
-			if _, agy := provider.PluginOf(provider.PluginID(provider.AgyCLIID)); agy && id == "antigravity" {
-				// the withdrawn plugin's accounts: agy's are agy-cli's
-				fmt.Println(" ", muted.Render("agy keeps its own account; switch it with: magpie accounts switch agy-cli <email>"))
-			}
-			return nil
-		}
-		if id == "codex" && provider.CodexNoAccount != nil && provider.CodexNoAccount() {
-			// Codex's provider takes no ChatGPT account: nothing running
-			// goes by it, and nothing needs a restart
-			fmt.Println(green.Render("✓"), id, "is now signed in as", who, muted.Render("· Codex's provider takes no ChatGPT account, so nothing needs restarting"))
-			return nil
-		}
-		fmt.Println(green.Render("✓"), id, "is now signed in as", who, muted.Render("· sessions already running keep their account until restarted"))
-		if id == "codex" {
-			if was := provider.CodexDaemonStale(); was != "" {
-				fmt.Println(" ", "Codex's background service is still signed in as", shownAccount(id, was)+"; restart it to use", who+":", provider.CodexDaemonRestart)
-				fmt.Println(" ", muted.Render("running Codex sessions will be interrupted"))
-			}
-			if was := provider.CodexAppStale(); was != "" {
-				fmt.Println(" ", "The Codex app is still signed in as", shownAccount(id, was)+", and shows its limits; quit it and open it again to use", who)
-			}
-		}
+		fmt.Println(green.Render("✓"), "forgot", who)
 		return nil
 	}
 	which, asJSON := "", false
@@ -353,7 +282,7 @@ func accountsCmd(args []string) error {
 	if agyLine != "" {
 		fmt.Println(agyLine)
 	}
-	fmt.Println(faint.Render("  ● signed in · ○ takes over when it runs out · add one: magpie accounts add <agent> · switch: magpie accounts switch <agent> <email>"))
+	fmt.Println(faint.Render("  ● signed in · ○ takes over when it runs out · add one: magpie accounts add <agent>"))
 	return nil
 }
 
@@ -750,280 +679,6 @@ const importUsage = "usage: magpie accounts import <codex|claude|antigravity|fac
 // with accounts add factory). The files are only
 // read. What importing does to the tool the file came from is said first,
 // and nothing is imported until that is agreed to (--yes agrees).
-func importAccounts(args []string) error {
-	yes, accessOnly := false, false
-	var rest []string
-	// --proxy: this import's alone (xjdata on X); --email and
-	// --workspace: the one account it may update
-	var proxy, email, workspace *string
-	for i := 0; i < len(args); i++ {
-		a := args[i]
-		flag, val, inline := strings.Cut(a, "=")
-		var to **string
-		switch flag {
-		case "--proxy":
-			to = &proxy
-		case "--email":
-			to = &email
-		case "--workspace":
-			to = &workspace
-		}
-		if to != nil {
-			if !inline {
-				if i+1 >= len(args) || strings.HasPrefix(args[i+1], "--") {
-					return fmt.Errorf("%s needs a value\n%s", flag, importUsage)
-				}
-				i++
-				val = args[i]
-			}
-			*to = &val
-			continue
-		}
-		switch a {
-		case "--yes", "-y":
-			yes = true
-		case "--access-only":
-			accessOnly = true
-		default:
-			rest = append(rest, a)
-		}
-	}
-	if len(rest) < 2 {
-		return fmt.Errorf("%s", importUsage)
-	}
-	var target *provider.ImportTarget
-	if email != nil || workspace != nil {
-		if email == nil || workspace == nil {
-			return fmt.Errorf("--email and --workspace name the account to update together\n%s", importUsage)
-		}
-		target = &provider.ImportTarget{Email: *email, Workspace: *workspace}
-	}
-	var id string
-	switch strings.ToLower(rest[0]) {
-	case "codex", "chatgpt":
-		id = "codex"
-	case "claude", "cc":
-		id = "claude"
-	case "antigravity", "ag":
-		id = "antigravity"
-	case "factory", "droid":
-		return fmt.Errorf("Factory runs on its plugin now: add the key with magpie accounts add factory")
-	default:
-		// a plugin's subscription whose plugin reads such files itself
-		// (auth.import): WorkBuddy's sign-in file (marchen_cc on X)
-		if provider.PluginImportable(rest[0]) {
-			id = rest[0]
-			break
-		}
-		return fmt.Errorf("%q: accounts can be imported for codex, claude, antigravity, factory and plugins that take a file\n%s", rest[0], importUsage)
-	}
-	if accessOnly && id != "codex" {
-		return fmt.Errorf("only ChatGPT accounts can be kept access token only\n%s", importUsage)
-	}
-	if (proxy != nil || target != nil) && id != "codex" && id != "claude" {
-		return fmt.Errorf("--proxy, --email and --workspace are for codex and claude only\n%s", importUsage)
-	}
-	paths := rest[1:]
-	files := make([]string, len(paths))
-	for i, p := range paths {
-		// a file that can't be read stops the import: what it holds isn't
-		// known, so it isn't taken for a file with nothing in it
-		st, err := os.Stat(p)
-		if err != nil {
-			return err
-		}
-		if st.Size() > 4<<20 {
-			return fmt.Errorf("%s is too big to be an export", p)
-		}
-		b, err := os.ReadFile(p)
-		if err != nil {
-			return err
-		}
-		files[i] = string(b)
-	}
-	var say []string
-	switch {
-	case accessOnly:
-		say = []string{"Each account is kept with the access token the file has, and magpie never renews its sign-in: the tool it came from (Codex CLI on another computer, codexbar, CLIProxyAPI) stays signed in.",
-			"When its access token runs out (about ten days after that sign-in was last renewed), magpie stops using the account until it is imported again.",
-			"The files are only read, never changed."}
-	case id == "codex":
-		say = []string{"Each account's sign-in is refreshed with ChatGPT before it is added, as signing in does.",
-			"That spends the file's sign-in: the tool it came from (Codex CLI on another computer, codexbar, Cockpit Tools, CLIProxyAPI) is signed out of that account and has to sign in again. From then on the account is magpie's.",
-			"The files are only read, never changed. An account magpie holds already is left as it is."}
-	case id == "claude":
-		say = []string{provider.ClaudeRisk,
-			"Each account is kept as the file has it. Claude Code renews its sign-in the first time it uses it, and the file's copy then stops working: the tool it came from has to sign in again.",
-			"The files are only read, never changed."}
-	case id == "antigravity":
-		say = []string{provider.AntigravityRisk, "Each account's sign-in is refreshed with Google before it is added."}
-	default:
-		if pp, ok := provider.PluginOf(id); ok && pp.ImportFrom != "" {
-			say = []string{pp.ImportFrom}
-		}
-		if id == "agy-cli" {
-			say = append([]string{provider.AntigravityRisk}, say...)
-		}
-	}
-	for _, s := range say {
-		fmt.Println(bold.Render("!"), s)
-	}
-	if !yes {
-		fmt.Print("Import? [y/N] ")
-		var answer string
-		fmt.Scanln(&answer)
-		if a := strings.ToLower(strings.TrimSpace(answer)); a != "y" && a != "yes" {
-			return fmt.Errorf("import canceled")
-		}
-	}
-	ctx, stop := interruptContext()
-	defer stop()
-	ctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
-	defer cancel()
-	var res []provider.ImportedAccount
-	var err error
-	switch id {
-	case "codex", "claude":
-		res, err = provider.ImportLoginsWith(ctx, id, files, provider.ImportOptions{AccessOnly: accessOnly, Proxy: proxy, Target: target})
-	case "antigravity":
-		res, err = provider.ImportGoogleAccounts(ctx, id, files)
-	default:
-		res, err = provider.ImportPluginFiles(ctx, id, files)
-	}
-	if err != nil {
-		if len(paths) == 1 {
-			return fmt.Errorf("%s: %w", paths[0], err)
-		}
-		return err
-	}
-	took := 0
-	for _, r := range res {
-		who := shownAccount(id, r.User)
-		if r.File > 0 && r.File <= len(paths) {
-			who = paths[r.File-1]
-		}
-		switch r.Status {
-		case "added":
-			took++
-			plan := ""
-			if r.Plan != "" {
-				plan = " · " + r.Plan
-			}
-			fmt.Println(green.Render("✓"), "added", who+plan)
-		case "updated":
-			took++
-			fmt.Println(green.Render("✓"), who, muted.Render("· in magpie already, now with this sign-in"))
-		case "exists":
-			took++
-			why := "in magpie already with this sign-in, left as it is"
-			if r.Error != "" {
-				why = r.Error
-			}
-			fmt.Println(muted.Render("="), who, muted.Render("· "+why))
-		default:
-			fmt.Println(bold.Render("✗"), who+":", r.Error)
-		}
-	}
-	if took == 0 {
-		return fmt.Errorf("nothing imported")
-	}
-	fmt.Println(faint.Render("  see them: magpie accounts " + id))
-	return nil
-}
-
-// exportUsage is how `magpie accounts export` is run.
-const exportUsage = "usage: magpie accounts export <codex|claude> [<email>...] [--format sub2api|cliproxyapi] [--to <folder>] [--yes]"
-
-// exportAccounts: `magpie accounts export`, the accounts as a file magpie,
-// Sub2API or CLIProxyAPI imports. The file is written 0600 into a folder
-// (the current one unless --to), never over a file there; its tokens are
-// never printed.
-func exportAccounts(args []string) error {
-	yes, format, to := false, provider.ExportSub2API, "."
-	var rest []string
-	for i := 0; i < len(args); i++ {
-		a := args[i]
-		switch {
-		case a == "--yes" || a == "-y":
-			yes = true
-		case a == "--format" || a == "--to":
-			if i+1 >= len(args) {
-				return fmt.Errorf("%s needs a value\n%s", a, exportUsage)
-			}
-			i++
-			if a == "--to" {
-				to = args[i]
-			} else {
-				format = strings.ToLower(args[i])
-			}
-		case strings.HasPrefix(a, "--format="):
-			format = strings.ToLower(strings.TrimPrefix(a, "--format="))
-		case strings.HasPrefix(a, "--to="):
-			to = strings.TrimPrefix(a, "--to=")
-		case strings.HasPrefix(a, "-"):
-			return fmt.Errorf("%s: no such flag\n%s", a, exportUsage)
-		default:
-			rest = append(rest, a)
-		}
-	}
-	if format == "cpa" || format == "cliproxy" {
-		format = provider.ExportCLIProxy
-	}
-	if len(rest) < 1 {
-		return fmt.Errorf("%s", exportUsage)
-	}
-	var id string
-	switch strings.ToLower(rest[0]) {
-	case "codex", "chatgpt":
-		id = "codex"
-	case "claude", "cc":
-		id = "claude"
-	default:
-		return fmt.Errorf("%q: accounts can be exported for codex and claude\n%s", rest[0], exportUsage)
-	}
-	if format != provider.ExportSub2API && format != provider.ExportCLIProxy {
-		return fmt.Errorf("%q: the format is sub2api or cliproxyapi\n%s", format, exportUsage)
-	}
-	// the names are the accounts', as the other account commands take them
-	var users []string
-	for _, u := range rest[1:] {
-		user, err := accountNamed(id, u)
-		if err != nil {
-			return err
-		}
-		users = append(users, user)
-	}
-	fmt.Println(bold.Render("!"), provider.ExportRisk)
-	if !yes {
-		fmt.Print("Export? [y/N] ")
-		var answer string
-		fmt.Scanln(&answer)
-		if a := strings.ToLower(strings.TrimSpace(answer)); a != "y" && a != "yes" {
-			return fmt.Errorf("export canceled")
-		}
-	}
-	res, err := provider.ExportLogins(id, format, users)
-	for _, s := range res.Skipped {
-		fmt.Println(bold.Render("✗"), shownAccount(id, s.User)+":", s.Error)
-	}
-	if err != nil {
-		return err
-	}
-	paths, err := provider.WriteExport(res, to)
-	for _, p := range paths {
-		fmt.Println(green.Render("✓"), "wrote", p, muted.Render("(readable by you only)"))
-	}
-	if err != nil {
-		return err
-	}
-	shown := make([]string, len(res.Accounts))
-	for i, a := range res.Accounts {
-		shown[i] = shownAccount(id, a)
-	}
-	fmt.Println(faint.Render(fmt.Sprintf("  %d account(s): %s", len(res.Accounts), strings.Join(shown, ", "))))
-	return nil
-}
-
 // openInBrowser opens url in the user's browser. It is a variable so the
 // tests can have it go nowhere without starting a program (noBrowser).
 var openInBrowser = openURLInBrowser
@@ -1309,148 +964,3 @@ func accessOnlyCmd(args []string) error {
 // account failover (#1907); Claude's accounts serve no request through the
 // gateway (provider.KeptToAgent, myduso on Discord). With no on or off it
 // says which it is.
-func switchOnlyCmd(args []string) error {
-	const usage = "usage: magpie accounts switch-only <codex|claude|agy-cli> [on|off]"
-	if len(args) < 1 || len(args) > 2 {
-		return fmt.Errorf("%s", usage)
-	}
-	id := strings.ToLower(args[0])
-	if id != "codex" && id != "claude" && id != "agy-cli" {
-		return fmt.Errorf("%s", usage)
-	}
-	if len(args) == 1 {
-		on := provider.SwitchOnly(id)
-		switch {
-		case id == "agy-cli" && on:
-			fmt.Println("on · picking an Antigravity CLI account signs agy and the Antigravity app in to it; magpie serves no requests on these accounts")
-		case id == "agy-cli":
-			fmt.Println("off · magpie serves requests on the Antigravity CLI accounts that are on; agy keeps the account it signed in to")
-		case id == "codex" && on:
-			fmt.Println("on · magpie only switches Codex's sign-in; its requests go straight to OpenAI")
-		case id == "codex":
-			fmt.Println("off · while Codex is connected, its requests go through magpie to fail over between its accounts")
-		case on:
-			fmt.Println("on · magpie only switches Claude Code's sign-in; it serves no requests on the Claude accounts")
-		default:
-			fmt.Println("off · magpie serves requests on the Claude accounts that are on")
-		}
-		return nil
-	}
-	var on bool
-	switch strings.ToLower(args[1]) {
-	case "on":
-		on = true
-	case "off":
-	default:
-		return fmt.Errorf("%s", usage)
-	}
-	if err := provider.SetSwitchOnly(id, on); err != nil {
-		return err
-	}
-	switch {
-	case id == "agy-cli" && on:
-		fmt.Println(green.Render("✓"), "picking an Antigravity CLI account (magpie accounts switch agy-cli <email>) now signs agy and the Antigravity app in to it, once both have quit; magpie serves no requests on these accounts. To have magpie switch when one runs low: magpie accounts auto-switch agy-cli on")
-	case id == "agy-cli":
-		fmt.Println(green.Render("✓"), "magpie serves requests on the Antigravity CLI accounts that are on again; agy stays on the account it is signed in to")
-	case id == "codex" && on:
-		fmt.Println(green.Render("✓"), "magpie only switches Codex's sign-in to an account with room; its requests go straight to OpenAI. A Codex app or session already open stays on its account until it is opened again.")
-	case id == "codex":
-		fmt.Println(green.Render("✓"), "while Codex is connected, its requests go through magpie to fail over between its accounts again")
-	case on:
-		fmt.Println(green.Render("✓"), "magpie only switches Claude Code's sign-in to an account with room; it serves no requests on the Claude accounts. A Claude Code session already open stays on its account until it is started again.")
-	default:
-		fmt.Println(green.Render("✓"), "magpie serves requests on the Claude accounts that are on again")
-	}
-	return nil
-}
-
-// autoSwitchCmd is `magpie accounts auto-switch agy-cli [on|off]`: with
-// switch-only on, magpie signs agy in to the next Antigravity CLI account
-// with room by itself when the one it is on runs low (#1908). Off, the
-// default, agy's account changes only when the user picks one. With no on
-// or off it says which it is.
-func autoSwitchCmd(args []string) error {
-	const usage = "usage: magpie accounts auto-switch agy-cli [on|off]"
-	if len(args) < 1 || len(args) > 2 || strings.ToLower(args[0]) != "agy-cli" {
-		return fmt.Errorf("%s", usage)
-	}
-	if len(args) == 1 {
-		p, err := provider.Find("agy-cli")
-		switch {
-		case err != nil:
-			return err
-		case p.AutoSwitch && p.SwitchOnly:
-			fmt.Println("on · when the account agy is on runs low, magpie signs agy in to the next account with room, once agy and the Antigravity app have quit")
-		default:
-			fmt.Println("off · agy's account changes only when you pick one (magpie accounts switch agy-cli <email>)")
-		}
-		return nil
-	}
-	var on bool
-	switch strings.ToLower(args[1]) {
-	case "on":
-		on = true
-	case "off":
-	default:
-		return fmt.Errorf("%s", usage)
-	}
-	if err := provider.SetAutoSwitch("agy-cli", on); err != nil {
-		return err
-	}
-	if on {
-		fmt.Println(green.Render("✓"), "when the account agy is on runs low, magpie signs agy in to the next Antigravity CLI account with room; while agy or the Antigravity app runs, it waits until they have quit")
-	} else {
-		fmt.Println(green.Render("✓"), "agy's account changes only when you pick one (magpie accounts switch agy-cli <email>)")
-	}
-	return nil
-}
-
-// appSignInCmd is `magpie accounts signin <workbuddy|workbuddy-ai>
-// [switch|forget <name>]`: the accounts the app has been signed in to,
-// which magpie keeps, and signing the app in to one of them again
-// (provider.SwitchAppSignIn); no request goes through magpie.
-func appSignInCmd(args []string) error {
-	const usage = "usage: magpie accounts signin <workbuddy|workbuddy-ai> [switch|forget <name>]"
-	if len(args) != 1 && len(args) != 3 {
-		return fmt.Errorf("%s", usage)
-	}
-	id := strings.ToLower(args[0])
-	if id != "workbuddy" && id != "workbuddy-ai" {
-		return fmt.Errorf("%s", usage)
-	}
-	name := map[string]string{"workbuddy": "WorkBuddy", "workbuddy-ai": "WorkBuddy AI"}[id]
-	if len(args) == 1 {
-		ls := provider.AppSignIns(id)
-		if len(ls) == 0 {
-			fmt.Printf("magpie keeps no %s sign-in yet: sign in to %s, and each account it is signed in to is kept\n", name, name)
-			return nil
-		}
-		for _, l := range ls {
-			mark := "  "
-			if l.Active {
-				mark = green.Render("✓") + " "
-			}
-			note := ""
-			if l.Lapsed {
-				note = "  (sign-in required)"
-			}
-			fmt.Printf("%s%s%s\n", mark, l.User, note)
-		}
-		return nil
-	}
-	switch strings.ToLower(args[1]) {
-	case "switch":
-		if err := provider.SwitchAppSignIn(id, args[2]); err != nil {
-			return err
-		}
-		fmt.Println(green.Render("✓"), name, "is now signed in as", args[2]+"; magpie serves no requests on it")
-	case "forget":
-		if err := provider.ForgetAppSignIn(id, args[2]); err != nil {
-			return err
-		}
-		fmt.Println(green.Render("✓"), "magpie no longer keeps", args[2])
-	default:
-		return fmt.Errorf("%s", usage)
-	}
-	return nil
-}

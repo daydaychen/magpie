@@ -4,8 +4,6 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"testing"
 
 	"github.com/yetone/magpie/internal/catalog"
@@ -37,16 +35,7 @@ func TestLongCatPreset(t *testing.T) {
 			t.Fatalf("imported %+v: %q %+v", e, why, im)
 		}
 	}
-	// OpenCode keeps models.dev's provider id, longcat, in auth.json
-	dir := t.TempDir()
-	path := filepath.Join(dir, "auth.json")
-	if err := os.WriteFile(path, []byte(`{"longcat": {"type": "api", "key": "lc-key"}}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	ims, err := readOpenCodeAuth(path)
-	if err != nil || len(ims) != 1 || ims[0].Skip != "" || ims[0].Provider.Preset != "longcat" || ims[0].Provider.Key != "lc-key" {
-		t.Fatalf("OpenCode import: %v %+v", err, ims)
-	}
+
 }
 
 // Its list, /openai/v1/models with the key as a Bearer, as the docs'

@@ -3,9 +3,6 @@ package gui
 import (
 	"encoding/base64"
 	"encoding/json"
-	"github.com/yetone/magpie/internal/catalog"
-	"github.com/yetone/magpie/internal/provider"
-	"github.com/yetone/magpie/internal/usage"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -13,6 +10,10 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/yetone/magpie/internal/catalog"
+	"github.com/yetone/magpie/internal/provider"
+	"github.com/yetone/magpie/internal/usage"
 )
 
 func TestQuotaHistoryHoldsRequiresCompletedRange(t *testing.T) {

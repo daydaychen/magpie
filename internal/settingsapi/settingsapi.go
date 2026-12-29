@@ -518,7 +518,6 @@ func Merge(body []byte, cur settings.Settings, web bool) (settings.Settings, err
 	in.DockSettled = cur.DockSettled
 	// gateway mode, set on its own (gateway-mode)
 	in.GatewayMode = cur.GatewayMode
-	in.NoAccountDiscovery = cur.NoAccountDiscovery // set on its own (account-discovery, or the CLI)
 	if c := in.Contrast; c != "" && c != settings.ContrastMore && c != settings.ContrastNormal {
 		return in, fmt.Errorf("contrast is %q, %q or \"\" (as the system), not %q", settings.ContrastMore, settings.ContrastNormal, c)
 	}

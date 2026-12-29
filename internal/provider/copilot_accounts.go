@@ -214,8 +214,8 @@ type copilotLoginApp struct {
 // copilotLogins lists the Copilot accounts, the first in use first, then
 // the rest as they were added.
 func copilotLogins(cfg string) []copilotLoginApp {
-	own, _ := copilotLogin(cfg)
-	ownUser := copilotOwnUser(cfg)
+	own := copilotApp{}
+	ownUser := ""
 	var out []copilotLoginApp
 	for _, l := range sideLogins("copilot", ownUser, func(l savedLogin) bool {
 		_, ok := copilotSaved(l)
@@ -237,13 +237,7 @@ func copilotLogins(cfg string) []copilotLoginApp {
 }
 
 // copilotOwnUser is who the editors' or CLI's Copilot sign-in is, "" for none.
-func copilotOwnUser(cfg string) string {
-	own, ok := copilotLogin(cfg)
-	if !ok {
-		return ""
-	}
-	return CopilotAccountName(firstNonEmpty(own.User, "GitHub"), own.Host)
-}
+func copilotOwnUser(cfg string) string { return "" }
 
 func copilotSide() []sideLogin {
 	var out []sideLogin

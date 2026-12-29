@@ -29,7 +29,4 @@ func TestNebiusPreset(t *testing.T) {
 	if im.Preset != "nebius" {
 		t.Fatalf("imported: %+v", im)
 	}
-	if openCodePresets["nebius"] != "nebius" {
-		t.Fatalf("OpenCode's nebius id: %q", openCodePresets["nebius"])
-	}
 }

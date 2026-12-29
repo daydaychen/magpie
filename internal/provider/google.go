@@ -242,14 +242,7 @@ func googleLogins(agent string) []googleLogin {
 // googleSavedLogins lists an app's saved accounts, the first in use first,
 // served or not: its mover reads them to carry them over.
 func googleSavedLogins(agent string) []googleLogin {
-	own, hasOwn := googleAccount{}, false
-	if agent == "gemini" {
-		own, hasOwn = geminiOwnLogin()
-	}
-	ownUser := ""
-	if hasOwn {
-		ownUser = own.user
-	}
+	own, ownUser := googleAccount{}, ""
 	var out []googleLogin
 	for _, l := range sideLogins(agent, ownUser, func(l savedLogin) bool {
 		_, ok := googleSaved(agent, l)

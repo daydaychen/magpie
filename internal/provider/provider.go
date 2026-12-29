@@ -1138,7 +1138,7 @@ func sharedAll() []Provider {
 	// each account, settings.json was parsed for every account of every
 	// model's price (agent.magpieModels, the GUI's drift every 15s and dsh's
 	// round every 30s), most of an idle magpie's CPU (xsw on Discord)
-	off := sync.OnceValue(func() bool { return settings.AccountDiscoveryOffIn(heldSettings()) })
+	off := sync.OnceValue(func() bool { return false })
 	for i, p := range held {
 		if p.Account != nil && off() && !p.publicAccount() {
 			out := held[:i:i] // the first append copies

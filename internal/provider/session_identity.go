@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	"github.com/yetone/magpie/internal/filememo"
-	"github.com/yetone/magpie/internal/settings"
 )
 
 // SessionIdentity is an account's public identity, without its credentials.
@@ -25,7 +24,7 @@ type SessionIdentity struct {
 // Callers must match the IDs recorded in a session; presence alone is not evidence
 // that the account served that session's requests.
 func SessionIdentities(codexDir string) []SessionIdentity {
-	if settings.AccountDiscoveryOff() {
+	if false {
 		return nil
 	}
 	out := currentSessionIdentities(codexDir)
@@ -97,14 +96,7 @@ func codexSessionIdentity(b []byte) (SessionIdentity, bool) {
 // CodexSignedInAccount is the ChatGPT account id (chatgpt-account-id)
 // Codex's auth.json is signed in to now; "" when it is signed in to none,
 // on an API key, or can't be read.
-func CodexSignedInAccount() string {
-	b, err := readAccountFile(codexAuthPath())
-	if err != nil {
-		return ""
-	}
-	id, _ := codexSessionIdentity(b)
-	return id.AccountID
-}
+func CodexSignedInAccount() string { return "" }
 
 func claudeSessionIdentity(b []byte) (SessionIdentity, bool) {
 	var a struct {
@@ -120,9 +112,10 @@ func claudeSessionIdentity(b []byte) (SessionIdentity, bool) {
 }
 
 func currentSessionIdentities(codexDir string) []SessionIdentity {
-	if settings.AccountDiscoveryOff() {
-		return nil
-	}
+	return nil
+}
+
+func currentSessionIdentitiesOld(codexDir string) []SessionIdentity {
 	var out []SessionIdentity
 	// Cache only the identity parse, not another copy of the credential blob.
 	if b, st, err := readCodexLogin(codexDir, false); err == nil && st.keychain {

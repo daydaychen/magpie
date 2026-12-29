@@ -9,8 +9,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"os"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -1841,9 +1839,6 @@ func providersState() providersJSON {
 		}
 	}
 	s.Gateway.Archive = archiveState()
-	s.CodexDaemon = provider.CodexDaemonStale()
-	s.CodexApp = provider.CodexAppStale()
-	s.CodexProjects = provider.CodexAppProjectsShort()
 	s.Plugins = pluginSubs()
 	// and a plugin's, listed again after a sign-in (#8562): it may wait
 	// its turn longer than FetchNewBehind waits for it
@@ -3767,17 +3762,14 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 			return
 		}
 		var change func() error
-		// a pick of agy's account that what runs held back
-		var agyPick *provider.AgyPick
 		switch r.PathValue("action") {
 		case "switch":
 			change = func() error {
-				pick, err := provider.SwitchLoginHow(in.Agent, in.User)
-				agyPick = pick
-				if err == nil && (pick == nil || !pick.Waiting) {
-					provider.NoteReordered(in.Agent)
+				if err := provider.SwitchLogin(in.Agent, in.User); err != nil {
+					return err
 				}
-				return err
+				provider.NoteReordered(in.Agent)
+				return nil
 			}
 		case "forget":
 			change = func() error { return provider.ForgetLogin(in.Agent, in.User) }
@@ -3803,35 +3795,8 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 			return
 		}
 		st := providersState()
-		st.AgyPick = agyPick
 		writeJSON(rw, st)
-		st.AgyPick = nil  // this answer's alone
 		keepProviders(st) // as a provider action's: the panel's switch draws it
-	})
-	// Codex's background app-server, left on the account before a switch
-	// or on the model list before a change (the Agents row's Restart):
-	// restarting it (Codex 0.162's sessions on it reconnect, after a turn
-	// running, for up to a minute; an older Codex's end), or letting it be.
-	mux.HandleFunc("POST /api/codex/daemon/{action}", func(rw http.ResponseWriter, r *http.Request) {
-		switch r.PathValue("action") {
-		case "restart":
-			ctx, cancel := context.WithTimeout(r.Context(), 2*time.Minute)
-			defer cancel()
-			if err := provider.RestartCodexDaemon(ctx); err != nil {
-				fail(rw, err)
-				return
-			}
-		case "dismiss":
-			provider.DismissCodexDaemon()
-		case "dismiss-app":
-			provider.DismissCodexApp()
-		case "dismiss-projects":
-			provider.DismissCodexAppProjects()
-		default:
-			http.NotFound(rw, r)
-			return
-		}
-		writeProvidersJSON(rw, providersState())
 	})
 	// A provider's several keys: add one, put one in use, name or remove it.
 	mux.HandleFunc("POST /api/keys/{action}", func(rw http.ResponseWriter, r *http.Request) {
@@ -4000,124 +3965,6 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 			return
 		}
 		writeJSON(rw, map[string]string{"user": user})
-	})
-	// Accounts brought in from another tool's export (Antigravity's, from
-	// Antigravity Cockpit, Antigravity Manager, CLIProxyAPI; ChatGPT's and
-	// Claude's from CLIProxyAPI or the agents' own files), each file's
-	// text as it is; each checked with the vendor before it is kept.
-	mux.HandleFunc("POST /api/signin/import", func(rw http.ResponseWriter, r *http.Request) {
-		var in struct {
-			Agent string
-			Files []string
-			// ChatGPT accounts kept with the file's access token only,
-			// never renewed (EastonXvii on X)
-			AccessOnly bool
-			// for an outside tool that signed an account in again
-			// (xjdata on X): the proxy this import's requests go through,
-			// kept nowhere, and the one account it may update
-			Proxy  *string
-			Target *provider.ImportTarget
-		}
-		if err := json.NewDecoder(io.LimitReader(r.Body, 8<<20)).Decode(&in); err != nil {
-			fail(rw, err)
-			return
-		}
-		if (in.Proxy != nil || in.Target != nil) && in.Agent != "codex" && in.Agent != "claude" {
-			fail(rw, fmt.Errorf("a proxy or target is taken for ChatGPT and Claude accounts only, not %s", in.Agent))
-			return
-		}
-		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Minute)
-		defer cancel()
-		imp := provider.ImportGoogleAccounts
-		if in.Agent == "codex" || in.Agent == "claude" {
-			// ChatGPT and Claude sign-ins: CLIProxyAPI's auth files, Codex
-			// CLI's auth.json, Claude Code's .credentials.json
-			imp = func(ctx context.Context, agent string, files []string) ([]provider.ImportedAccount, error) {
-				return provider.ImportLoginsWith(ctx, agent, files, provider.ImportOptions{
-					AccessOnly: in.AccessOnly && agent == "codex", Proxy: in.Proxy, Target: in.Target})
-			}
-		} else if in.Agent == "factory" {
-			// Factory API keys (fk-…), as droid takes FACTORY_API_KEY (#506)
-			imp = func(ctx context.Context, _ string, files []string) ([]provider.ImportedAccount, error) {
-				return provider.ImportFactoryKeys(ctx, files)
-			}
-		} else if provider.PluginImportable(in.Agent) {
-			// a plugin's subscription whose plugin reads such files itself
-			// (auth.import): WorkBuddy's sign-in file (marchen_cc on X)
-			imp = provider.ImportPluginFiles
-		}
-		// the address a sign-in's browser ended on, pasted here rather than
-		// in the sign-in's Callback URL field, finishes that sign-in: it is
-		// no account file, and never goes to the vendor as a token
-		res, rest := provider.PastedSignIns(in.Files)
-		if in.Target != nil {
-			// a targeted import takes account files only
-			res, rest = nil, in.Files
-		}
-		if len(rest) > 0 {
-			more, err := imp(ctx, in.Agent, rest)
-			if err != nil && len(res) == 0 {
-				fail(rw, err)
-				return
-			}
-			if err != nil {
-				more = []provider.ImportedAccount{{Status: "failed", Error: err.Error()}}
-			}
-			res = append(res, more...)
-		}
-		writeJSON(rw, struct {
-			Results   []provider.ImportedAccount `json:"results"`
-			Providers providersJSON              `json:"providers"`
-		}{res, providersState()})
-	})
-	// ChatGPT and Claude accounts taken out as a file Sub2API, CLIProxyAPI
-	// or magpie imports (heyiwei5 and Rk1ngggg on X). The file holds live
-	// sign-ins: it is written 0600 into Downloads, never sent to the page,
-	// and its tokens are never logged.
-	mux.HandleFunc("POST /api/signin/export", func(rw http.ResponseWriter, r *http.Request) {
-		var in struct {
-			Agent, Format string
-			Users         []string
-		}
-		if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&in); err != nil {
-			fail(rw, err)
-			return
-		}
-		res, err := provider.ExportLogins(in.Agent, in.Format, in.Users)
-		if err != nil {
-			fail(rw, err)
-			return
-		}
-		dir := downloads()
-		stamp := time.Now().Format("2006-01-02")
-		if in.Format == provider.ExportCLIProxy {
-			// one file an account, in a folder of their own
-			base := filepath.Join(dir, "magpie-cliproxyapi-"+in.Agent+"-"+stamp)
-			dir = base
-			for i := 2; ; i++ {
-				if _, err := os.Stat(dir); err != nil {
-					break
-				}
-				dir = fmt.Sprintf("%s-%d", base, i)
-			}
-		} else {
-			res.Files[0].Name = "magpie-sub2api-" + in.Agent + "-" + stamp + ".json"
-		}
-		paths, err := provider.WriteExport(res, dir)
-		if err != nil {
-			fail(rw, err)
-			return
-		}
-		shown := dir
-		if len(paths) == 1 {
-			shown = paths[0]
-		}
-		_ = w.OpenFolder(dir) // saved either way; the path is in the answer
-		writeJSON(rw, struct {
-			Path     string                     `json:"path"`
-			Accounts []string                   `json:"accounts"`
-			Skipped  []provider.ImportedAccount `json:"skipped"`
-		}{tilde(shown), res.Accounts, res.Skipped})
 	})
 	// StepFun's Step Plan windows: the session the user copied from their
 	// browser with magpie's bookmarklet, the provider's own (two on one

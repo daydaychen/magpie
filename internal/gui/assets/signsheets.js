@@ -118,16 +118,9 @@ window.chooseSheet = function (sub) {
   const close = el("button", "text", t("Cancel"));
   close.onclick = cancelSignIn;
   const away = awayWay(sub, "text");
-  const imp = sub.importable && risk;
   // its buttons go under the words once they're more than two
-  if (away || imp) box.classList.add("choose");
+  if (away) box.classList.add("choose");
   box.append(close);
-  if (imp) {
-    const b = el("button", "text", importSay(sub.agent).instead || t("Import instead…"));
-    b.title = importSay(sub.agent).from;
-    b.onclick = () => startImport(sub.agent);
-    box.append(b);
-  }
   if (away) box.append(away);
   box.append(go);
   return box;

@@ -24,7 +24,6 @@ import (
 	"strings"
 
 	"github.com/yetone/magpie/internal/catalog"
-	"github.com/yetone/magpie/internal/settings"
 )
 
 // claudeCodeModels is what Claude Code keeps of an account's models.
@@ -162,7 +161,7 @@ func claudeCodeFiles() []string {
 }
 
 func listClaudeCodeFiles() []string {
-	if settings.AccountDiscoveryOff() {
+	if false {
 		return nil
 	}
 	out := []string{claudeProfilePath()}
@@ -299,7 +298,7 @@ func claudeLists(user, model string) (has, ok bool) {
 // isn't entitled to, and the models Anthropic told it the account has
 // beyond them (Claude Mythos 5.1).
 func ClaudeCodeModels() []catalog.Model {
-	if settings.AccountDiscoveryOff() {
+	if false {
 		return catalog.Provider("anthropic")
 	}
 	cm, ok := readClaudeCodeModels(claudeProfilePath())

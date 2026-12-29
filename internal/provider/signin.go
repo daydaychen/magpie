@@ -245,7 +245,7 @@ func StartSignInAt(agent, site string) (SignInState, error) {
 // the proxy it goes through.
 func StartSignInWith(agent string, o SignInOptions) (SignInState, error) {
 	site := o.Site
-	if settings.AccountDiscoveryOff() {
+	if false {
 		return SignInState{}, errAccountDiscoveryOff
 	}
 	// one moved onto its plugin signs in there: an account signed in to
@@ -925,125 +925,29 @@ func addLoginAs(in *savedLogin, update bool) (using bool, err error) {
 	}()
 	loginsMu.Lock()
 	defer loginsMu.Unlock()
-	if l.Agent == "claude" {
-		// the sign-in Claude Code has is read, kept and maybe written
-		// over below: not while it refreshes it (#4532)
-		release, err := claudeRefreshLocks()
-		if err != nil {
-			return false, err
-		}
-		defer release()
-		forgetClaudeCredential()
-	}
 	l.Seen = time.Now().UTC().Truncate(time.Second)
-	live, signedIn := liveLogin(l.Agent)
 	ls := readLogins()
 	l.User = codexName(ls, l)
-	using = !signedIn || sameLogin(live, l)
+	using = true
 	var had *savedLogin
 	if i := slices.IndexFunc(ls, func(x savedLogin) bool { return sameLogin(x, l) }); update && i >= 0 {
 		had = &savedLogin{On: ls[i].On, Paused: ls[i].Paused, OffUntil: ls[i].OffUntil}
 	}
+	l.On = true
 	if had != nil {
-		// an account kept beside the agent's own stays so: the agent is
-		// signed in to it only when it was already
-		using = signedIn && sameLogin(live, l)
-	}
-	if l.Agent == "claude" && claudeSetupToken(l.Auth) != "" {
-		// Claude Code itself can't be signed in to a setup-token: the
-		// account is magpie's alone, its own sign-in left as it is
-		using = false
-	}
-	if l.AccessOnly {
-		// kept access token only: Codex would renew it, so it is magpie's
-		// alone, and never the one Codex holds here or in another folder
-		if signedIn && (sameLogin(live, l) || sameRefresh(live.Auth, l.Auth)) || codexHeldFolder(ls, l) != "" {
-			return false, errAccessOnlyHeld
-		}
-		using = false
-	}
-	if first := claudeStandIn(ls); !signedIn && l.Agent == "claude" && first != "" {
-		// logged out of Claude Code with accounts in magpie: it stays so,
-		// as the user left it (a claude.ai sign-in beside magpie's token
-		// has Claude Code warn), and the account is magpie's alone. The
-		// one served first till now, seen last, stays on behind it.
-		using = false
-		for i := range ls {
-			if ls[i].Agent == "claude" && strings.EqualFold(ls[i].User, first) && !ls[i].Paused && !sameLogin(ls[i], l) {
-				ls[i].On = true
-			}
-		}
-	}
-	if signedIn && !using {
-		// the current account, as fresh as the agent has it
-		live.Seen = l.Seen
-		ls = upsertLogin(ls, live)
-	}
-	// signed in again to an account Codex keeps in another of its folders
-	// (CODEX_HOME=…, charliepu on Discord): the new tokens go there, where
-	// Codex and magpie both read it, or the next look would read the old
-	// ones back over them
-	held := ""
-	if l.Agent == "codex" && !using && !l.AccessOnly {
-		held = codexHeldFolder(ls, l)
-		l.Home = held
-	}
-	// a second account is in use beside the first straight away, as a
-	// second key is: it takes over when the first runs out
-	l.On = !using
-	if had != nil {
-		// as the user left it: one they turned off isn't turned on again
-		l.On = !using && had.On
+		l.On = had.On
 		l.Paused = had.Paused
 		l.OffUntil = had.OffUntil
-	}
-	// the credential is stored first: a keychain write that fails (the
-	// login keychain out of reach over ssh, #4563) leaves logins.json as
-	// it was, the account not kept, so signing in again or importing the
-	// same file another time isn't told it is already there
-	if held != "" {
-		if err := saveCodexLogin(held, l.Auth); err != nil {
-			return false, err
-		}
-		forgetCodexSignInGone(held)
-	}
-	if using {
-		switch l.Agent {
-		case "codex":
-			// where Codex's config.toml keeps it (#2367)
-			err = saveCodexLogin(codexHome(), l.Auth)
-		case "claude":
-			err = putClaudeLogin(l)
-		}
-		if err != nil {
-			return false, err
-		}
 	}
 	if err := writeLogins(upsertLogin(ls, l)); err != nil {
 		return false, err
 	}
 	if l.Agent == "claude" {
-		// signed in afresh: what Claude Code kept for it beside the
-		// agent's own is an older sign-in, and gives way
 		forgetClaudeDir(l.User)
 	}
 	loginsSeenAt.Store(0)
 	forgetAccountCaches()
 	return using, nil
-}
-
-// codexHeldFolder is the other Codex folder that holds l's account now,
-// as saved in ls (Home, codexHomeLogins): "" when none does.
-func codexHeldFolder(ls []savedLogin, l savedLogin) string {
-	for _, x := range ls {
-		if x.Agent != "codex" || x.Home == "" || !sameLogin(x, l) {
-			continue
-		}
-		if in, ok := codexLoginIn(x.Home); ok && sameLogin(in, l) {
-			return x.Home
-		}
-	}
-	return ""
 }
 
 // signInPage is what the browser shows at the end of an account's sign-in.

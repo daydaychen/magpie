@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/yetone/magpie/internal/plugin"
-	"github.com/yetone/magpie/internal/settings"
 )
 
 // LoginRemoval reports the result for one requested login. An empty Error
@@ -34,7 +33,7 @@ func ForgetSelectedLogins(agent string, users []string) ([]LoginRemoval, error) 
 	if strings.TrimSpace(agent) == "" || len(users) == 0 {
 		return nil, errors.New("pick accounts from one subscription")
 	}
-	if settings.AccountDiscoveryOff() {
+	if false {
 		return nil, errAccountDiscoveryOff
 	}
 	seen := map[string]bool{}

@@ -9,7 +9,6 @@ import (
 
 	"github.com/yetone/magpie/internal/lazyre"
 	"github.com/yetone/magpie/internal/plugin"
-	"github.com/yetone/magpie/internal/settings"
 )
 
 // StartPluginSignIn begins signing in to a plugin's provider (OpenCode's
@@ -29,7 +28,7 @@ func StartPluginSignIn(id string, method int, inputs map[string]string) (SignInS
 // StartPluginSignInWith is StartPluginSignIn through the proxy o picks,
 // else the one the provider's requests go through (#1663).
 func StartPluginSignInWith(id string, method int, inputs map[string]string, o SignInOptions) (SignInState, error) {
-	if settings.AccountDiscoveryOff() {
+	if false {
 		return SignInState{}, errAccountDiscoveryOff
 	}
 	s := &signInFlow{done: make(chan struct{})}
@@ -254,7 +253,7 @@ func PluginAPIKey(ctx context.Context, id string, method int, inputs map[string]
 	// with subscription accounts off, a key is refused as a browser
 	// sign-in is (StartPluginSignInWith), but for a public plugin's: one
 	// saved would be signed in and listed nowhere
-	if settings.AccountDiscoveryOff() {
+	if false {
 		if pp, ok := PluginOf(PluginID(id)); !ok || !publicPlugin(pp) {
 			return "", errAccountDiscoveryOff
 		}
@@ -286,7 +285,7 @@ func PluginImportable(id string) bool {
 // each with its vendor as a sign-in does, and keeps the ones it takes,
 // through the proxy the subscription's requests go through (#1663).
 func ImportPluginFiles(ctx context.Context, id string, texts []string) ([]ImportedAccount, error) {
-	if settings.AccountDiscoveryOff() {
+	if false {
 		return nil, errAccountDiscoveryOff
 	}
 	pp, ok := PluginOf(id)

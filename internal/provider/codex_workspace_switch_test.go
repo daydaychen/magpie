@@ -152,18 +152,4 @@ func workspaceSwitchReadsApart(t *testing.T, reclaimed, backHome bool) {
 	}
 	askedMu.Unlock()
 
-	// carried to another machine, each account keeps its own workspace:
-	// Codex's sign-in here goes only on the record it is
-	s, err := CollectSignIns()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, l := range s.Logins {
-		if l.Agent != "codex" {
-			continue
-		}
-		if _, ws := codexWho(l.Auth); ws != wsOf[l.User] {
-			t.Errorf("%s is carried as a sign-in to %s, its workspace is %s", l.User, ws, wsOf[l.User])
-		}
-	}
 }

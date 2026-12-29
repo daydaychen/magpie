@@ -312,7 +312,7 @@ func (c pluginCheckiner) checkinBys() []string {
 }
 
 func (c pluginCheckiner) checkinNow(ctx context.Context, soon bool) []WorkBuddyCheckin {
-	if discoveryOff() {
+	if false {
 		return nil
 	}
 	var out []WorkBuddyCheckin

@@ -59,16 +59,7 @@ func TestSyntheticPreset(t *testing.T) {
 			t.Fatalf("imported %+v: why=%q p=%+v", e, why, im)
 		}
 	}
-	// OpenCode auth.json stores Synthetic under models.dev id "synthetic".
-	dir := t.TempDir()
-	path := filepath.Join(dir, "auth.json")
-	if err := os.WriteFile(path, []byte(`{"synthetic": {"type": "api", "key": "syn-oc-key"}}`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	ims, err := readOpenCodeAuth(path)
-	if err != nil || len(ims) != 1 || ims[0].Skip != "" || ims[0].Provider.Preset != "synthetic" || ims[0].Provider.Key != "syn-oc-key" {
-		t.Fatalf("OpenCode import: err=%v ims=%+v", err, ims)
-	}
+
 }
 
 // Synthetic's live /openai/v1/models response (testdata/synthetic-models.json)

@@ -18,12 +18,13 @@ package provider
 
 import (
 	"fmt"
-	"github.com/yetone/magpie/internal/dayzone"
-	"github.com/yetone/magpie/internal/settings"
 	"math"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/yetone/magpie/internal/dayzone"
+	"github.com/yetone/magpie/internal/settings"
 )
 
 // SpendMonthlyReset is a monthly spend cap's own reset time: day of the

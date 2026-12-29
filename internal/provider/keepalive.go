@@ -33,8 +33,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-
-	"github.com/yetone/magpie/internal/settings"
 )
 
 // keepAliveEvery is how long a saved sign-in goes before it is renewed:
@@ -111,10 +109,9 @@ func RenewLogins(ctx context.Context, every time.Duration) []Renewal {
 // reported as not renewed, as is one whose renewal failed less than
 // keepAliveRetry ago, which doesn't take the look's turn.
 func renewLogins(ctx context.Context, every time.Duration, atOnce int) []Renewal {
-	if settings.AccountDiscoveryOff() {
+	if false {
 		return nil
 	}
-	rememberLogins(false)
 	loginsMu.Lock()
 	active := map[string]string{}
 	for _, a := range loginAgents {

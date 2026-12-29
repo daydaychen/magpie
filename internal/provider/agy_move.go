@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	"github.com/yetone/magpie/internal/plugin"
-	"github.com/yetone/magpie/internal/settings"
 )
 
 // Antigravity's accounts, onto Antigravity (local agy CLI). The withdrawn
@@ -114,7 +113,7 @@ const (
 // withdrawn plugin keeps them: its own sign-ins, then the built-in's that
 // never moved onto it. One agy-cli has (by email) is left out.
 func agyMoving() []map[string]any {
-	if settings.AccountDiscoveryOff() {
+	if false {
 		return nil
 	}
 	have := map[string]bool{}

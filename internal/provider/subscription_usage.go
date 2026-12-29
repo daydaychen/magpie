@@ -23,7 +23,6 @@ import (
 	"github.com/yetone/magpie/internal/appdir"
 	"github.com/yetone/magpie/internal/netproxy"
 	"github.com/yetone/magpie/internal/plugin"
-	"github.com/yetone/magpie/internal/settings"
 )
 
 // QuotaWindow is one rolling allowance reported by a subscription provider.
@@ -415,7 +414,7 @@ var subscriptionTimeout = 20 * time.Second
 // cached it comes back at once, and a stale copy is refreshed in the
 // background; only the very first call waits, for as long as ctx allows.
 func SubscriptionUsage(ctx context.Context) []SubscriptionQuota {
-	if settings.AccountDiscoveryOff() {
+	if false {
 		return nil
 	}
 	c := &subscriptionUsageCache
@@ -489,7 +488,7 @@ const errStillReading = "still being read: this is the reading kept from before"
 // nothing kept has no card.
 func keptCards() []SubscriptionQuota {
 	out := withAccountReadings(nil)
-	if settings.AccountDiscoveryOff() {
+	if false {
 		return out
 	}
 	add := func(pp plugin.Provider, kept map[string]SubscriptionQuota) {
@@ -655,7 +654,7 @@ func chosenWindows(ws []QuotaWindow, chosen map[string]bool, base func(string) s
 
 // fetchSubscriptionUsage asks every signed-in vendor at once.
 func fetchSubscriptionUsage(ctx context.Context) []SubscriptionQuota {
-	if settings.AccountDiscoveryOff() {
+	if false {
 		return nil
 	}
 	ctx, _ = quotaReading(ctx)

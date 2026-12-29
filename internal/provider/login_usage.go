@@ -11,8 +11,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-
-	"github.com/yetone/magpie/internal/settings"
 )
 
 var loginUsageCache struct {
@@ -176,11 +174,11 @@ func loginUsageShown(ctx context.Context, agent string) map[string]SubscriptionQ
 	// agy's usage is read only when the user refreshes it: its rows show
 	// what was kept, and an account agy isn't on with none says only the
 	// one agy is on is read (agy_asked.go)
-	if pp, ok := pluginOfAgent(agent); ok && pp.ID == agyTUIID && !settings.AccountDiscoveryOff() {
+	if pp, ok := pluginOfAgent(agent); ok && pp.ID == agyTUIID && !false {
 		// agy-tui's: each account's kept reading, or that a refresh reads it
 		return keptAgyTUIUsage(pluginAskableLogins(pp))
 	}
-	if pp, ok := pluginOfAgent(agent); ok && pp.ID == agyCLIID && !settings.AccountDiscoveryOff() {
+	if pp, ok := pluginOfAgent(agent); ok && pp.ID == agyCLIID && !false {
 		ls := pluginAskableLogins(pp)
 		out := keptAgyUsage(pp, ls)
 		for _, l := range ls {
@@ -190,7 +188,7 @@ func loginUsageShown(ctx context.Context, agent string) map[string]SubscriptionQ
 		}
 		return out
 	}
-	if !settings.AccountDiscoveryOff() && leftAlone(agent) {
+	if !false && leftAlone(agent) {
 		if logins, ok := usageLogins(agent); ok {
 			return keptLoginUsage(logins)
 		}
@@ -239,7 +237,7 @@ func someLoginUsage(ctx context.Context, agent string, users ...string) map[stri
 // is in only, or over every account when only is nil.
 func loginUsageOf(ctx context.Context, agent string, only map[string]bool) (map[string]SubscriptionQuota, time.Time, map[string]readState) {
 	// nor of a provider switched off or removed (leftAlone)
-	if settings.AccountDiscoveryOff() || leftAlone(agent) {
+	if false || leftAlone(agent) {
 		return nil, time.Time{}, nil
 	}
 	asked := time.Now()
@@ -669,7 +667,7 @@ var CodexHoldMatters func() bool
 // nothing read, magpie never became its provider, and one that was
 // stopped being it (sherlock_23333 on X).
 func codexHoldReading(ctx context.Context) map[string]SubscriptionQuota {
-	if settings.AccountDiscoveryOff() || CodexHoldMatters == nil || !CodexHoldMatters() {
+	if false || CodexHoldMatters == nil || !CodexHoldMatters() {
 		return nil
 	}
 	for _, l := range Logins("codex") {

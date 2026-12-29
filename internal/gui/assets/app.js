@@ -8870,7 +8870,6 @@ async function signAsk(flow, sheet = "./signsheets.js") {
   renderProviders();
 }
 const startClaudeToken = () => signAsk({ agent: "claude", state: "token", token: "" });
-const startExport = (agent) => signAsk({ agent, state: "export", format: "sub2api", off: new Set() }, "./acctexport.js");
 
 // dropSigningIn: an editor closing leaves no sign-in waiting (#526); an
 // import being read finishes.
@@ -9080,13 +9079,6 @@ function renderSigning(sub) {
     acts().append(codexWay(sub, signing.site === "device", { user: signing.forUser, proxy: signing.picked }));
   const away = signing.state === "waiting" && !signing.linkOnly && awayWay(sub);
   if (away) acts().append(away);
-  if (sub.importable) {
-    // an account another tool is signed in to comes in from its file
-    const imp = el("button", "link", importSay(sub.agent).instead || t("Import from a file instead…"));
-    imp.title = importSay(sub.agent).from;
-    imp.onclick = () => startImport(sub.agent);
-    acts().append(imp);
-  }
   if (sub.agent === "claude") {
     const tok = el("button", "link", t("Use a setup-token instead…"));
     tok.onclick = () => startClaudeToken();
@@ -9358,8 +9350,8 @@ function renderAccounts(a, p) {
     } else if (l.accessOnly && l.lapsed) {
       row.classList.add("signed-out");
       line.append(el("span", "using", t("Access expired")));
-      const again = el("button", "text", t("Import again"));
-      again.onclick = () => startImport(a.agent, true);
+      const again = el("button", "text", t("Sign in again"));
+      again.onclick = () => startSignIn(a.agent, false, againSite(l), { user: l.user });
       line.append(again, forgetOf(true));
     } else if (signedOut(l)) {
       row.classList.add("signed-out");
@@ -9455,94 +9447,19 @@ function renderAccounts(a, p) {
     if (amBox) row.append(amBox);
     list.append(row);
   }
-  // the owner, 11-11; off: the account kept (#524); drawn by autoswitchtip.js
-  if ((a.agent === "codex" || a.agent === "claude") && several && p) {
-    const at = el("div");
-    if (window.autoSwitchBox) list.append(autoSwitchBox(a, p, ls, kept));
-    else list.append(at), import("./autoswitchtip.js").then(() => at.isConnected && at.replaceWith(autoSwitchBox(a, p, ls, kept)), () => {});
-  }
-  // Only switch {agent}'s sign-in, agy's Switch automatically (#1908) and
-  // Restart the Codex app, in switchticks.js: drawn here alone
   const cx = a.agent === "codex";
-  if (p && (cx && several || a.agent === "claude" || a.agent === "agy-cli" || cx && p.restartApp)) {
-    const at = el("div");
-    if (window.switchTicks) list.append(...switchTicks(a, p, several));
-    else list.append(at), import("./switchticks.js").then(() => at.isConnected && at.replaceWith(...switchTicks(a, p, several)), () => {});
-  }
   // how a pool ends at its caps (plugins#349, accountsbox.js)
   const ends = p && window.accountPoolEnds?.(p, ls, isOn);
   if (ends) list.append(ends);
-  const pv = a.agent === "codex" ? providers || {} : {};
-  if (pv.codexDaemon) list.append(renderCodexDaemon(pv.codexDaemon));
-  if (pv.codexApp) list.append(renderCodexApp(pv.codexApp));
-  if (pv.codexProjects) import("./codexprojects.js").then(() => list.append(codexProjectsNote(codexNote, accountAction)), () => {});
   if (signing?.agent === a.agent) list.append(renderSigning(sub));
   else {
     list.append(addRow(t(sub.single && sub.plugin ? "Sign in again" : sub.single ? "Sign in to another {name} account" : sub.plugin?.keys ? "Add another key" : "Add another {name} account", { name: sub.name }), () => startSignIn(a.agent, 0, 0, { where: 1 })));
-    if (sub.importable) {
-      const imp = addRow(importSay(a.agent).row || t("Import accounts from a file…"), () => startImport(a.agent));
-      imp.title = importSay(a.agent).from;
-      list.append(imp);
-    }
     // the link alone, to open where the account can sign in (Wing8Aqua on X)
     if (cx || a.agent === "claude") list.append(addRow(t("Sign in on another computer…"), () => startSignIn(a.agent, 0, 0, { linkOnly: 1 })));
     if (a.agent === "claude") list.append(addRow(t("Add an account by setup-token…"), startClaudeToken));
-    // last of them, and no plus: it adds nothing (the owner, 11-12)
-    if (sub.importable && (a.agent === "claude" || a.agent === "codex")) list.append(addRow(t("Export accounts to a file…"), () => startExport(a.agent), EXPORT_GLYPH));
   }
   arrangeAccountRows(list, p);
   return list;
-}
-
-// renderCodexDaemon: Codex's background app-server, on the account before a
-// switch (user); a restart ends its sessions, so only on a press
-function renderCodexDaemon(user) {
-  const box = codexNote("", t("Codex's background service is still signed in as {user}", { user: agentShown("codex", user) }),
-    t("Restart it to use the new account. Running Codex sessions will be interrupted."));
-  const later = el("button", "text", t("Later"));
-  later.onclick = () => accountAction("codex/daemon/dismiss", {});
-  const go = el("button", "text primary", t("Restart"));
-  go.title = "codex app-server daemon restart";
-  go.onclick = () => { go.classList.add("busy"); accountAction("codex/daemon/restart", {}, t("Codex's background service restarted")); };
-  box.append(later, go);
-  return box;
-}
-
-// renderCodexApp: the Codex app, on the account before a switch (user) till
-// its app-server restarts; Restart does it now, asked first (nb5p_hQ on X)
-function renderCodexApp(user) {
-  const box = codexNote("", t("The Codex app is still signed in as {user}", { user: agentShown("codex", user) }),
-    t("It shows that account's usage limits until it is quit and opened again. Quit it and open it again to use the new account."));
-  const ok = el("button", "text", t("Got it"));
-  ok.onclick = () => accountAction("codex/daemon/dismiss-app", {});
-  const go = el("button", "text primary", t("Restart"));
-  go.onclick = async () => {
-    if (!(await confirmAction(t("Restart the Codex app?"), t("Its app-server restarts and signs in to the new account; its window stays. A running turn stops."), t("Restart")))) return;
-    go.classList.add("busy");
-    accountAction("codex/daemon/restart-app", {}, t("Codex app-server restarted"), true, tNotice);
-  };
-  box.append(ok, go);
-  return box;
-}
-
-// codexNote: a Codex notice's box, its line (n) and what to do (s).
-function codexNote(cls, n, s) {
-  const box = el("div", "signing daemon" + cls), tt = el("span", "tt");
-  tt.append(el("span", "n", n), el("span", "s", s));
-  box.append(el("span", "mark", "!"), tt);
-  return box;
-}
-
-// Accounts brought in from another tool's export: magpie checks each with
-// the vendor and says what became of it. A sign-in waiting for its address
-// is kept behind the import; that address pasted here finishes it.
-async function startImport(agent, accessOnly = false) {
-  try { await import("./acctimport.js"); } catch (err) { return statusErr(err); }
-  const behind = signingOpen() && signing.pasteCallback ? signing.id : signing?.behind;
-  if (signingOpen() && signing.id !== behind) api("signin/" + signing.id + "/cancel", {}).catch(() => {});
-  signing = { agent, state: "import", text: "", files: [], behind, accessOnly };
-  renderProviders();
-  document.querySelector(".signing.import textarea")?.focus();
 }
 
 // Each account's allowance loads on its own and fills the rows in.
@@ -10529,7 +10446,7 @@ async function accountAction(path, body, okMsg, confirmed = false, say = (m) => 
     state = await api("state");
     // a pick of agy's account that what runs held back (provider.AgyPick),
     // said by switchticks.js, whichever list it was made from
-    saidMoved(providers?.agyPick ? await import("./switchticks.js").then(() => agyPickSaid(providers.agyPick)) : okMsg);
+    saidMoved(okMsg);
     return true;
   } catch (e) {
     if (!editorError(say(e.message), "err")) status(say(e.message), "err");

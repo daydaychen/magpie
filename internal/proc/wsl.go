@@ -48,10 +48,6 @@ func wslOff(cmd *exec.Cmd, name string) {
 	if !isWSL(name) {
 		return
 	}
-	if settings.Shared().NoWSLAgents {
-		cmd.Err = ErrWSLOff
-		return
-	}
 	names, ok := wslRegistered()
 	if ok && len(names) == 0 {
 		cmd.Err = ErrNoWSLDistro
