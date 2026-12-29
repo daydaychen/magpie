@@ -5,9 +5,8 @@
 // its page's facts (@ApocalypseYun on X: 插件能不能允许用户来设置是否自动
 // 更新呢？). Off by default for anyone else's, on for the magpie
 // community's; what the user picks is kept in plugins.json (autoUpdate)
-// and the hourly look follows it (plugin.AutoUpdates). A plugin a
-// subscription was moved onto still gets the version that subscription
-// needs while it is off (the mover's min). A folder has no versions, and
+// and the hourly look follows it (plugin.AutoUpdates). A folder has no
+// versions, and
 // one pinned to a version stays at it: no switch. Then its Last checked
 // (pmLooked below).
 (() => {
@@ -26,8 +25,7 @@
     const draw = (e) => {
       const on = !!e.auto;
       const sw = libSwitch("pm-auto", on, t("Automatic updates"));
-      const moved = (e.moved || []).map((id) => SUBS.find((x) => x.agent === id)?.name || id);
-      sw.title = on ? t("Updates by itself within the hour") : moved.length ? t("Waits for you to update it. {names} still gets the version it needs", { names: moved.join(t(", ")) }) : t("Waits for you to update it");
+      sw.title = on ? t("Updates by itself within the hour") : t("Waits for you to update it");
       sw.onclick = async (ev) => {
         ev.stopPropagation();
         sw.disabled = true;

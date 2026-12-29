@@ -17,6 +17,6 @@ func TestNoNewNamesWithdrawnBuiltins(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	s := providersState()
 	if !slices.Equal(s.NoNew, []string{"antigravity"}) {
-		t.Fatalf("NoNew = %q, want only antigravity (movable: %q)", s.NoNew, s.Movable)
+		t.Fatalf("NoNew = %q, want only antigravity", s.NoNew)
 	}
 }

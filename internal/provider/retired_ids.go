@@ -120,19 +120,8 @@ func AntigravityBuiltinForTest() func() {
 // serve, and magpie's built-in code serves none of it.
 func PluginServes(id string) bool { return BuiltinRetired(id) }
 
-// The built-in subscriptions are no longer moved onto plugins by magpie:
-// these answer nothing.
-
-func OnPlugins() []string       { return nil }
-func MovedOnto(string) []string { return nil }
-func MovableIDs() []string      { return nil }
-
 // AgyCLIID is the agy-cli plugin's provider id.
 const AgyCLIID = agyCLIID
-
-// AgyHasEvery says whether Antigravity (local agy CLI) holds every account
-// the withdrawn Antigravity plugin had: there is no move any more.
-func AgyHasEvery() bool { return false }
 
 // AgyCLIPackage is the agy-cli plugin's package.
 const AgyCLIPackage = agyCLIPackage

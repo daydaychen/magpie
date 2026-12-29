@@ -6,7 +6,7 @@
 // (riskRow). No mark is no promise: what a vendor acts on is its call.
 // Imported with advgroups.js (advMod) before the Providers page and its
 // Add sheet draw, by Settings (renderReplies), and by the sheets that say a
-// note in full (signsheets.js, acctimport.js, agymove.js).
+// note in full (signsheets.js, acctimport.js, withdrawn.js).
 
 // the notes, by subscription; the CLI says Claude's, WorkBuddy's and
 // Antigravity's too (provider.ClaudeRisk, WorkBuddyRisk, AntigravityRisk)

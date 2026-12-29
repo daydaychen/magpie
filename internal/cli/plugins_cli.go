@@ -982,8 +982,5 @@ func pluginAutoUpdate(name string, set []string) error {
 		fmt.Print(green.Render("✓"), " ")
 	}
 	fmt.Printf("%s automatic updates: %s (%s)\n", e.Spec, state, how)
-	if state == "off" && len(provider.MovedOnto(plugin.Name(e.Spec))) > 0 {
-		fmt.Println(faint.Render("  a subscription moved onto it still gets the version it needs"))
-	}
 	return nil
 }

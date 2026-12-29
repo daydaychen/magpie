@@ -125,12 +125,9 @@ type pluginEntryJSON struct {
 	Commit string `json:"commit,omitempty"`
 	Head   string `json:"head,omitempty"`
 	Pin    string `json:"pin,omitempty"`
-	// Moved are the built-in subscriptions moved onto it, which stop
-	// with it when it is removed or turned off (no built-in to go back to)
-	Moved []string `json:"moved"`
 	// Serves are the names of the other providers it registers, which
-	// the row's "Serves" chip names after Moved's (#3902): only when the
-	// two come to two or more, as one provider alone is the row's title
+	// the row's "Serves" chip names (#3902): only when they come to two
+	// or more, as one provider alone is the row's title
 	Serves []string `json:"serves,omitempty"`
 	// AutoUpdated is the update magpie made to it by itself lately
 	AutoUpdated *plugin.Updated `json:"autoUpdated,omitempty"`
@@ -421,11 +418,7 @@ func pluginsState(ctx context.Context, w Windows) pluginsJSON {
 				j.Tools = append(j.Tools, pluginToolJSON{Name: x.Name, Description: x.Description, MCP: toolNames[e.Spec][x.Name]})
 			}
 		}
-		j.Moved = provider.MovedOnto(e.Spec)
-		if j.Moved == nil {
-			j.Moved = []string{}
-		}
-		j.Serves = servesBeside(j.Moved, provs[e.Spec])
+		j.Serves = servesBeside(provs[e.Spec])
 		// a plugin of the user's own whose files can't be read now (macOS
 		// holding a folder it hasn't let magpie into): its row says why
 		// and what to do, whichever part of magpie would run it
@@ -446,25 +439,22 @@ func pluginsState(ctx context.Context, w Windows) pluginsJSON {
 	return s
 }
 
-// servesBeside is what a plugin's "Serves" chip names besides the
-// built-ins moved onto it: the providers it registers, each once, but for
-// the moved ones (a moved built-in's id is the plugin's provider id, and
-// the page names it as the built-in). Nothing when none is moved and it
-// registers fewer than two: a lone provider is what the row's title
-// already says (#3902).
-func servesBeside(moved []string, ps []plugin.Provider) []string {
+// servesBeside is what a plugin's "Serves" chip names: the providers it
+// registers, each once. Nothing when it registers fewer than two: a lone
+// provider is what the row's title already says (#3902).
+func servesBeside(ps []plugin.Provider) []string {
 	var out []string
 	for _, p := range ps {
 		n := strings.TrimSpace(p.Name)
 		if n == "" {
 			n = p.ID
 		}
-		if slices.Contains(moved, p.ID) || slices.ContainsFunc(out, func(o string) bool { return strings.EqualFold(o, n) }) {
+		if slices.ContainsFunc(out, func(o string) bool { return strings.EqualFold(o, n) }) {
 			continue
 		}
 		out = append(out, n)
 	}
-	if len(moved) == 0 && len(out) < 2 {
+	if len(out) < 2 {
 		return nil
 	}
 	return out

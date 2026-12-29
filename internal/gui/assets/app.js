@@ -2489,7 +2489,6 @@ function renderProviders(quiet) {
     const name = el("div", "name", p.name);
     if (p.sponsored) name.append(el("span", "badge", t("sponsored")));
     if (p.off) name.append(el("span", "badge off", t("Switched off")));
-    if (p.move && p.move.state !== "plugin") name.append(deprecatedBadge());
     // its vendor may suspend the account (riskmark.js, MichaelRyanWX on X)
     window.riskMark?.(name, !p.keptTo && p.account?.agent);
     if (p.proxyGone) name.append(Object.assign(el("span", "badge off", t("Proxy missing: {name}", { name: p.proxyGone })), { title: t("This provider's proxy isn't on this computer, so its requests fail until another is picked") }));
@@ -2778,70 +2777,28 @@ function renderFileError() {
   box.append(r);
 }
 
-// DEPRECATED_WHY: why a built-in subscription a community plugin can run
-// is deprecated, said wherever it is marked so.
-const DEPRECATED_WHY = "Some subscriptions are reached in ways their vendors' terms may not allow. So that magpie itself isn't banned over them, subscription providers are being decoupled from magpie and run by community plugins instead.";
-// deprecatedSub: a built-in subscription with a plugin, not moved onto it
-const deprecatedSub = (agent) => providers?.movable?.includes(agent) && !movedSub(agent);
-// unusedSub: a deprecated built-in, or one whose plugin magpie gives
-// nobody new (noNew: Antigravity), with no account in magpie, which the
-// add sheet leaves to the Plugins page
-const unusedSub = (agent) => (deprecatedSub(agent) || providers?.noNew?.includes(agent)) && !providers?.providers?.some((p) => p.account?.agent === agent);
-// replacedSub: a deprecated built-in whose plugin is installed and serves
-// it, under the plugin's own id (the built-in's with "-plugin") until moved;
-// its accounts, if any, still work, and its plugin's Move brings them over
-const replacedSub = (agent) => deprecatedSub(agent) && providers?.plugins?.some((x) => x.pid === agent);
-function deprecatedBadge() {
-  const b = el("span", "badge deprecated", t("Deprecated"));
-  b.title = t(DEPRECATED_WHY);
-  return b;
-}
+// unusedSub: a subscription magpie gives to nobody new (noNew:
+// Antigravity), with no account in magpie, which the add sheet leaves to
+// the Plugins page
+const unusedSub = (agent) => providers?.noNew?.includes(agent) && !providers?.providers?.some((p) => p.account?.agent === agent);
 
-// renderMovable: over the list, the signed-in built-in subscriptions that
-// are deprecated, why, and the way to their plugins: for one, its editor
-// at its Runs on; for several, the Plugins tab, where each has its own Move
-// (opening the first one's editor read as if the notice were about it
-// alone). Hidden, it stays hidden until another one is signed in.
+// renderMovable: over the list, the lines about withdrawn plugins still
+// on and the Claude accounts' way out in a region Anthropic doesn't list
+// (egress.js), each imported when there are any.
 function renderMovable() {
   const box = $("#movable");
   if (!box) return;
   box.replaceChildren();
-  const ps = providers.providers.filter((p) => p.move && p.move.state !== "plugin" && p.account);
-  let hid = "";
-  try { hid = localStorage.getItem("magpie.deprecatedHidden") || ""; } catch {}
-  const ids = ps.map((p) => p.id).join(",");
-  const unmoved = providers.unmoved || [], wd = providers.withdrawn || [];
-  // the line moving Antigravity's accounts to agy is in agymove.js,
-  // imported when there are any (@tongzhenbao on X); while it is drawn it
-  // says what the withdrawn plugin's line would, with the Move itself
-  const agy = providers.agyMove?.length && (window.agyMoveLine ? agyMoveLine() : void import("./agymove.js").then(renderMovable, () => {}));
+  const wd = providers.withdrawn || [];
   // the Claude accounts' way out in a region Anthropic doesn't list
-  // (egress.js, @alterxyz4 on X), and retired built-ins whose accounts
-  // haven't moved (unmoved.js): each imported when there are any
+  // (egress.js, @alterxyz4 on X)
   const eg = providers.providers.some((p) => p.egress?.state === "unsupported") && (window.egressLine ? egressLine() : void import("./egress.js").then(renderMovable, () => {}));
-  box.hidden = (!ps.length || hid === ids) && !unmoved.length && !wd.length && !agy && !eg;
-  for (const p of unmoved) window.unmovedLine ? box.append(unmovedLine(p)) : import("./unmoved.js").then(renderMovable, () => {});
+  box.hidden = !wd.length && !eg;
   if (eg) box.append(eg);
-  if (agy) box.append(agy);
   // a plugin magpie gives nobody new (plugin.WithdrawnOf), on: it still
   // works, and its user is told the risk and what to do (withdrawnLine,
-  // in agymove.js, imported when there is one)
-  for (const w of wd) if (!agy || w.id !== "antigravity") window.withdrawnLine ? box.append(withdrawnLine(w)) : import("./agymove.js").then(renderMovable, () => {});
-  if (!ps.length || hid === ids) return;
-  const names = ps.map((p) => p.name).join(t(", "));
-  // one quiet line over the list, as calm as its rows: an amber dot, what
-  // happened and why, and the two answers on the right (the owner: 这个太丑了 —
-  // it was a tinted box with a tile, a badge, three lines and a purple button)
-  const hide = el("button", "text", t("Not now"));
-  hide.title = t("Hide this until another deprecated subscription is signed in");
-  hide.onclick = () => { try { localStorage.setItem("magpie.deprecatedHidden", ids); } catch {} renderMovable(); };
-  const review = el("button", "text action", ps.length > 1 ? t("Review in Plugins") : t("Review the move"));
-  // the editor opens over the list: the page itself doesn't move
-  review.onclick = () => {
-    if (ps.length > 1) { openPlugins(); return; }
-    reEdit(ps[0].id);
-  };
-  box.append(depLine("", ps.length > 1 ? t("These built-in subscriptions are deprecated: {names}", { names }) : t("{name}'s built-in subscription is deprecated", { name: names }), [t(DEPRECATED_WHY), t("Moving keeps your accounts, models and agents as they are.")].join(locale === "zh" ? "" : " "), hide, review));
+  // in withdrawn.js, imported when there is one)
+  for (const w of wd) window.withdrawnLine ? box.append(withdrawnLine(w)) : import("./withdrawn.js").then(renderMovable, () => {});
 }
 
 // depLine: one quiet line over the Providers list: an amber dot, what
@@ -3382,12 +3339,15 @@ function renderAdd() {
       return grid;
     };
     let any = false;
-    // one moved onto its plugin stays where it was, signing in through it;
-    // a deprecated one whose plugin is installed is that plugin's row alone
-    // (ARNO on Discord: Qoder CN twice), and one with no account isn't
+    // a retired built-in is offered only when its plugin is installed or
+    // the user still has its accounts; one whose plugin is installed is
+    // that plugin's row alone (ARNO on Discord: Qoder CN twice)
     const named = (x) => !f || x.name.toLowerCase().includes(f) || x.agent.includes(f) || "subscription".includes(f);
-    const subs = SUBS.filter((x) => !(replacedSub(x.agent) || unusedSub(x.agent)) || signing?.agent === x.agent).map((x) => subOf(x.agent)).filter(named);
-    const inPlugins = f && SUBS.some((x) => unusedSub(x.agent) && signing?.agent !== x.agent && named(subOf(x.agent)));
+    const hasPlugin = (agent) => pluginSubs().some((x) => x.agent === agent);
+    const hasAccount = (agent) => providers?.providers?.some((p) => p.account?.agent === agent);
+    const notOffered = (agent) => !hasAccount(agent) && (providers?.noNew?.includes(agent) || RETIRED.has(agent));
+    const subs = SUBS.filter((x) => ((!notOffered(x.agent) || hasPlugin(x.agent)) && !unusedSub(x.agent)) || signing?.agent === x.agent).map((x) => subOf(x.agent)).filter(named);
+    const inPlugins = f && SUBS.some((x) => notOffered(x.agent) && !hasPlugin(x.agent) && signing?.agent !== x.agent && named(subOf(x.agent)));
     if (subs.length || inPlugins) {
       any = true;
       const grid = section("Subscriptions", "sign in, no key");
@@ -3396,7 +3356,7 @@ function renderAdd() {
       const w = subs.find((x) => signing?.agent === x.agent);
       if (w) tiles.append(renderSigning(w));
     }
-    const plugged = pluginSubs().filter((x) => !(movedSub(x.agent) && SUBS.some((y) => y.agent === x.agent))).filter((x) => !f || x.name.toLowerCase().includes(f) || x.agent.includes(f) || "plugin".includes(f));
+    const plugged = pluginSubs().filter((x) => !SUBS.some((y) => y.agent === x.agent)).filter((x) => !f || x.name.toLowerCase().includes(f) || x.agent.includes(f) || "plugin".includes(f));
     if (plugged.length) {
       any = true;
       const grid = section("From plugins", "signed in by an OpenCode plugin or a pi package");
@@ -3574,11 +3534,6 @@ function subTile(x) {
   const b = pickRow(x.icon, shortName(x.name), signing?.agent === x.agent ? " on" : "");
   b.title = t("{name} subscription", { name: x.name }) + " · " + x.plans;
   if (x.hint) b.title += "\n" + t(x.hint);
-  // deprecated: badged (one with no account isn't offered here)
-  if (!x.plugin && deprecatedSub(x.agent) && n) {
-    b.querySelector(".nm").append(deprecatedBadge());
-    b.title += "\n" + t("Deprecated") + " · " + t(DEPRECATED_WHY);
-  }
   window.riskMark?.(b.querySelector(".nm"), x.agent);
   if (n) {
     markAdded(b, x.single ? 1 : n);
@@ -5796,7 +5751,6 @@ function drawEditor(p, presetID) {
       ed.append(...field(t(sub.plugin?.keys ? "Keys" : "Accounts"), renderAccounts(a, p), (p.switchOnly && (p.routing || sub.own || sub.plugin) ? t("magpie only switches {agent}'s own sign-in between these accounts; no requests go through magpie.", { agent: a.agentName || p.name }) : p.routing ? t("Tick every account to use; Routing says how requests spread over them.") + (sub.own ? " " + t("Only requests through magpie use them; {agent} itself stays signed in as it is.", { agent: a.agentName || p.name }) : "") : sub.single ? t("{agent} keeps one account; the gateway runs it for every request. Signing in to another replaces it.", { agent: a.agentName }) : sub.plugin ? t("The gateway tries the ticked accounts that list the model first, in order, and moves on to the next when one is out of quota or fails.") + ownSays : sub.own ? t("The gateway uses the first. Tick more and it moves on to the next when the one before it is out of quota.") + ownSays : a.agent === "claude" ? t("{agent} signs in to the first. Tick more and magpie moves on to the next when the one before it is out of quota.", { agent: a.agentName }) : t("{agent} signs in to the first. Tick more and magpie moves on to the next when the one before it is out of quota. Sessions already running keep theirs until restarted.", { agent: a.agentName })) + (a.agent === "claude" && p.signInMoves?.byMagpie ? " " + t("A session begun on another account may ask: Copy to … goes on in a copy; switch back to resume it.") : "") + (p.switchOnly ? "" : alone)));
       ed.append(...pluginOptionsField(sub, true));
       if ((a.logins || []).filter((l) => l.active || l.on).length > 1) advIn.append(...routingAdvanced(p));
-      if (p.move) ed.append(...renderMove(p));
     } else {
       const acct = el("div", "acct");
       acct.append(icon(a.agentIcon), shownEl("span", "n", shownOf(p, a.user)), hideAccounts.eye(a.user, p.id), planChip(accountPlan(a)));
@@ -8403,13 +8357,16 @@ const SUBS = [
   // accounts can also come from another tool's export (Antigravity Cockpit, Antigravity Manager, CLIProxyAPI)
   { agent: "antigravity", name: "Antigravity", icon: "antigravity-color", plans: "Google AI Pro · Ultra · free", own: true, risk: true, importable: true },
 ];
+// RETIRED are the built-in subscriptions whose code is gone: their plugins
+// serve them (provider.BuiltinRetired).
+const RETIRED = new Set(["zed", "kiro", "cursor", "qoder", "qoder-cn", "workbuddy", "workbuddy-ai", "mimo-app", "zcode", "factory", "grok", "devin", "commandcode-plan", "antigravity"]);
 const subOf = (agent) => {
   const own = SUBS.find((x) => x.agent === agent);
   const pl = pluginSubs().find((x) => x.agent === agent);
-  if (own && pl && movedSub(agent)) {
+  if (own && pl && RETIRED.has(agent)) {
     const { name, icon, plans, risk, hint, sites, importable } = own;
-    // a moved Factory's imported API keys go to its plugin (factory_key.go)
-    return { ...pl, name, icon, plans, risk, hint, sites, importable: importable || pl.importable, moved: true };
+    // a retired built-in's plugin keeps the name, icon and risk warnings
+    return { ...pl, name, icon, plans, risk, hint, sites, importable: importable || pl.importable };
   }
   return own || pl;
 };
@@ -8417,17 +8374,6 @@ const subOf = (agent) => {
 // page can be open before the providers are read (providers is null then)
 const subNames = (ids) => ids.map((id) => SUBS.find((x) => x.agent === id)?.name
   || providers?.plugins?.find((x) => x.id === id)?.name || id).join(", ");
-const movedSub = (agent) => providers?.onPlugins?.includes(agent);
-
-// pluginMethod: a moved built-in's one-click way, its first or its site's;
-// none for a plugin's own provider, which asks.
-function pluginMethod(sub, site) {
-  if (!sub.moved) return undefined;
-  const s = (sub.sites || []).find(([id]) => id === site);
-  const word = s && (s[3] || s[1]);
-  const at = word ? sub.plugin.methods.findIndex((m) => (m.label || "").includes(word)) : -1;
-  return at < 0 ? 0 : at;
-}
 
 // pluginSubs: the providers OpenCode plugins sign in to (Settings →
 // Plugins), as subscriptions like the built-in ones. The plugin, not
@@ -8489,7 +8435,7 @@ async function startSignIn(agent, risky, site, o = {}) {
   if (subOf(agent)?.sites && !site) {
     return signAsk({ agent, state: "site", forUser: o.user, picked: o.proxy });
   }
-  if (subOf(agent)?.plugin) return startPluginSignIn(subOf(agent), pluginMethod(subOf(agent), site), {}, o);
+  if (subOf(agent)?.plugin) return startPluginSignIn(subOf(agent), undefined, {}, o);
   // linkAsked: this one kept to its link by the reader, not by Settings
   const keep = { site, forUser: o.user, picked: o.proxy, linkAsked: !!o.linkOnly };
   signing = { agent, ...keep, proxy: o.proxy ?? signInProxyOf(agent, o.user), state: "starting" };
@@ -8713,15 +8659,6 @@ function renderPluginAsk(sub) {
       if (hint) b.title = hint;
       b.onclick = () => pluginAnswer(sub, o.value);
       ch.append(b);
-    }
-    if (sub.moved && sub.plugin.methods.length > 1 && !Object.keys(flow.inputs || {}).length) {
-      const acts = tt.appendChild(el("span", "acts"));
-      const other = el("button", "link other-ways", t("Other ways to sign in…"));
-      other.onclick = () => {
-        signing = { agent: sub.agent, state: "method", forUser: flow.forUser, picked: flow.picked };
-        renderProviders();
-      };
-      acts.append(other);
     }
     return box;
   }
@@ -9052,7 +8989,7 @@ function renderSigning(sub) {
   const acts = () => tt.querySelector(".acts") || tt.appendChild(el("span", "acts"));
   const keyWay = sub.plugin && signing.method != null && !signing.pasteCode && !signing.pasteKey && signing.state === "waiting"
     ? (sub.plugin.methods || []).findIndex((m) => m.type === "api") : -1;
-  if (keyWay >= 0 && keyWay !== signing.method && !(sub.moved && sub.importable)) {
+  if (keyWay >= 0 && keyWay !== signing.method) {
     const k = el("button", "link", t("Use an API key instead"));
     k.title = t("If the page can't reach magpie (it runs on a server or in Docker)");
     k.onclick = () => {
@@ -9060,20 +8997,6 @@ function renderSigning(sub) {
       startPluginSignIn(sub, keyWay);
     };
     acts().append(k);
-  }
-  // a moved subscription goes straight to its plugin's usual way (#777:
-  // one click, as the built-in did); ways other than that one and the key
-  // above (ZCode's app's own sign-in) are a link away
-  const others = sub.plugin && sub.moved && signing.state === "waiting"
-    ? (sub.plugin.methods || []).filter((_, i) => i !== signing.method && i !== keyWay).length : 0;
-  if (others) {
-    const other = el("button", "link other-ways", t("Other ways to sign in…"));
-    other.onclick = () => {
-      stopSignIn();
-      signing = { agent: sub.agent, state: "method" };
-      renderProviders();
-    };
-    acts().append(other);
   }
   if (sub.agent === "codex" && !sub.plugin && signing.state === "waiting")
     acts().append(codexWay(sub, signing.site === "device", { user: signing.forUser, proxy: signing.picked }));
@@ -11190,85 +11113,6 @@ function respellURL(u, api) {
   if (api === "decide") u = u.replace(/\/systemone$/, "");
   if (api === "gemini") return /^https?:\/\/[^/]+\/v1$/.test(u) ? u + "beta" : /^https?:\/\/[^/]+$/.test(u) ? u + "/v1beta" : u;
   return /\/v\d+[a-z]*$/.test(u) || !/^https?:\/\/[^/]+$/.test(u) ? u : u + "/v1";
-}
-
-// renderMove: a built-in subscription a community plugin can run — which
-// of the two runs it, and the way to the other. Accounts, models and the
-// agents on them stay as they are either way.
-// moveWhy is why a move failed, in the reader's language: m is the move
-// as the page has it, {why, error}.
-function moveWhy(m, p) {
-  const a = m.why?.args || {};
-  switch (m.why?.code) {
-    case "offline": return t("magpie couldn't reach npm to install the plugin. Check the network or proxy, then try again.");
-    case "install": return t("npm couldn't install the plugin: {line}", { line: a.line });
-    case "lapsed": return t("every {name} account needs signing in again. Sign one in above, then move.", { name: p.name });
-    case "unserved": return a.user
-      ? t("the plugin doesn't serve {models} for {user}, though the built-in does. Untick them under Models, or keep the built-in.", { models: a.models, user: shownText(p, a.user) })
-      : t("the plugin doesn't serve {models}. Untick them under Models, or keep the built-in.", { models: a.models });
-    case "account": return t("{user} doesn't work through the plugin: {error}", { user: shownText(p, a.user), error: a.error });
-  }
-  return m.error || "";
-}
-
-// renderMove: the move onto the plugin; moveSaid keeps its state through a redraw
-const moveSaid = {}; // provider id → { busy } or { why }
-function renderMove(p) {
-  const m = p.move;
-  const box = el("div", "stack move");
-  const onPlugin = m.state === "plugin";
-  const said = el("div", "", onPlugin
-    ? t("The community {name} plugin, with the accounts you had here.", { name: p.name })
-    : t("magpie's built-in · or the community {name} plugin, with the same accounts", { name: p.name }));
-  said.title = m.package; // the npm package: for the curious, not the sentence
-  const why = el("div", "move-why");
-  why.setAttribute("role", "alert");
-  const say = (text) => { why.textContent = text; why.hidden = !text; };
-  // a failure said stands only while the move's state is the one it failed
-  // from: once a move lands another way (the hourly hand-over), it's gone
-  if (moveSaid[p.id]?.why && moveSaid[p.id].state !== m.state) delete moveSaid[p.id];
-  const going = moveSaid[p.id];
-  const failed = going?.why || m.state === "failed" && (m.why || m.error) && t("It stays built-in: {error}", { error: moveWhy(m, p) });
-  say(failed || "");
-  const idle = () => failed ? t("Try again") : t("Move to the plugin");
-  // a button, not a line of text: it changes what runs the subscription
-  const b = el("button", "text action", going?.busy || idle());
-  b.disabled = b.classList.toggle("busy", !!going?.busy);
-  b.onclick = async () => {
-    b.classList.add("busy");
-    b.disabled = true;
-    say("");
-    b.textContent = t("Installing the plugin and checking each account…");
-    moveSaid[p.id] = { busy: b.textContent };
-    try {
-      // the models as the editor shows them picked, when changed and not
-      // saved: the reason a move fails says to untick one there (noting_ever)
-      const picks = draft && editing === p.id ? chosenIds() : null;
-      const was = pickedOf(p);
-      const changed = picks && (picks.length !== was.length || picks.some((id) => !was.includes(id)));
-      providers = await api("provider/move", changed ? { id: p.id, models: picks } : { id: p.id });
-      delete moveSaid[p.id];
-      draft = null; // the provider changed under it
-      renderProviders(); // the editor stays open, turned over, where it was
-      await import("./unmoved.js"); // movedSay
-      await movedSay(p);
-    } catch (e) {
-      moveSaid[p.id] = { state: m.state, why: t("It stays built-in: {error}", { error: moveWhy({ why: e.why, error: e.message }, p) }) };
-      if (!box.isConnected) return renderProviders();
-      say(moveSaid[p.id].why);
-      b.classList.remove("busy");
-      b.disabled = false;
-      b.textContent = t("Try again");
-    }
-  };
-  box.append(said);
-  if (!onPlugin) {
-    const note = el("div", "dep-note");
-    note.append(el("span", "badge deprecated", t("Deprecated")), el("span", "", t(DEPRECATED_WHY)));
-    box.append(note);
-  }
-  if (!onPlugin) box.append(b, why);
-  return field(t("Runs on"), box, onPlugin ? t("magpie's built-in is retired, so this subscription stays on its plugin.") : t("If an account doesn't work through the plugin, nothing changes."));
 }
 
 async function providerAction(action, body, okMsg, base = "provider/") {

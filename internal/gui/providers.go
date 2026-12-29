@@ -983,12 +983,6 @@ type providersJSON struct {
 	CodexProjects bool `json:"codexProjects,omitempty"`
 	// Plugins are the providers the plugins sign in to, for the add sheet
 	Plugins []pluginSubJSON `json:"plugins"`
-	// OnPlugins are the built-in subscriptions moved onto their plugins,
-	// which the add sheet offers as the plugin's alone
-	OnPlugins []string `json:"onPlugins,omitempty"`
-	// Movable are the built-in subscriptions a community plugin can run,
-	// deprecated in magpie itself: the add sheet marks them so
-	Movable []string `json:"movable,omitempty"`
 	// ProviderGroups are the user's own groups of this list (#7230,
 	// provgroups.go), for the page to draw it in them; nothing else here
 	// follows them
@@ -1675,8 +1669,7 @@ func providersState() providersJSON {
 	// which is told so and asks again, never waited for (#541)
 	provider.FetchNewBehind(8 * time.Second)
 	s := providersJSON{Providers: []providerJSON{}, Presets: []presetJSON{}, Excluded: []excludedJSON{}}
-	s.OnPlugins = provider.OnPlugins()
-	s.Movable = provider.MovableIDs()
+	s.NoNew = plugin.WithdrawnIDs()
 	s.Withdrawn = withdrawnLines()
 	if err := provider.FileError(); err != nil {
 		s.FileError = err.Error()
@@ -4327,28 +4320,20 @@ func fetchedCount(p provider.Provider, ids int) int {
 	return ids
 }
 
-// withdrawnJSON is a withdrawn plugin the page names. Beside is set when
-// the plugin to use instead is on and signed in with every account the
-// withdrawn one has: nothing is left to move, so the page offers to turn
-// the withdrawn one off rather than to use what is in use already (a
-// user signed in to agy-cli was still told to use it).
+// withdrawnJSON is a withdrawn plugin the page names.
 type withdrawnJSON struct {
 	plugin.Withdrawal
-	Beside bool `json:"beside,omitempty"`
 }
 
 // withdrawnLines are the withdrawn plugins still on. One turned off
 // sends nothing anywhere, so it gets no line.
 func withdrawnLines() []withdrawnJSON {
-	list := plugin.Load().Plugins
 	var out []withdrawnJSON
 	for _, w := range plugin.WithdrawnKept() {
 		if w.Off {
 			continue
 		}
-		// the plugin to use instead (w.Package), on
-		insteadOn := slices.ContainsFunc(list, func(e plugin.Entry) bool { return !e.Off && plugin.PackageName(e.Spec) == w.Package })
-		out = append(out, withdrawnJSON{Withdrawal: w, Beside: insteadOn && w.ID == "antigravity" && provider.AgyHasEvery()})
+		out = append(out, withdrawnJSON{Withdrawal: w})
 	}
 	return out
 }

@@ -38,6 +38,16 @@ func WithdrawnOf(name string) (Withdrawal, bool) {
 	return w, ok
 }
 
+// WithdrawnIDs are the ids of the providers the withdrawn packages serve.
+func WithdrawnIDs() []string {
+	out := make([]string, 0, len(withdrawn))
+	for _, w := range withdrawn {
+		out = append(out, w.ID)
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
 // WithdrawnKept are the withdrawn packages this magpie still has listed,
 // on or off: their users, who are told the risk.
 func WithdrawnKept() []Withdrawal {

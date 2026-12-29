@@ -89,11 +89,11 @@ window.claudeTokenSheet = function () {
   return box;
 };
 
-// siteChoices: the sites a subscription's sign-in offers: a moved one's
+// siteChoices: the sites a subscription's sign-in offers: a plugin's
 // those its plugin has a way for (an older plugin has no Z.ai China), the
 // built-in's those it signs in to itself
 function siteChoices(sub) {
-  if (!sub.plugin || !sub.moved) return (sub.sites || []).filter(([id]) => id !== "zai_cn");
+  if (!sub.plugin) return (sub.sites || []).filter(([id]) => id !== "zai_cn");
   return (sub.sites || []).filter(([, label, , word]) => sub.plugin.methods.some((m) => (m.label || "").includes(word || label)));
 }
 
@@ -151,8 +151,8 @@ window.siteSheet = function (sub) {
   box.append(sites);
   // a plugin's other ways, after the sites: ZCode's app's own sign-in
   // (Jinyu: use the account ZCode is signed in to), its API key
-  if (sub.plugin && sub.moved) {
-    const labels = sub.sites.map(([, label, , word]) => word || label);
+  if (sub.plugin) {
+    const labels = (sub.sites || []).map(([, label, , word]) => word || label);
     const ways = el("div", "ways");
     sub.plugin.methods.forEach((m, i) => {
       if (labels.some((l) => (m.label || "").includes(l))) return;
