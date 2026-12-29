@@ -199,9 +199,9 @@ func TestPluginCheckinTakesOverTheVendors(t *testing.T) {
 	if _, err := plugin.Providers(ctx); err != nil {
 		t.Fatal(err)
 	}
-	// a plugin without auth.checkin: magpie claims Qoder's credits itself
-	if n := len(qoderCheckinAccounts()); n != 1 || HasPluginCheckin() {
-		t.Fatalf("without the hook: %d Qoder accounts, plugins that check in %v", n, HasPluginCheckin())
+	// a plugin without auth.checkin: magpie doesn't list it as checking in
+	if HasPluginCheckin() {
+		t.Fatalf("without the hook: plugins that check in %v", HasPluginCheckin())
 	}
 	// with it, the plugin does, and magpie's own lists none
 	t.Setenv("FAKE_CHECKIN", filepath.Join(t.TempDir(), "presses"))
@@ -209,8 +209,8 @@ func TestPluginCheckinTakesOverTheVendors(t *testing.T) {
 	if _, err := plugin.Providers(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if n := len(qoderCheckinAccounts()); n != 0 || !HasPluginCheckin() {
-		t.Fatalf("with the hook: %d Qoder accounts, plugins that check in %v", n, HasPluginCheckin())
+	if !HasPluginCheckin() {
+		t.Fatalf("with the hook: plugins that check in %v", HasPluginCheckin())
 	}
 	for _, c := range []struct {
 		s    settings.Settings

@@ -1,110 +1,12 @@
 package provider
 
-// PLUGIN-SERVED (see AGENTS.md): Factory ("factory") is a retired built-in
-// subscription, served by its plugin alone,
-// @magpie-community/opencode-factory-auth (provider.BuiltinRetired). Its
-// sign-in, models, requests and usage are the plugin's. What is left here:
-// reading the accounts signed in to the built-in, for the move onto the
-// plugin (migrate_factory.go); whoami, which names an API key's account
-// before the plugin keeps it (factory_key.go); droid's model table, whose
-// wire per model (factoryAPIs) and pools (factoryCore) the provider named
-// "factory", the plugin's, still answers by; and the API's host, which a
-// moved provider shows. A fix belongs in the plugin
-// (github.com/magpie-community/plugins, packages/factory), with the
-// mover's min raised in internal/provider/migrate_factory.go.
+// Droid's model table, whose wire per model (factoryAPIs) and pools
+// (factoryCore) the provider named "factory", the plugin's, still answers
+// by, and the API's host, which a moved provider shows.
 
-import (
-	"encoding/json"
-	"net/http"
-	"sync"
-	"time"
-)
+// Where Factory's API is; a var so tests can point it elsewhere.
+var factoryAPI = "https://api.factory.ai"
 
-// Where Factory and its WorkOS sign-in are; vars so tests can point them
-// elsewhere.
-var (
-	factoryAPI   = "https://api.factory.ai"
-	factoryAPIEU = "https://api.eu.factory.ai"
-)
-
-var (
-	factoryClient = &http.Client{Timeout: 30 * time.Second}
-	// factoryMu holds the accounts still while the mover reads them
-	factoryMu sync.Mutex
-)
-
-// factoryCreds is what magpie keeps of a Factory account.
-type factoryCreds struct {
-	Access    string `json:"accessToken"`
-	Refresh   string `json:"refreshToken"`
-	ExpiresAt int64  `json:"expiresAt"` // unix ms, from the token's exp
-	// Org is the WorkOS organization (org_…) the token was put in, kept
-	// for the record: it is never sent to Factory's API.
-	Org string `json:"orgId,omitempty"`
-	// Active is droid's active_organization_id: Factory's own id for the
-	// org, as /api/cli/whoami answers it, sent as X-Factory-Org-Id. droid
-	// asks whoami as soon as it holds a token and keeps its orgId, so its
-	// requests carry it; an account with none asks before it sends.
-	Active string `json:"activeOrganizationId,omitempty"`
-	Email  string `json:"email,omitempty"`
-	UserID string `json:"userId,omitempty"`
-	Region string `json:"region,omitempty"` // "eu" for an org served from Factory's EU region
-	// Prem is whoami's premBaseHostV2: an org Factory serves from a host
-	// of its own, where droid sends its model requests instead.
-	Prem string `json:"premBaseHost,omitempty"`
-	// Key: Access is a Factory API key (fk-…), as droid takes from
-	// FACTORY_API_KEY: sent as it is, never renewed, with no active org
-	// (droid's comes from a sign-in) — see factory_key.go.
-	Key bool `json:"apiKey,omitempty"`
-}
-
-type factoryLogin struct {
-	Login
-	creds factoryCreds
-}
-
-func factorySaved(l savedLogin) (factoryCreds, bool) {
-	var c factoryCreds
-	if json.Unmarshal(l.Auth, &c) != nil || c.Access == "" {
-		return factoryCreds{}, false
-	}
-	return c, true
-}
-
-// factoryLogins is every Factory account signed in, the first in use first.
-func factoryLogins() []factoryLogin {
-	var out []factoryLogin
-	for _, l := range sideLogins("factory", "", func(l savedLogin) bool {
-		_, ok := factorySaved(l)
-		return ok
-	}) {
-		c, _ := factorySaved(l.saved)
-		a := factoryLogin{Login: l.Login, creds: c}
-		a.Lapsed = l.saved.Lapsed
-		out = append(out, a)
-	}
-	return out
-}
-
-// factoryStatus is an answer Factory or WorkOS gave with an error status.
-type factoryStatus struct {
-	Code int
-	Msg  string
-}
-
-// factoryWho is what /api/cli/whoami tells of an account.
-type factoryWho struct {
-	UserID string `json:"userId"`
-	OrgID  string `json:"orgId"`
-	Email  string `json:"email"`
-	Region string `json:"region"`
-	Prem   string `json:"premBaseHostV2"`
-}
-
-// ---- models ---------------------------------------------------------------
-
-// factoryModel is one of the models Factory serves a subscription, as
-// droid's registry lists it.
 type factoryModel struct {
 	id, name string
 	api      Protocol // the wire droid sends it on
@@ -194,5 +96,3 @@ func factoryAPIs(model string) []Protocol {
 	}
 	return []Protocol{Chat, Responses, Anthropic}
 }
-
-// ---- the provider ---------------------------------------------------------

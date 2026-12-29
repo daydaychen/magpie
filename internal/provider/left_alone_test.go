@@ -22,19 +22,18 @@ import (
 // stale, as minutes passing leave them.
 func TestLeftAloneRunsNoCLI(t *testing.T) {
 	shellFakes(t)
-	findDevin := DevinExecutable
 	home := claudeHome(t)
 	claudeSignIn(t, home, time.Now().Add(24*time.Hour))
 	writeFile(t, filepath.Join(home, ".claude.json"), map[string]any{"oauthAccount": map[string]any{"emailAddress": "me@example.com"}})
 
 	bin, log := t.TempDir(), filepath.Join(t.TempDir(), "runs")
-	for _, name := range []string{"claude", "devin"} {
+	for _, name := range []string{"claude"} {
 		testenv.Program(t, filepath.Join(bin, name), "#!/bin/sh\necho \""+name+" $*\" >> "+log+"\n"+
 			"echo '{\"loggedIn\":true,\"email\":\"me@example.com\",\"subscriptionType\":\"max\"}'\n")
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+"/usr/bin"+string(os.PathListSeparator)+"/bin")
 	// the real lookups, which find them on PATH
-	claudeExecutable, DevinExecutable = claudecode.Find, findDevin
+	claudeExecutable = claudecode.Find
 	forgetClaudeStatus()
 	t.Cleanup(forgetClaudeStatus)
 
@@ -48,13 +47,6 @@ func TestLeftAloneRunsNoCLI(t *testing.T) {
 			claudeStatusAt = time.Now().Add(-time.Hour)
 		}
 		claudeStatusMu.Unlock()
-		for _, c := range []*cliIdentity{cursorStatus, devinStatus} {
-			c.Lock()
-			if !c.at.IsZero() {
-				c.at = time.Now().Add(-time.Hour)
-			}
-			c.Unlock()
-		}
 		loginsMu.Lock()
 		loginsSeenAt.Store(0)
 		loginsMu.Unlock()
@@ -67,7 +59,7 @@ func TestLeftAloneRunsNoCLI(t *testing.T) {
 			All()
 			Hidden()
 			fetchSubscriptionUsage(ctx)
-			for _, agent := range []string{"claude", "devin"} {
+			for _, agent := range []string{"claude"} {
 				LoginUsage(ctx, agent)
 			}
 			RenewLogins(ctx, 0)
@@ -78,7 +70,7 @@ func TestLeftAloneRunsNoCLI(t *testing.T) {
 
 	save := func(off, hidden bool) {
 		writeFile(t, Path(), map[string]any{"providers": []map[string]any{
-			{"id": "claude", "off": off}, {"id": "devin", "hidden": hidden},
+			{"id": "claude", "off": off},
 		}})
 	}
 	save(true, true)
@@ -91,23 +83,13 @@ func TestLeftAloneRunsNoCLI(t *testing.T) {
 		t.Fatalf("claude switched off: %+v %v", p, ok)
 	}
 
-	// switched on, the same loop asks them: the fakes are the ones found.
-	// Devin's built-in is retired, so nothing here asks its CLI either way.
+	// switched on, the same loop asks it: the fake is the one found.
 	save(false, false)
 	loop()
 	got := strings.Join(runs(), " ")
 	for _, want := range []string{"claude_auth_status_--json"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("switched on, no %s among %s", want, got)
-		}
-	}
-	// what was asked behind the look has answered before the test ends
-	for _, c := range []*cliIdentity{cursorStatus, devinStatus} {
-		c.Lock()
-		asking, done := c.refreshing, c.done
-		c.Unlock()
-		if asking {
-			<-done
 		}
 	}
 	for {

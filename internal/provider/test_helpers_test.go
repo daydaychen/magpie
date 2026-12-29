@@ -68,7 +68,6 @@ func isolate(t testing.TB) {
 	// nor a read a test before it left running, though it isolated nothing
 	endReadsOut(t, "before the test")
 	oldKeychain, oldBase, oldExe := claudeKeychain, claudeBase, claudeExecutable
-	oldDevin := DevinExecutable
 	// a read this test leaves running ends with it (#3174): registered
 	// first, this runs after every other cleanup, with the test's fakes
 	// let go
@@ -79,8 +78,6 @@ func isolate(t testing.TB) {
 	oldDownload := downloadClaudeCode
 	downloadClaudeCode = func(context.Context) error { return errors.New("no Claude Code download in tests") }
 	t.Cleanup(func() { downloadClaudeCode = oldDownload })
-	// the machine's own devin, if it has one, is no test's
-	DevinExecutable = func() string { return "" }
 	// nor the login shell's Gemini key (agy's, import_agy.go)
 	oldAgyEnv := agyLoginEnv
 	agyLoginEnv = func(string) string { return "" }
@@ -92,7 +89,6 @@ func isolate(t testing.TB) {
 	t.Cleanup(func() { agyKeyringHere = oldAgyKeyring })
 	forgetClaudeCredential()
 	forgetClaudeStatus()
-	devinStatus.forget()
 	// nor Codex's keychain item (#2367): a test's has nothing in it,
 	// whatever the system
 	oldCodexKeychain, oldCodexHere := codexKeychain, codexKeychainHere
@@ -124,14 +120,12 @@ func isolate(t testing.TB) {
 	forgetSIWCTwins()
 	t.Cleanup(func() {
 		claudeKeychain, claudeBase, claudeExecutable = oldKeychain, oldBase, oldExe
-		DevinExecutable = oldDevin
 		codexKeychain, codexKeychainHere = oldCodexKeychain, oldCodexHere
 		keychainHold = oldHold
 		resetCodexKeychain()
 		forgetClaudeCredential()
 		forgetClaudeStatus()
-		devinStatus.forget()
-	})
+		})
 }
 
 func endReadsOut(t testing.TB, when string) {

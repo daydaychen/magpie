@@ -52,8 +52,8 @@ func TestPluginFreeModelCostsNothing(t *testing.T) {
 			{"id": "claude-opus-5-5", "name": "Claude Opus 5.5", "cost": {"input": 5, "output": 25, "cache": {"read": 0.5, "write": 0}}}]`),
 	}})
 	t.Cleanup(func() { plugin.UseCached(nil) })
-	if !Moved("devin") {
-		t.Fatal("devin not moved")
+	if !PluginServes("devin") {
+		t.Fatal("devin's built-in is not retired")
 	}
 
 	if pr, ok := EffectivePrice("devin", "swe-2"); !ok || pr.Input != 0 || pr.Output != 0 || pr.CacheRead != 0 || pr.CacheWrite != 0 {

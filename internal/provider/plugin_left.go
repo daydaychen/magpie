@@ -2,10 +2,12 @@ package provider
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 
 	"github.com/yetone/magpie/internal/plugin"
+	"github.com/yetone/magpie/internal/update"
 )
 
 // A plugin's provider leaves a record in providers.json once the user picks
@@ -127,6 +129,119 @@ func takeBackLeft(spec string) error {
 	}
 	f.PluginLeft = left
 	return store(f)
+}
+
+// addPlugin and addPluginExact install a plugin: a name the user typed,
+// or a spec carried from elsewhere.
+var (
+	addPlugin      = plugin.Add
+	addPluginExact = plugin.AddExact
+)
+
+// errPluginOff is installPlugin's answer for a plugin the user turned off
+// in Plugins, and a heldPlugin its answer for one they hold below the
+// version asked for, run from a folder or pinned: each theirs to change,
+// not magpie's.
+var errPluginOff = errors.New("turned off in Plugins")
+
+// errUpdateWaits is installPlugin's answer, for an update magpie makes by
+// itself (unasked), to a plugin installed below min while the plugins
+// answer requests: installing it restarts every plugin (plugin.UpdateWaits).
+var errUpdateWaits = errors.New("the update waits for the plugins to be quiet")
+
+// unaskedKey marks a context as an update no one asked for, which waits
+// while the plugins are in use.
+type unaskedKey struct{}
+
+func unasked(ctx context.Context) context.Context {
+	return context.WithValue(ctx, unaskedKey{}, true)
+}
+
+type heldPlugin string
+
+func (h heldPlugin) Error() string { return string(h) }
+
+// Hooks the tests stand in for.
+var (
+	installPlugin = func(ctx context.Context, pkg, min string) error {
+		found, older, held := pkg, false, false
+		l, err := plugin.LoadNow()
+		if err != nil {
+			return err
+		}
+		for _, e := range l.Plugins {
+			if plugin.PackageName(e.Spec) != pkg {
+				continue
+			}
+			if e.Off {
+				return fmt.Errorf("%s is %w", pkg, errPluginOff)
+			}
+			v := plugin.Version(e.Spec)
+			if min == "" || !update.Newer(min, v) {
+				return nil
+			}
+			if plugin.IsPath(e.Spec) {
+				return heldPlugin(fmt.Sprintf("%s at %s is %s; it needs %s or newer", pkg, e.Spec, v, min))
+			}
+			if plugin.Pinned(e.Spec) {
+				return heldPlugin(fmt.Sprintf("%s is pinned at %s; it needs %s or newer", pkg, e.Spec, min))
+			}
+			found, older = e.Spec, !plugin.IsGit(e.Spec)
+			held = older && e.AutoUpdate == plugin.AutoUpdateOff
+			if ctx.Value(unaskedKey{}) != nil && plugin.UpdateWaits(pkg, min) {
+				return errUpdateWaits
+			}
+			break
+		}
+		if held {
+			err = raisePlugin(ctx, pkg, min)
+		} else if older {
+			err = upgradePlugin(ctx, pkg)
+		} else {
+			_, err = addPlugin(ctx, found)
+		}
+		if err == nil && min != "" {
+			if v := plugin.Version(pkg); update.Newer(min, v) {
+				return fmt.Errorf("%s %s is installed; it needs %s or newer", pkg, v, min)
+			}
+		}
+		return err
+	}
+	upgradePlugin = plugin.Upgrade
+	raisePlugin   = plugin.InstallVersion
+)
+
+// pluginListed is whether the package is in the plugin list already, an
+// error when the list can't be read.
+func pluginListed(pkg string) (bool, error) {
+	l, err := plugin.LoadNow()
+	if err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(l.Plugins, func(e plugin.Entry) bool { return plugin.PackageName(e.Spec) == pkg }), nil
+}
+
+// RemovePlugin removes the plugin named and sets aside the model picks of
+// its providers it leaves in providers.json (plugin_left.go).
+func RemovePlugin(ctx context.Context, name string) error {
+	spec := installedSpec(name)
+	ids, known := pluginRecordIDs(spec)
+	pkg := plugin.PackageName(spec)
+	if err := plugin.Remove(ctx, name); err != nil {
+		return err
+	}
+	if spec == "" || !known {
+		return nil
+	}
+	if err := setAside(pkg, ids); err != nil {
+		return fmt.Errorf("%s is removed; its model picks were left in providers.json: %w", name, err)
+	}
+	return nil
+}
+
+// SetPluginOff turns the plugin named off, or back on.
+func SetPluginOff(_ context.Context, name string, off bool) error {
+	return plugin.SetOff(name, off)
 }
 
 // AddPlugin installs the plugin spec, as plugin.Add does, and puts back

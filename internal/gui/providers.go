@@ -655,9 +655,6 @@ type providerJSON struct {
 	Sponsored bool               `json:"sponsored"`
 	KeyList   []provider.KeyInfo `json:"keyList"`           // its keys, in the order requests try them
 	Account   *accountJSON       `json:"account,omitempty"` // a signed-in agent, see provider.Account
-	// Move is where a built-in subscription stands with the community
-	// plugin that can run it (provider.Move): set for those that have one
-	Move *moveJSON `json:"move,omitempty"`
 	// ProxyGone names a saved proxy this provider (or one of its accounts)
 	// chooses that isn't on this computer: its requests fail until another
 	// is picked, as a missing proxy never means a direct connection.
@@ -684,16 +681,6 @@ type budgetJSON struct {
 	Reset   time.Time `json:"reset"`
 	Held    bool      `json:"held,omitempty"`
 	Unknown bool      `json:"unknown,omitempty"`
-}
-
-type moveJSON struct {
-	Package string `json:"package"`
-	// State is "" (built-in, never moved), "plugin", "back" or "failed";
-	// a retired built-in's row is its plugin's, "plugin"
-	State string `json:"state"`
-	Error string `json:"error,omitempty"`
-	// Why is a failed move's reason, which the page says in its language
-	Why *provider.MoveWhy `json:"why,omitempty"`
 }
 
 // accessKeyJSON is a provider's account access key as the editor sees
@@ -1010,25 +997,13 @@ type providersJSON struct {
 	// the page draws the providers in none, and that header folded
 	ProviderUngroupedAt     *int `json:"providerUngroupedAt,omitempty"`
 	ProviderUngroupedFolded bool `json:"providerUngroupedFolded,omitempty"`
-	// MovesTo is the plugin each of them goes to, for the add sheet's
-	// offer to install it before signing in
-	MovesTo map[string]string `json:"movesTo,omitempty"`
 	// NoNew are the ones whose plugin magpie gives to nobody new
 	// (plugin.WithdrawnOf): the add sheet offers one only to a user who
 	// still has its accounts
 	NoNew []string `json:"noNew,omitempty"`
-	// Unmoved are the retired built-ins whose accounts haven't moved onto
-	// their plugins yet, served by nothing until they do, with why
-	Unmoved []provider.MoveCandidate `json:"unmoved,omitempty"`
 	// Withdrawn are the plugins this magpie still has on that magpie gives
 	// to nobody new, for the page to say the risk and what to use instead
 	Withdrawn []withdrawnJSON `json:"withdrawn,omitempty"`
-	// AgyMove are the withdrawn Antigravity plugin's accounts (by email)
-	// that Antigravity (local agy CLI) can take as they are, which it
-	// doesn't have yet (provider.MoveToAgy), and AgyMoved what moving
-	// them did, account by account
-	AgyMove  []string                   `json:"agyMove,omitempty"`
-	AgyMoved []provider.ImportedAccount `json:"agyMoved,omitempty"`
 	// AgyPick is what became of a pick of agy's account something running
 	// held back: made around the idle Antigravity app, or kept to be made
 	// once it has finished (provider.SwitchLoginHow)
@@ -1183,17 +1158,6 @@ func providerInfoWith(p provider.Provider, ls provider.Listing) providerJSON {
 		if cs := provider.ClaudeProxies(); len(cs) > 0 {
 			r := egress.Worst(cs)
 			out.Egress = &r
-		}
-	}
-	if provider.BuiltinRetired(p.ID) {
-		// only its plugin's row is listed now: built-in accounts not moved
-		// yet are providersJSON.Unmoved's
-		out.Move = &moveJSON{Package: provider.MovePackage(p.ID), State: provider.MovePlugin}
-	} else if provider.Movable(p.ID) {
-		m, _ := provider.MigrationOf(p.ID)
-		out.Move = &moveJSON{Package: provider.MovePackage(p.ID), State: m.State, Error: m.Err, Why: m.Why}
-		if m.State == provider.MoveMoving {
-			out.Move.State = ""
 		}
 	}
 	if anon := p.AnonymousKey(); anon != "" && p.Account == nil && !p.HasKey(anon) {
@@ -1713,33 +1677,6 @@ func providersState() providersJSON {
 	s := providersJSON{Providers: []providerJSON{}, Presets: []presetJSON{}, Excluded: []excludedJSON{}}
 	s.OnPlugins = provider.OnPlugins()
 	s.Movable = provider.MovableIDs()
-	// a retired built-in whose plugin is installed is the plugin's, moved
-	// or not: the add sheet signs in to it through the plugin alone
-	for _, id := range s.Movable {
-		if _, ok := provider.PluginOf(id); ok && provider.BuiltinRetired(id) && !slices.Contains(s.OnPlugins, id) {
-			s.OnPlugins = append(s.OnPlugins, id)
-		}
-	}
-	for _, id := range s.Movable {
-		if s.MovesTo == nil {
-			s.MovesTo = map[string]string{}
-		}
-		s.MovesTo[id] = provider.MovePackage(id)
-		if _, ok := plugin.WithdrawnOf(s.MovesTo[id]); ok {
-			s.NoNew = append(s.NoNew, id)
-		}
-	}
-	s.AgyMove = provider.AgyMoveUsers()
-	for _, c := range provider.MoveCandidates() {
-		// Antigravity's plugin is retired too: its accounts go to agy-cli,
-		// on AgyMove's line
-		if c.ID == "antigravity" && len(s.AgyMove) > 0 {
-			continue
-		}
-		if provider.BuiltinRetired(c.ID) {
-			s.Unmoved = append(s.Unmoved, c)
-		}
-	}
 	s.Withdrawn = withdrawnLines()
 	if err := provider.FileError(); err != nil {
 		s.FileError = err.Error()
@@ -1842,33 +1779,6 @@ func providersState() providersJSON {
 	// its turn longer than FetchNewBehind waits for it
 	s.Fetching = provider.FetchingNew() || provider.PluginListsComing()
 	return s
-}
-
-// failMove is fail with why the move failed, for the page to say it in
-// its reader's language.
-func failMove(rw http.ResponseWriter, err error) {
-	rw.Header().Set("Content-Type", "application/json")
-	rw.WriteHeader(http.StatusBadRequest)
-	_ = json.NewEncoder(rw).Encode(map[string]any{"error": err.Error(), "why": provider.WhyOf(err)})
-}
-
-// errRetired answers a move back to a built-in subscription, which magpie
-// no longer runs: its plugin does.
-var errRetired = errors.New("magpie's built-in subscriptions are retired: their community plugins run them")
-
-// moveProvider and adoptProvider are provider.Move and Adopt, for tests
-// to stand in for.
-var (
-	moveProvider  = provider.Move
-	adoptProvider = provider.Adopt
-	moveToAgy     = provider.MoveToAgy
-)
-
-// moveContext keeps a move going though the page that asked for it goes
-// (closed, reloaded): stopped halfway, a move leaves accounts in neither
-// place until it is run again.
-func moveContext(r *http.Request) (context.Context, context.CancelFunc) {
-	return context.WithTimeout(context.WithoutCancel(r.Context()), 10*time.Minute)
 }
 
 // sponsorMail is where the Add sheet's "Become a sponsor" writes to, the
@@ -2433,7 +2343,6 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 		if req.AuthHeader != nil {
 			in.AuthHeader = *req.AuthHeader
 		}
-		var agyMoved []provider.ImportedAccount
 		var placed string // the name of the region a saved provider was moved to, its key being that place's
 		switch r.PathValue("action") {
 		case "show":
@@ -2442,49 +2351,6 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 				fail(rw, err)
 				return
 			}
-		case "move":
-			// a built-in subscription's accounts onto its community plugin,
-			// with the models the editor has picked kept first: a failed
-			// move says to untick one the plugin doesn't serve, and the
-			// editor's Try again is pressed with it unticked but not saved
-			// (noting_ever on X: deep-model unticked, and the move failed
-			// on it all the same)
-			if in.Models != nil && !in.NoModels {
-				if err := provider.SetModels(in.ID, in.Models); err != nil {
-					fail(rw, err)
-					return
-				}
-			}
-			ctx, cancel := moveContext(r)
-			defer cancel()
-			if err := moveProvider(ctx, in.ID); err != nil {
-				failMove(rw, err)
-				return
-			}
-		case "adopt":
-			// a built-in subscription not signed in to, onto its plugin
-			// first: the plugin installed, and its sign-in the plugin's
-			ctx, cancel := moveContext(r)
-			defer cancel()
-			if err := adoptProvider(ctx, in.ID); err != nil {
-				failMove(rw, err)
-				return
-			}
-		case "toagy":
-			// the retired Antigravity plugin's accounts onto Antigravity
-			// (local agy CLI), which signs in with the same Google client
-			// (@tongzhenbao on X)
-			ctx, cancel := moveContext(r)
-			defer cancel()
-			var err error
-			if agyMoved, err = moveToAgy(ctx); err != nil {
-				failMove(rw, err)
-				return
-			}
-		case "moveback":
-			// the built-ins are retired: there is no going back to one
-			fail(rw, errRetired)
-			return
 		case "quiet":
 			// a removed account's "Add it back" line, dismissed (#116)
 			if err := provider.QuietAccount(in.ID); err != nil {
@@ -3724,7 +3590,6 @@ func providerRoutes(mux *http.ServeMux, w Windows) {
 			return
 		}
 		st := providersState()
-		st.AgyMoved = agyMoved
 		st.Placed = placed
 		writeJSON(rw, st)
 		// the tray panel's account switch draws the kept list: a change

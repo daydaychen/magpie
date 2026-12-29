@@ -1071,13 +1071,9 @@ func (s *Server) ListenAndServe(ctx context.Context) error {
 		// and spends a Codex reset about to run out unused, for the accounts
 		// that let it
 		bg.Go("provider.KeepResetsFromRunningOut", func() { provider.KeepResetsFromRunningOut(ctx) })
-		// and checks the WorkBuddy accounts in for the day's credits
-		bg.Go("provider.KeepWorkBuddyCheckedIn", func() { provider.KeepWorkBuddyCheckedIn(ctx) })
 		// and the Trae CN accounts (#694), and the MiniMax Code ones (#811)
 		bg.Go("provider.KeepTraeCheckedIn", func() { provider.KeepTraeCheckedIn(ctx) })
 		bg.Go("provider.KeepMiniMaxCheckedIn", func() { provider.KeepMiniMaxCheckedIn(ctx) })
-		// and the Qoder ones' daily credits
-		bg.Go("provider.KeepQoderCheckedIn", func() { provider.KeepQoderCheckedIn(ctx) })
 		// and the accounts of the plugins that check in themselves
 		bg.Go("provider.KeepPluginsCheckedIn", func() { provider.KeepPluginsCheckedIn(ctx) })
 		// and the relays' accounts whose daily check-in the user turned on
@@ -1085,8 +1081,6 @@ func (s *Server) ListenAndServe(ctx context.Context) error {
 		// and counts the calls those plugins' accounts made outside magpie
 		// (Cursor's editor and cursor-agent) on the Usage page
 		bg.Go("usage.KeepOutsideCallsRead", func() { usage.KeepOutsideCallsRead(ctx) })
-		// and moves the built-in subscriptions being retired onto their plugins
-		bg.Go("provider.KeepRetiringMoved", func() { provider.KeepRetiringMoved(ctx) })
 		// and makes a signed-in plugin's search API the web search's while
 		// none was ever set up (#7632)
 		bg.Go("provider.KeepSearchAdopted", func() { provider.KeepSearchAdopted(ctx) })

@@ -150,40 +150,9 @@ func pluginOwn(id string, auth map[string]any) bool {
 
 // pluginOwnUser is who the agent itself is signed in to now, "" when it
 // can't be told: the own account is named after it, as the built-in's
-// was, so the name follows a switch made in the agent.
-var pluginOwnUser = func(id string) string {
-	switch id {
-	case "devin":
-		if u, _, ok := devinIdentity(); ok {
-			return u
-		}
-	case "grok":
-		if c, ok := readGrokCredential(GrokHome()); ok {
-			return c.Email
-		}
-	case CommandCodePlanID:
-		if u, _, ok := cmdOwn(); ok {
-			return u
-		}
-	case "cursor":
-		if CursorExecutable() != "" && !cursorSignedOut() {
-			if u, _, ok := cursorIdentity(); ok {
-				return u
-			}
-		}
-	case "kiro":
-		return kiroOwnUser()
-	case "zcode":
-		if u, _, ok := zcodeOwn(); ok {
-			return u
-		}
-	case "workbuddy", WorkBuddyAIID:
-		if u, _, ok := wbOwn(wbSiteOf(id)); ok {
-			return u
-		}
-	}
-	return ""
-}
+// was, so the name follows a switch made in the agent. The retired
+// built-ins' plugins keep their own sign-in.
+var pluginOwnUser = func(string) string { return "" }
 
 // pluginLoginLocks counts the times pluginLogins took loginsMu (a test
 // reads it).

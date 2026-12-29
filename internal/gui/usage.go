@@ -397,18 +397,6 @@ func usageRoutes(mux *http.ServeMux, w Windows) {
 		provider.RefreshUsage(ctx, id, r.URL.Query().Get("user"))
 		writeJSON(rw, provider.WithModelScope(provider.WithModelsOff(provider.WithHeldWindows(provider.WithWindowPeriods(provider.WithWindowStarts(usage.WithWindowHolds(provider.InProviderOrder(provider.WithCheckins(provider.Quotas(ctx))), usage.Clock()), usage.Clock())), usage.Clock()))))
 	})
-	// WorkBuddy's daily check-in pressed now, from the Usage card, for
-	// each account not in yet today, as `magpie accounts checkin` does; the
-	// card is read again after
-	mux.HandleFunc("POST /api/usage/workbuddy-checkin", func(rw http.ResponseWriter, r *http.Request) {
-		ctx, cancel := context.WithTimeout(r.Context(), time.Minute)
-		defer cancel()
-		rs := provider.CheckInWorkBuddy(ctx)
-		if rs == nil {
-			rs = []provider.WorkBuddyCheckin{}
-		}
-		writeJSON(rw, rs)
-	})
 	// and Trae CN's, for each Trae CN account (#694)
 	mux.HandleFunc("POST /api/usage/trae-checkin", func(rw http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), time.Minute)
@@ -424,16 +412,6 @@ func usageRoutes(mux *http.ServeMux, w Windows) {
 		ctx, cancel := context.WithTimeout(r.Context(), time.Minute)
 		defer cancel()
 		rs := provider.CheckInMiniMax(ctx)
-		if rs == nil {
-			rs = []provider.WorkBuddyCheckin{}
-		}
-		writeJSON(rw, rs)
-	})
-	// and Qoder's daily credits, for each Qoder and Qoder CN account
-	mux.HandleFunc("POST /api/usage/qoder-checkin", func(rw http.ResponseWriter, r *http.Request) {
-		ctx, cancel := context.WithTimeout(r.Context(), time.Minute)
-		defer cancel()
-		rs := provider.CheckInQoder(ctx)
 		if rs == nil {
 			rs = []provider.WorkBuddyCheckin{}
 		}

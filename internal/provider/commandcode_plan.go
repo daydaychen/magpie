@@ -1,18 +1,9 @@
 package provider
 
-// PLUGIN-SERVED (see AGENTS.md): Command Code's plan ("commandcode-plan")
-// is a retired built-in subscription, served by its plugin alone,
-// @magpie-community/opencode-commandcode-auth (provider.BuiltinRetired).
-// Its sign-in, models, requests and usage are the plugin's; what is left
-// here reads the accounts signed in to the built-in for the move onto the
-// plugin (migrate_side.go), and reads a Command Code key's plan and
-// windows for the keyed preset ("commandcode") and the moved account's
-// card. A fix belongs in the plugin (github.com/magpie-community/plugins,
-// packages/commandcode), with the mover's min raised in
-// internal/provider/migrate_side.go.
+// A Command Code key's plan and windows, for the keyed preset
+// ("commandcode") and the moved account's card: billing/subscriptions and
+// billing/credits as the CLI's /usage reads them.
 
-// A Command Code subscription is a commandcode.ai plan (Go, Pro, GOAT,
-// Max, Ultra). The CLI's own account is read, never changed, from
 // ~/.commandcode/auth.json; the further accounts the built-in signed in
 // kept their keys in logins.json. Which plan a key is on is asked of
 // billing/subscriptions, its credits and windows of billing/credits.
@@ -23,20 +14,12 @@ package provider
 import (
 	"context"
 	"encoding/json"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"time"
 )
 
 // CommandCodePlanID is the subscription's id, and its sign-in's.
-const CommandCodePlanID = "commandcode-plan"
-
-// CommandCodeMaxOutput is the most max_tokens Command Code takes at
-// /alpha/generate, for any model: more is refused ("Too big: expected
-// number to be <=200000 at params.max_tokens"). models.dev gives some of
-// its models more (DeepSeek V4's 384000, MiniMax M3's 512000).
 const CommandCodeMaxOutput = 200_000
 
 // Where Command Code's API and its sign-in page are; vars so tests can
@@ -55,63 +38,6 @@ type cmdAuth struct {
 }
 
 // ---- the CLI's own account ----------------------------------------------------
-
-func cmdAuthPath() string {
-	home, _ := os.UserHomeDir()
-	return filepath.Join(home, ".commandcode", "auth.json")
-}
-
-// cmdOwn is the account Command Code's CLI is signed in to; ok is false
-// when it has none.
-func cmdOwn() (who string, a cmdAuth, ok bool) {
-	if !readJSON(cmdAuthPath(), &a) || strings.TrimSpace(a.APIKey) == "" {
-		return "", cmdAuth{}, false
-	}
-	return cmdWho(a), a, true
-}
-
-// cmdWho names an account: its user name, or its id.
-func cmdWho(a cmdAuth) string {
-	return firstNonEmpty(a.UserName, a.UserID, "Command Code")
-}
-
-// ---- the accounts -------------------------------------------------------------
-
-type cmdLogin struct {
-	Login
-	auth cmdAuth
-}
-
-func cmdSaved(l savedLogin) (cmdAuth, bool) {
-	var a cmdAuth
-	if json.Unmarshal(l.Auth, &a) != nil || a.APIKey == "" {
-		return cmdAuth{}, false
-	}
-	return a, true
-}
-
-// cmdLogins is every Command Code account signed in, the first in use first.
-func cmdLogins() []cmdLogin {
-	ownUser, own, hasOwn := cmdOwn()
-	if !hasOwn {
-		ownUser = ""
-	}
-	var out []cmdLogin
-	for _, l := range sideLogins(CommandCodePlanID, ownUser, func(l savedLogin) bool {
-		_, ok := cmdSaved(l)
-		return ok
-	}) {
-		a := own
-		if !l.saved.own() {
-			a, _ = cmdSaved(l.saved)
-		}
-		out = append(out, cmdLogin{l.Login, a})
-	}
-	return out
-}
-
-// ---- which plan ---------------------------------------------------------------
-
 type cmdSeen struct {
 	plan string
 	// until is, on a key's plan (cmdKeyPlanID), when the plan's period

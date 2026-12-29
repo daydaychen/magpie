@@ -8,8 +8,6 @@ package provider
 // behind another or be turned off like the rest.
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"slices"
 	"strings"
@@ -52,7 +50,7 @@ func sideLogins(agent, ownUser string, usable func(savedLogin) bool) []sideLogin
 func keepSideLogins(ls []savedLogin, agent, ownUser string, look bool) ([]savedLogin, bool) {
 	// moved onto its plugin, the agent's own sign-in is the plugin's: its
 	// row, set aside, is kept for going back
-	if ownUser != "" && !movedAgent(agent) {
+	if ownUser != "" {
 		found := false
 		for i := range ls {
 			if ls[i].Agent == agent && ls[i].own() {
@@ -351,21 +349,7 @@ const hiddenNoMark = "hidden"
 // the agent has no way to: a new sign-in, even to the same account, gets a
 // new refresh token and so a new mark. Only a digest is kept, never the
 // secret.
-func ownMark(agent string) string {
-	var secret string
-	switch agent {
-	case "kiro":
-		c, ok := readKiroAt("", "")
-		if !ok {
-			return ""
-		}
-		secret = c.dbKey + c.idePath + "\x00" + firstNonEmpty(c.refresh, c.access)
-	default:
-		return ""
-	}
-	sum := sha256.Sum256([]byte(secret))
-	return hex.EncodeToString(sum[:12])
-}
+func ownMark(string) string { return "" }
 
 // addSideLogin keeps an account magpie just signed in, in use beside the
 // others. Signed in again, an account keeps the newer sign-in; one that is

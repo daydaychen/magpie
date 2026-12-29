@@ -78,7 +78,7 @@ type pluginCheckinProvider struct {
 var pluginCheckinProviders = func() []pluginCheckinProvider {
 	var out []pluginCheckinProvider
 	for _, pp := range heldPlugins() {
-		if !pp.Checkin || movingNow(pp.ID) {
+		if !pp.Checkin {
 			continue
 		}
 		p := pluginCheckinProvider{ID: pp.ID, Name: pp.Name}

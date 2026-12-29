@@ -93,27 +93,6 @@ func TestZeroedLoginsWithoutBackupKeptAside(t *testing.T) {
 	}
 }
 
-// migrations.json says which subscriptions moved onto their plugins; one
-// zeroed by the crash is not "nothing moved".
-func TestZeroedMigrationsReadFromBackup(t *testing.T) {
-	googleSandbox(t, &fakeGoogle{})
-	lastgood.Reset()
-	t.Cleanup(lastgood.Reset)
-	for _, id := range []string{"zed", "kiro"} {
-		if err := setMigration(id, func(m *Migration) { m.State = MovePlugin }); err != nil {
-			t.Fatal(err)
-		}
-	}
-	p := migrationsPath()
-	os.WriteFile(p, make([]byte, 4096), 0o600)
-	if !Moved("zed") {
-		t.Fatal("a zeroed migrations.json read as zed not moved")
-	}
-	if len(lastgood.Recovered()) != 1 {
-		t.Fatalf("not noted: %+v", lastgood.Recovered())
-	}
-}
-
 // providers.json zeroed: its providers are its last good generation's.
 func TestZeroedProvidersReadFromBackup(t *testing.T) {
 	providerFileHome(t)

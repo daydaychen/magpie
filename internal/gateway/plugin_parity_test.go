@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -27,17 +26,6 @@ func movedFake(t *testing.T, id string, up http.Handler) {
 	t.Setenv("FAKE_ID", id)
 	t.Cleanup(plugin.Settle)
 	testenv.FakeVendor(t, up)
-	dir := filepath.Dir(provider.Path())
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	b, _ := json.Marshal(map[string]any{id: map[string]any{"state": provider.MovePlugin}})
-	if err := os.WriteFile(filepath.Join(dir, "migrations.json"), b, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if !provider.Moved(id) {
-		t.Fatalf("%s isn't marked moved", id)
-	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	abs, _ := filepath.Abs("../plugin/testdata/fake/index.js")

@@ -100,10 +100,6 @@ func TestPluginFactoryStandardOnlyCaps(t *testing.T) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	mig, _ := json.Marshal(map[string]any{"factory": map[string]any{"state": provider.MovePlugin}})
-	if err := os.WriteFile(filepath.Join(dir, "migrations.json"), mig, 0o600); err != nil {
-		t.Fatal(err)
-	}
 
 	now := time.Now()
 	fiveReset, weekReset := now.Add(2*time.Hour), now.Add(4*24*time.Hour)

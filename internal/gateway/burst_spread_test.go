@@ -2,7 +2,6 @@ package gateway
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -169,10 +168,6 @@ func TestABurstSpreadsOverAPluginsAccounts(t *testing.T) {
 	defer up.Close()
 	dir := filepath.Dir(provider.Path())
 	if err := os.MkdirAll(dir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	mig, _ := json.Marshal(map[string]any{"factory": map[string]any{"state": provider.MovePlugin}})
-	if err := os.WriteFile(filepath.Join(dir, "migrations.json"), mig, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)

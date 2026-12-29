@@ -10,9 +10,6 @@ import (
 	"github.com/yetone/magpie/internal/plugin"
 )
 
-// handOver is HandOver: a var so a test can see it asked.
-var handOver = HandOver
-
 // Stored is the providers as providers.json keeps them: keys included,
 // signed-in accounts only as the model picks the user made for them. A
 // file that can't be read is an error, never none: a backup or a sync
@@ -217,7 +214,7 @@ func withoutSecretOptions(opts map[string]any) map[string]any {
 
 // AddPlugins installs the plugins another computer has (Carried) that
 // aren't here, the way the Plugins page adds one, and hands each a
-// deprecated built-in it serves (HandOver). It never takes a plugin away
+// deprecated built-in it serves. It never takes a plugin away
 // or changes one already here; a removal is davsync's, which tracks the
 // plugins both sides had at the last sync. It returns the specs added and why the others couldn't be.
 func AddPlugins(ctx context.Context, es []plugin.Entry) (added []string, failed map[string]error) {
@@ -254,7 +251,6 @@ func AddPlugins(ctx context.Context, es []plugin.Entry) (added []string, failed 
 		added = append(added, e.Spec)
 	}
 	if len(added) > 0 {
-		handOver(ctx, false)
 	}
 	return added, failed
 }

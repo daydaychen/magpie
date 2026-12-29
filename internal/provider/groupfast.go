@@ -119,12 +119,6 @@ func listedFast(p Provider, model string) bool {
 			// OpenAI's API, where its list for the sign-in says so: the
 			// same "priority" Codex's /fast asks for (#7493)
 			return slices.Contains(siwcTiers(own), "priority")
-		case "cursor":
-			if strings.HasSuffix(own, "-fast") {
-				return false
-			}
-			_, ok := CursorVariants(own + "-fast")
-			return ok
 		}
 		return false
 	}

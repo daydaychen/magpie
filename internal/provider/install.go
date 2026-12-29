@@ -50,20 +50,6 @@ func cliFor(agent string) (agentCLI, bool) {
 			c, _ := findClaudeCLI()
 			return c.path
 		}, native: downloadClaudeCode, manual: "magpie claude-code install"}, true
-	case "devin":
-		return agentCLI{Name: "Devin CLI", find: func() string { return DevinExecutable() },
-			sh:    "curl -fsSL https://cli.devin.ai/install.sh | bash",
-			ps:    "irm https://static.devin.ai/cli/setup.ps1 | iex",
-			setup: true}, true
-	case "cursor":
-		return agentCLI{Name: "Cursor CLI", find: func() string { return CursorExecutable() },
-			sh: "curl https://cursor.com/install -fsS | bash",
-			ps: "irm 'https://cursor.com/install?win32=true' | iex"}, true
-	case "grok":
-		return agentCLI{Name: "Grok Build", find: func() string { return GrokExecutable() },
-			sh:     "curl -fsSL https://x.ai/cli/install.sh | bash",
-			ps:     "irm https://x.ai/cli/install.ps1 | iex",
-			native: installGrokBuild}, true
 	}
 	return agentCLI{}, false
 }

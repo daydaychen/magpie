@@ -13,29 +13,6 @@ import (
 	"github.com/yetone/magpie/internal/testenv"
 )
 
-// an installer that fails says so, and how to install it by hand: Devin's
-// plugin signs in through the CLI, which is installed first
-func TestSignInInstallFails(t *testing.T) {
-	claudeHome(t)
-	oldExe := DevinExecutable
-	DevinExecutable = func() string { return "" }
-	t.Cleanup(func() { DevinExecutable = oldExe })
-	oldRun := runInstaller
-	runInstaller = func(ctx context.Context, c agentCLI) ([]byte, error) {
-		return []byte("downloading…\n\x1b[0;31mError: Failed to download\x1b[0m\n"), errors.New("exit status 1")
-	}
-	t.Cleanup(func() { runInstaller = oldRun })
-
-	st, err := StartPluginSignIn("devin", 0, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	st = waitPast(t, st.ID, "installing")
-	if st.State != "failed" || !strings.Contains(st.Error, "Error: Failed to download") || !strings.Contains(st.Error, "install it yourself") {
-		t.Fatalf("state %+v", st)
-	}
-}
-
 // on Windows the vendor's one-liner reaches PowerShell on stdin, never on
 // its command line: Microsoft Defender took "powershell … -Command irm
 // https://static.devin.ai/cli/setup.ps1 | iex" for a Trojan
@@ -57,33 +34,6 @@ func TestWindowsInstallerNotOnCommandLine(t *testing.T) {
 	}
 	if strings.Contains(line, "Write-Output") {
 		t.Fatalf("PowerShell's command line carries the installer: %s", line)
-	}
-}
-
-// canceled while installing: the sign-in never starts
-func TestSignInCanceledWhileInstalling(t *testing.T) {
-	claudeHome(t)
-	oldExe := DevinExecutable
-	DevinExecutable = func() string { return "" }
-	t.Cleanup(func() { DevinExecutable = oldExe })
-	stopped := make(chan struct{})
-	oldRun := runInstaller
-	runInstaller = func(ctx context.Context, c agentCLI) ([]byte, error) {
-		<-ctx.Done()
-		close(stopped)
-		return nil, ctx.Err()
-	}
-	t.Cleanup(func() { runInstaller = oldRun })
-
-	st, _ := StartPluginSignIn("devin", 0, nil)
-	CancelSignIn(st.ID)
-	select {
-	case <-stopped:
-	case <-time.After(5 * time.Second):
-		t.Fatal("the installer went on")
-	}
-	if st, _ = SignInStatus(st.ID); st.State != "canceled" {
-		t.Fatalf("state %+v", st)
 	}
 }
 

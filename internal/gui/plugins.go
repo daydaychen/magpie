@@ -245,9 +245,6 @@ type pluginsJSON struct {
 	// Picker is whether this magpie can show the system's folder picker:
 	// `magpie web` has none, and the page then offers no button for it
 	Picker bool `json:"picker"`
-	// Movable are the built-ins with accounts a plugin could run, which
-	// its card and its row offer to move
-	Movable []provider.MoveCandidate `json:"movable"`
 	// Mirror is the 「国内镜像」 switch: the list, npm and Bun asked of
 	// mirrors in China first (settings.ChinaMirror)
 	Mirror bool `json:"mirror"`
@@ -274,7 +271,7 @@ func registryJSON() plugin.RegistryInUse {
 }
 
 func pluginsState(ctx context.Context, w Windows) pluginsJSON {
-	s := pluginsJSON{Plugins: []pluginEntryJSON{}, Bun: plugin.HasBun(), BunVer: plugin.BunInUse(), Movable: provider.MoveCandidates(), Picker: w != nil && !isWeb(w), Mirror: settings.Shared().ChinaMirror, Registry: registryJSON(), Leftovers: plugin.Leftovers(), JSRoutings: middleware.Routings()}
+	s := pluginsJSON{Plugins: []pluginEntryJSON{}, Bun: plugin.HasBun(), BunVer: plugin.BunInUse(), Picker: w != nil && !isWeb(w), Mirror: settings.Shared().ChinaMirror, Registry: registryJSON(), Leftovers: plugin.Leftovers(), JSRoutings: middleware.Routings()}
 	if s.Leftovers == nil {
 		s.Leftovers = []plugin.Leftover{}
 	}
@@ -912,12 +909,6 @@ func pluginRoutes(mux *http.ServeMux, w Windows) {
 		if err != nil {
 			fail(rw, err)
 			return
-		}
-		// a deprecated built-in the plugin now serves is the plugin's, so
-		// it isn't listed twice; one with accounts moves in the background
-		// loop (provider.KeepRetiringMoved)
-		if op := r.PathValue("op"); op == "add" || op == "update" || op == "upgrade" {
-			provider.HandOver(ctx, false)
 		}
 		writeJSON(rw, pluginsState(ctx, w))
 	})

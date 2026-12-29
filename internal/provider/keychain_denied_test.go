@@ -30,33 +30,6 @@ func fakeSecurityDenied(t *testing.T) func() int {
 	}
 }
 
-func TestDeniedCursorKeychainReadIsNotAskedAgain(t *testing.T) {
-	if runtime.GOOS != "darwin" {
-		t.Skip("the Cursor keychain read is a macOS one")
-	}
-	signIn(t)
-	asks := fakeSecurityDenied(t)
-	cursorTok.Lock()
-	cursorTok.tok, cursorTok.at = "", time.Time{}
-	cursorTok.Unlock()
-	if tok := cursorKeychainToken(false); tok != "" {
-		t.Fatalf("a refused read is no token: %q", tok)
-	}
-	if n := asks(); n != 1 {
-		t.Fatalf("the first read asks the keychain once, asked %d times", n)
-	}
-	// past the 10s token TTL, still inside the denial's pause: not asked again
-	cursorTok.Lock()
-	cursorTok.at = time.Now().Add(-11 * time.Second)
-	cursorTok.Unlock()
-	if tok := cursorKeychainToken(false); tok != "" {
-		t.Fatalf("a refused read is no token: %q", tok)
-	}
-	if n := asks(); n != 1 {
-		t.Fatalf("a refused read was asked again 11s later: %d asks", n)
-	}
-}
-
 func TestDeniedClaudeKeychainReadIsNotAskedAgain(t *testing.T) {
 	if runtime.GOOS != "darwin" {
 		t.Skip("the Claude keychain read is a macOS one")

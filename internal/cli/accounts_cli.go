@@ -539,7 +539,6 @@ var agyCLI = struct {
 		if _, err := provider.AddPlugin(ctx, provider.AgyCLIPackage); err != nil {
 			return err
 		}
-		provider.HandOver(ctx, false)
 		return nil
 	},
 	login: pluginLogin,
@@ -813,7 +812,7 @@ func checkinWorkBuddy(asJSON bool) error {
 		}
 	}
 	if !asJSON && len(rs) == 0 {
-		fmt.Println(muted.Render("no WorkBuddy (China), Trae CN, MiniMax Code or Qoder account is signed in"))
+		fmt.Println(muted.Render("no Trae CN or MiniMax Code account is signed in"))
 	}
 	if failed > 0 {
 		return fmt.Errorf("%d of %d accounts couldn't check in", failed, len(rs))
@@ -824,9 +823,8 @@ func checkinWorkBuddy(asJSON bool) error {
 // checkinAll checks in every account that has a daily check-in: the
 // built-ins' and each plugin's; a test's seam.
 var checkinAll = func(ctx context.Context) []provider.WorkBuddyCheckin {
-	rs := append(provider.CheckInWorkBuddy(ctx), provider.CheckInTrae(ctx)...)
+	rs := provider.CheckInTrae(ctx)
 	rs = append(rs, provider.CheckInMiniMax(ctx)...)
-	rs = append(rs, provider.CheckInQoder(ctx)...)
 	return append(rs, provider.CheckInPlugins(ctx)...)
 }
 

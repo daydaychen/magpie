@@ -275,9 +275,6 @@ func PluginOf(id string) (plugin.Provider, bool) {
 func pluginAccounts() []Provider {
 	var out []Provider
 	for _, pp := range heldPlugins() {
-		if movingNow(pp.ID) {
-			continue // shown once the move is through (migrate.go)
-		}
 		if ls := pluginLogins(pp); len(ls) > 0 {
 			// the provider offers what any account switched on serves, as
 			// the requests reach each through its own list (#2554)
@@ -467,13 +464,6 @@ func pluginCatalog(pp plugin.Provider) []catalog.Model {
 			// (opencode/hy3-free's 192K over 190K) was served past its
 			// window (#1286)
 			c.Context = window
-		}
-		// Cursor's own ids no catalog knows: one not named a 1M model
-		// holds what the catalog knows its base to, as the built-in's did
-		if pp.ID == "cursor" && c.Context <= cursorDefaultContext {
-			if n := cursorContext(m.ID, m.Name); c.Context == 0 || n < c.Context {
-				c.Context = n
-			}
 		}
 		if c.Name == "" {
 			c.Name = m.ID
@@ -669,21 +659,6 @@ func pluginProviderServing(pp plugin.Provider, l pluginLogin, keys []string) Pro
 		name = pp.ID
 	}
 	a := &Account{Agent: "plugin", User: user, Plan: l.Plan, Stream: true, plugin: &pp, pluginKey: acct.Key}
-	if pp.ID == "grok" {
-		// Codex's namespaced tools go to Grok flat, as the built-in sends
-		// them (#404): the plugin's own rewrite would leave them out; and
-		// a plain agent_message goes as the user's message, as the plugin
-		// itself sends it from 0.1.11. A lone tool_choice "none" stays,
-		// and so does a tool_choice object Grok's backend doesn't take (an
-		// allowed_tools names the client's tools), for the plugin to read
-		// (grokPluginBody, #3110, #3153)
-		a.body = grokPluginBody
-	}
-	if pp.ID == "zed" {
-		// an OpenAI model's request as Zed's cloud reads it: Codex's
-		// developer messages as system ones, its namespaced tools flat
-		a.body = ZedBody
-	}
 	a.models = func() []catalog.Model {
 		if cur, ok := PluginOf(id); ok {
 			return serves(cur)
@@ -716,11 +691,7 @@ func pluginProviderServing(pp plugin.Provider, l pluginLogin, keys []string) Pro
 	p := Provider{ID: id, Name: name, Icon: PluginIcon(pp), Website: pp.Website, Account: a}
 	if c, ok := movedCards[pp.ID]; ok && PluginServes(pp.ID) {
 		p.Name, p.Icon, p.Website = c.name, c.icon, c.site // as the built-in was
-		m, _ := MigrationOf(pp.ID)
-		a.moved, a.wasHost = true, m.Host
-		if a.wasHost == "" { // moved before the move kept it
-			a.wasHost = builtinHost(pp.ID)
-		}
+		a.moved, a.wasHost = true, builtinHost(pp.ID)
 		if n, ok := movedNames[pp.ID]; ok {
 			p.Name = n
 		}

@@ -379,10 +379,8 @@ func checkiners() []checkiner {
 
 func namedCheckiners() ([]checkiner, []string) {
 	cs := []checkiner{
-		newWBCheckiner().checkiner(),
 		newTraeCheckiner(traeCheckinAccounts),
 		newMiniMaxCheckiner(miniMaxCheckinAccounts),
-		newQoderCheckiner(qoderCheckinAccounts, time.Now),
 	}
 	names := make([]string, len(cs))
 	for _, p := range pluginCheckinProviders() {

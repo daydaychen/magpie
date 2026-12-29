@@ -40,7 +40,7 @@ var movedCards = map[string]struct{ name, icon, site string }{
 func builtinHost(id string) string {
 	switch id {
 	case "grok":
-		return HostOf(GrokBase)
+		return HostOf("https://cli-chat-proxy.grok.com/v1")
 	case CommandCodePlanID:
 		return HostOf(cmdAPI)
 	case "factory":
@@ -81,7 +81,7 @@ func pluginUsageLogins(pp plugin.Provider) []Login {
 
 // pluginAskableLogins are pp's accounts its plugin tells the allowance of.
 func pluginAskableLogins(pp plugin.Provider) []Login {
-	if !pp.Usage || !pp.SignedIn || movingNow(pp.ID) {
+	if !pp.Usage || !pp.SignedIn {
 		return nil
 	}
 	return pluginLoginList(pp)

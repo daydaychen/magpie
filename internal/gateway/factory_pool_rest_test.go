@@ -26,10 +26,6 @@ func TestFactoryStandardOutLeavesCore(t *testing.T) {
 	now := time.Now()
 	soon := now.Add(19 * time.Minute).UTC().Format(time.RFC3339)
 	later := now.Add(4 * 24 * time.Hour).UTC().Format(time.RFC3339)
-	limits := func(std, core int) []byte {
-		return []byte(`{"limits":{"standard":{"fiveHour":{"usedPercent":` + strconv.Itoa(std) + `,"windowEnd":"` + soon + `"},"weekly":{"usedPercent":` + strconv.Itoa(std) + `,"windowEnd":"` + soon + `"}},` +
-			`"core":{"fiveHour":{"usedPercent":` + strconv.Itoa(core) + `,"windowEnd":"` + later + `"},"weekly":{"usedPercent":` + strconv.Itoa(core) + `,"windowEnd":"` + later + `"}}},"extraUsageAllowed":false,"extraUsageBalanceCents":0}`)
-	}
 	// the factory plugin's limitWindows on limits(100, 1), as it answers
 	// usage (packages/factory/index.mjs, 0.1.x), its windows' ends moved
 	// to now
@@ -47,9 +43,6 @@ func TestFactoryStandardOutLeavesCore(t *testing.T) {
 		agent string
 		of    func(std, core int) provider.Allowance
 	}{
-		{"built-in", "factory", func(std, core int) provider.Allowance {
-			return provider.FactoryAllowanceForTest(limits(std, core), now)
-		}},
 		{"plugin", "plugin:factory", func(std, core int) provider.Allowance {
 			return provider.PluginAllowanceForTest(pluginUsage(std, core), now)
 		}},

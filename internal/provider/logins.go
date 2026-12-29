@@ -1317,7 +1317,6 @@ func forgetAccountCaches() {
 	Changed() // the providers a request holds (All)
 	forgetClaudeCredential()
 	forgetClaudeStatus()
-	forgetCursorStatus()
 	subscriptionUsageCache.Lock()
 	subscriptionUsageCache.at = time.Time{}
 	subscriptionUsageCache.data = nil

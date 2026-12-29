@@ -57,7 +57,7 @@ func publicMember(ref string) string {
 func PublicProvider(p Provider) string {
 	switch {
 	case p.IsPlugin():
-		if id := p.PluginProvider(); Movable(id) || Preset(id) != nil {
+		if id := p.PluginProvider(); retiredBuiltins[id] || Preset(id) != nil {
 			return id
 		}
 	case p.Account != nil:

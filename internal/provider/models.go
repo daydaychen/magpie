@@ -88,16 +88,7 @@ func (p Provider) listed() []catalog.Model {
 				return !others[m.ID]
 			})
 		}
-		switch p.ID {
-		case "cursor":
-			live = withoutCursorCapacity(collapseCursorModels(withCursorContexts(live)))
-		case "devin":
-			live = withDevinContexts(devinCollapse(live, devinCached(), p.Models))
-		case WorkBuddyAIID:
-			// a list saved before its GLM models were known to drop
-			// images says they take them (wbSite.textOnly)
-			live = wbAI.textOnly(live)
-		case "antigravity":
+		if p.ID == "antigravity" {
 			// after its names are filled in, and so that a family's
 			// levels aren't taken off by a known model of its id
 			return collapseAntigravityModels(catalog.Decorate(live, known))
@@ -123,9 +114,6 @@ func (p Provider) listed() []catalog.Model {
 		return nil
 	}
 	if signedIn {
-		if p.ID == "devin" { // with the variants the user picked
-			return withDevinContexts(devinCollapse(known, nil, p.Models))
-		}
 		// named as a fetched list is: Codex's "GPT-6.2-Sol" as OpenAI
 		// names it, a plugin's bare ids by the model's name
 		return catalog.Named(known)
@@ -2495,13 +2483,6 @@ func (p Provider) Known(model string) []string {
 			return effortsOf(m)
 		}
 	}
-	// one of Devin's variants an agent was set to, which the list offers as
-	// its family: the one effort its id runs at, whatever effort is asked
-	if p.ID == "devin" {
-		if l := devinEffortOf(model); l != "" {
-			return []string{l}
-		}
-	}
 	return p.knownElsewhere(model)
 }
 
@@ -2523,9 +2504,6 @@ func (p Provider) KnownBorrowed(model string) bool {
 			}
 			return len(m.Efforts) == 0 && m.Provider == "" && len(borrowedEfforts(m.ID)) > 0
 		}
-	}
-	if p.ID == "devin" && devinEffortOf(model) != "" {
-		return false
 	}
 	if _, ok := catalog.ListedBy(p.Catalogs(), model); ok {
 		return false

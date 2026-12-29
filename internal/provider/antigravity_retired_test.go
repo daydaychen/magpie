@@ -31,9 +31,6 @@ func TestRetiredAntigravityAsksGoogleNothing(t *testing.T) {
 	if ls := googleSavedLogins("antigravity"); len(ls) != 1 || ls[0].User != "ag@example.com" {
 		t.Fatalf("googleSavedLogins(antigravity) = %+v, want the saved account for its mover", ls)
 	}
-	if ms := movingOf(t, "antigravity"); len(ms) != 1 {
-		t.Fatalf("the mover carries %d accounts, want 1: %+v", len(ms), ms)
-	}
 	for _, q := range fetchSubscriptionUsage(context.Background()) {
 		if q.Provider == "antigravity" {
 			t.Fatalf("usage has an Antigravity card: %+v", q)
