@@ -3,7 +3,6 @@ package gateway
 import (
 	"bytes"
 	"context"
-	"net"
 	"net/http"
 	"slices"
 
@@ -255,11 +254,7 @@ func ownComputer(r *http.Request) bool {
 	if !ok {
 		return false
 	}
-	if ownAddr(a) {
-		return true
-	}
-	ip := net.IP(a.AsSlice())
-	return slices.ContainsFunc(WSLNets(), func(n *net.IPNet) bool { return n.Contains(ip) })
+	return ownAddr(a)
 }
 
 // hookKind is the kind a request tells an async hook: "subagent" when the

@@ -669,15 +669,8 @@ func lanGuard(next http.Handler) http.Handler {
 			return
 		}
 		r = takePagePort(r)
-		// a WSL distro's agent, at the address Windows has on its network
-		// (wsl.go), is one of this computer's; one given the key in its
-		// path (Claude Science's) has it taken off first
-		r = takeWSLPathKey(r)
 		// an agent named in the path (AgentPath) is told by it
 		r = takeAgentPath(r)
-		if fromWSL(r) {
-			r = asFromLoopback(r)
-		}
 		// the allow list comes before the key: one that leaked is of no
 		// use from an address left out of it
 		if refuseNotAllowed(w, r) {
@@ -723,7 +716,7 @@ func lanGuard(next http.Handler) http.Handler {
 		// opened before the key it asks for is typed; its data isn't
 		// magpie's CA, too: public, and fetched before the computer
 		// asking trusts magpie's https:// (https.go)
-		if remote && (keyPageOpen(r) || caFileOpen(r) || chatPageOpen(r)) {
+		if remote && (keyPageOpen(r) || caFileOpen(r)) {
 			next.ServeHTTP(w, r)
 			return
 		}

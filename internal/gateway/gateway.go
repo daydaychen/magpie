@@ -1155,9 +1155,6 @@ func (s *Server) ListenAndServe(ctx context.Context) error {
 			return awake.System
 		}, s.awakeState)
 	})
-	// and, on Windows, serves WSL distros under NAT at Windows' address on
-	// their network (wsl.go)
-	bg.Go("serveWSL", func() { s.serveWSL(ctx, srv) })
 	drained := make(chan struct{})
 	go func() {
 		defer close(drained)
@@ -1317,16 +1314,6 @@ func (s *Server) routes() *routeMux {
 	// (oidc_keys.go)
 	mux.HandleFunc("POST "+OIDCKeysPath, s.oidcIssueKey)
 	mux.HandleFunc("GET "+KeyPagePath, s.keyPage)
-	// DeepSeek's chat page (deepseek-ai/chat-demo), served with any of
-	// magpie's models, its search and link reading magpie's (chatpage.go)
-	mux.HandleFunc("GET "+ChatPagePath, s.chatPage)
-	mux.HandleFunc("GET "+ChatPagePath+"/{path...}", s.chatPage)
-	mux.HandleFunc("GET "+ChatPagePath+"/models", s.chatPageModels)
-	mux.HandleFunc("POST "+ChatPagePath+"/anthropic/v1/messages", s.chatMessages)
-	mux.HandleFunc("POST "+ChatPagePath+"/anthropic/v1/files", s.chatFileUpload)
-	mux.HandleFunc("DELETE "+ChatPagePath+"/anthropic/v1/files/{id}", s.chatFileDelete)
-	mux.HandleFunc("POST "+ChatPagePath+"/v1/tools/asr", s.chatASR)
-	mux.HandleFunc("POST "+ChatPagePath+"/v1/tools/tts", s.chatTTS)
 	mux.HandleFunc("GET "+CAPath, s.caFile)
 	mux.HandleFunc("GET "+keyPageData, s.keyInfo)
 	// a heap profile of this process, for magpie heap (loopback only)

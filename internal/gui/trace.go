@@ -450,6 +450,16 @@ func mainURL(view, query string) string { return "/?view=" + view + query }
 // restart to update) as ShowMain takes it: a name, never parameters.
 func argView(s string) string { return url.QueryEscape(s) }
 
+// trayTotalPeriod is the period a total's id names ("usage:today",
+// "usage:7d"), the Usage page's first two.
+func trayTotalPeriod(id string) (usage.Period, bool) {
+	p, ok := strings.CutPrefix(id, "usage:")
+	if !ok || usage.Period(p) != usage.Today && usage.Period(p) != usage.Week {
+		return "", false
+	}
+	return usage.Period(p), true
+}
+
 // quotaView opens the Usage overview at a provider/account card, or at
 // the period of one of magpie's own totals (trayTotal). Invalid provider
 // names fall back to the overview without a target.

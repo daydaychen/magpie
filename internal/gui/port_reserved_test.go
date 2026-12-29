@@ -82,10 +82,4 @@ func TestReservedPortsAreNotCalledTaken(t *testing.T) {
 		t.Fatalf("a taken port: %v", err)
 	}
 
-	if s := busySays(3430, reservedErr()); !strings.HasPrefix(s, "port 3430 is reserved by Windows") || strings.Contains(s, "tries again") {
-		t.Fatalf("the page: %q", s)
-	}
-	if s := busySays(3430, errors.New("bind: address already in use")); !strings.Contains(s, "tries again") {
-		t.Fatalf("the page, taken: %q", s)
-	}
 }

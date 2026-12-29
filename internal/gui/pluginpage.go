@@ -287,9 +287,6 @@ func pagePolicy(r *http.Request, tok string, hashes ...string) string {
 // named: the same host, port and folder either way, and an https page
 // can't load http:// files anyway (mixed content).
 func ownSources(r *http.Request, path string) []string {
-	if scheme, _ := r.Context().Value(windowSchemeKey{}).(string); scheme != "" {
-		return []string{scheme + "://" + r.Host + path}
-	}
 	own := []string{"https://" + r.Host + path, "http://" + r.Host + path}
 	// A reverse proxy that doesn't pass the browser's Host on (nginx's
 	// proxy_pass does not) leaves r.Host as magpie's own address, which

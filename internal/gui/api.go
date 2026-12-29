@@ -22,7 +22,6 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -65,9 +64,6 @@ var Version = "dev"
 
 // Windows is what the API needs from the host application.
 type Windows interface {
-	HidePanel()
-	// ShowMain brings the window up, on the named tab when view is set.
-	ShowMain(view string)
 	Quit()
 	// OpenURL hands a link to the system browser. The error is the browser's
 	// not starting, which a sign-in shows with its link (#2043).
@@ -80,18 +76,6 @@ type Windows interface {
 	// Copy puts text on the system clipboard, which the page's own
 	// navigator.clipboard can't always reach from inside the app.
 	Copy(text string) bool
-	// FitPanel asks for the panel to be tall enough for its content.
-	FitPanel(height int, g Glide)
-	// TintPanel paints the panel's tint behind the page, where the system
-	// keeps up with the panel's size; false when it can't, for the page to
-	// go on painting it itself.
-	TintPanel(rgba [4]uint8, ms int) bool
-	// TintTitleBar paints the window's title bar the page's colour, where
-	// the system draws one (Windows); false where there is none to paint.
-	TintTitleBar(rgba [4]uint8, dark bool) bool
-	// SetTextSize zooms the window's and the panel's pages to percent
-	// (settings.TextSizes), the panel's size with them.
-	SetTextSize(percent int)
 }
 
 // clientJSON is an agent, or another client the gateway knows, as a
@@ -251,9 +235,6 @@ type settingsJSON struct {
 	// Builtins are the built-in plugins: each one's switch, whether it
 	// runs and what of it is in use (builtins.go)
 	Builtins []builtinJSON `json:"builtins"`
-	// PanelKeys is whether the quick panel's shortcut can be set here
-	// (panelkey.go)
-	PanelKeys panelKeysJSON `json:"panelKeys"`
 	// PublicURL is MAGPIE_PUBLIC_URL while other machines are let in
 	// (shared, or MAGPIE_ADDR on the network): where they reach the
 	// gateway, shown beside the local address agents here are pointed at
@@ -289,14 +270,8 @@ type settingsJSON struct {
 	Portable bool `json:"portable,omitempty"`
 	// Log is the log the desktop app writes (applog), as shown; "" for a
 	// magpie writing none (magpie web)
-	Log string `json:"log,omitempty"`
-	// GPU is Linux's GPU rendering row (gpurender.go): magpie's pick,
-	// this run's, and the WEBKIT_* variables the user set; nil elsewhere
-	GPU *gpuJSON `json:"gpu,omitempty"`
-	// Mac apps that explicitly handle .command files, for resumed sessions.
-	TerminalApps    []terminalChoice `json:"terminalApps,omitempty"`
-	TerminalDefault string           `json:"terminalDefault,omitempty"`
-	OTelEnv         bool             `json:"otelEnv,omitempty"`
+	Log     string `json:"log,omitempty"`
+	OTelEnv bool   `json:"otelEnv,omitempty"`
 	// NoAccountsEnv is MAGPIE_NO_ACCOUNTS set, which keeps account
 	// discovery off for this run whatever Settings has (#1535)
 	NoAccountsEnv bool `json:"noAccountsEnv,omitempty"`
@@ -662,7 +637,6 @@ func settingsState() settingsJSON {
 	s.NameEnv = settings.EnvName()
 	s.Log = tilde(applog.Current())
 	s.Builtins = builtinsState()
-	s.PanelKeys = panelKeysState()
 	s.OnNetwork = gateway.OnNetwork()
 	s.InContainer = s.OnNetwork && gateway.InContainer()
 	if list, env := gateway.AllowIPs(); env {
@@ -675,7 +649,6 @@ func settingsState() settingsJSON {
 		s.PublicURL = gateway.PublicURL()
 		s.PublicKind = gateway.URLKind(s.PublicURL)
 	}
-	s.GPU = gpuRow()
 	s.Web = webPage.Load()
 	s.GatewayOn, s.GatewayWhy = gatewayMode(s.Web)
 	s.GatewayPaused = pausedNow()
@@ -696,12 +669,6 @@ func settingsState() settingsJSON {
 		// a refused token set here is still the user's: shown as refused,
 		// not as if none were set, while requests go without one (#3926)
 		s.GitHubTokenMask, s.GitHubTokenFrom, s.GitHubTokenRefused = provider.Mask(own), "settings", true
-	}
-	if found, err := discoverTerminals(); err == nil {
-		for _, app := range found.Apps {
-			s.TerminalApps = append(s.TerminalApps, terminalChoice{ID: app.ID, Name: app.Name})
-		}
-		s.TerminalDefault = found.Default
 	}
 	s.FX = costFX(s.Settings)
 	if (s.UsageAlert > 0 || s.BalanceAlert > 0 || s.ResetReminder > 0 || s.TurnDoneAlert > 0 || s.MaskAlert) && notifyProblem != nil {
@@ -855,10 +822,6 @@ func latest(ts map[string]time.Time) *time.Time {
 	}
 	return out
 }
-
-// onDock puts the app in the Mac's Dock or takes it out as the settings say,
-// when the Settings page changes them; set by the process that has the app.
-var onDock func(settings.Settings)
 
 // assetTypes are the page's own files' types. The file server takes them
 // from Windows' registry, which another program may have changed — an SVG
@@ -1083,27 +1046,6 @@ func Handler(w Windows, gw *gateway.Server) http.Handler {
 		if n := settings.EnvName(); n != "" {
 			boot["nameEnv"] = n
 		}
-		// and the title bar's pin, where the window can be kept on top
-		// (ontop.go): shown, and pressed, from the first paint
-		if pinnable(w) {
-			boot["pin"] = true
-			boot["onTop"] = s.OnTop
-		}
-		// a browser tab keeps its own font choice (fonts.js)
-		if !isWeb(w) {
-			boot["uiFont"], boot["codeFont"] = s.UIFont, s.CodeFont
-			if s.FallbackFont != "" {
-				boot["fallbackFont"] = s.FallbackFont
-			}
-		}
-		// and whether this app's webview would crash on a <video> (Linux
-		// without gst-plugins-good, webkitPlaysVideo), so the pages show
-		// none. Here, not in the settings: the page's settings come from
-		// /api/state, which never said it, so the masking demo set its
-		// video and the web process aborted (avk458 on X, omarchy)
-		if !isWeb(w) && !webkitPlaysVideo() {
-			boot["noVideo"] = true
-		}
 		// and whether it is a gateway's page alone (gatewaymode.go), so the
 		// pages left out never show
 		if on, _ := gatewayMode(ownWeb(w)); on {
@@ -1237,10 +1179,6 @@ func Handler(w Windows, gw *gateway.Server) http.Handler {
 	configRepairRoutes(mux, !isWeb(w))
 	gatewayFixRoutes(mux)
 	gatewayPauseRoutes(mux)
-	if !isWeb(w) {
-		appPageRoutes(mux)
-		remoteRoutes(mux, w)
-	}
 	privacyModelRoutes(mux, w)
 	maskingRoutes(mux)
 	builtinRoutes(mux)
@@ -1262,31 +1200,6 @@ func Handler(w Windows, gw *gateway.Server) http.Handler {
 		if onFonts != nil && (!sameFont(in.UIFont, cur.UIFont) || !sameFont(in.CodeFont, cur.CodeFont) || in.FallbackFont != cur.FallbackFont) {
 			onFonts()
 		}
-		if (in.Dock != cur.Dock || in.DockWindow != cur.DockWindow || in.DockNever != cur.DockNever) && onDock != nil {
-			onDock(in)
-		}
-		// the cards the menu bar shows, any of them (TrayUsage is only the first),
-		// how often, with their logos or not (Claude's or Anthropic's), beside the bird or not, as
-		// Windows' icon or not, and
-		// with their Pace numbers or not, with magpie's totals' cost or not,
-		// which of each subscription's windows, and the language the tooltip
-		// is in (yi_time), and the currency its totals' cost is in
-		if (!slices.Equal(settings.Load().TrayUsages, cur.TrayUsages) || in.TrayUsageEvery != cur.TrayUsageEvery ||
-			in.TrayNoLogos != cur.TrayNoLogos || in.TrayAnthropicMark != cur.TrayAnthropicMark || in.TrayNoBird != cur.TrayNoBird || in.TrayNoNumber != cur.TrayNoNumber || in.TrayPace != cur.TrayPace ||
-			in.TrayNoCost != cur.TrayNoCost || !maps.EqualFunc(in.TrayWindows, cur.TrayWindows, slices.Equal) || in.Lang != cur.Lang || in.ChineseUnits != cur.ChineseUnits ||
-			in.TrayCostIn() != cur.TrayCostIn()) && onTrayUsage != nil {
-			onTrayUsage()
-		}
-		// an alert turned on or moved is looked at now, the Mac asked for its
-		// leave to notify as it is turned on (#368)
-		if (in.UsageAlert != cur.UsageAlert || in.BalanceAlert != cur.BalanceAlert || in.ResetReminder != cur.ResetReminder || in.TurnDoneAlert != cur.TurnDoneAlert || in.MaskAlert != cur.MaskAlert) &&
-			(in.UsageAlert > 0 || in.BalanceAlert > 0 || in.ResetReminder > 0 || in.TurnDoneAlert > 0 || in.MaskAlert) && onAlerts != nil {
-			onAlerts()
-		}
-		// the tray menu follows the page's language (#301)
-		if in.Lang != cur.Lang && onLang != nil {
-			onLang()
-		}
 		writeJSON(rw, settingsState())
 	})
 	// whether usage reads as used or left: the Usage page's toggle and
@@ -1298,14 +1211,10 @@ func Handler(w Windows, gw *gateway.Server) http.Handler {
 			return
 		}
 		s := settings.Load()
-		changed := s.QuotaLeft != in.On
 		s.QuotaLeft = in.On
 		if err := settings.Save(s); err != nil {
 			fail(rw, err)
 			return
-		}
-		if changed && onTrayUsage != nil {
-			onTrayUsage()
 		}
 		writeJSON(rw, settingsState())
 	})
@@ -2213,44 +2122,6 @@ func Handler(w Windows, gw *gateway.Server) http.Handler {
 			fail(rw, err)
 			return
 		}
-		if w != nil {
-			w.SetTextSize(in.Size)
-		}
-		writeJSON(rw, settingsState())
-	})
-	// the quick panel's shortcut (panelkey.go): bound in the app first, so
-	// one the system refuses is said and not saved, the one before kept
-	mux.HandleFunc("POST /api/settings/panel-shortcut", func(rw http.ResponseWriter, r *http.Request) {
-		var in struct{ Shortcut string }
-		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-			fail(rw, err)
-			return
-		}
-		key, err := panelShortcut(in.Shortcut, runtime.GOOS)
-		if err != nil {
-			fail(rw, err)
-			return
-		}
-		s := settings.Load()
-		if key != "" && !panelKeysState().Can {
-			fail(rw, errors.New("This desktop doesn't let apps take a shortcut"))
-			return
-		}
-		if onPanelShortcut != nil {
-			if err := onPanelShortcut(key); err != nil {
-				fail(rw, err)
-				return
-			}
-		}
-		was := s.PanelShortcut
-		s.PanelShortcut = key
-		if err := settings.Save(s); err != nil {
-			if onPanelShortcut != nil {
-				_ = onPanelShortcut(was) // the saved one bound again
-			}
-			fail(rw, err)
-			return
-		}
 		writeJSON(rw, settingsState())
 	})
 	// the Usage page's order of its cards, which the tray panel's Allowances
@@ -2312,9 +2183,6 @@ func Handler(w Windows, gw *gateway.Server) http.Handler {
 		}
 		// the menu bar leaves out what the Overview hides (trayShown): it
 		// follows a card hidden or shown again at once
-		if (in.CardsHidden != nil || in.WindowsHidden != nil) && onTrayUsage != nil {
-			onTrayUsage()
-		}
 		writeJSON(rw, settingsState())
 	})
 	// the web pages that may call the gateway from a browser (#1051), as
@@ -2822,36 +2690,8 @@ func Handler(w Windows, gw *gateway.Server) http.Handler {
 		rw.WriteHeader(http.StatusNoContent)
 	})
 	mux.HandleFunc("POST /api/window/{action}", func(rw http.ResponseWriter, r *http.Request) {
-		switch r.PathValue("action") {
-		case "hide":
-			w.HidePanel()
-		case "main":
-			w.ShowMain(mainView(r.URL.Query()))
-		case "ontop":
-			// the title bar's pin (ontop.go)
-			on := r.URL.Query().Get("on") == "1"
-			if err := pinMain(w, on); err != nil {
-				fail(rw, err)
-				return
-			}
-			writeJSON(rw, map[string]bool{"onTop": on})
-			return
-		case "quit":
+		if r.PathValue("action") == "quit" {
 			w.Quit()
-		case "fit":
-			if h, g, ok := parseFit(r.URL.Query()); ok {
-				w.FitPanel(h, g)
-			}
-		case "tint":
-			if c, ms, ok := parseTint(r.URL.Query()); ok && w.TintPanel(c, ms) {
-				writeJSON(rw, map[string]bool{"ok": true})
-				return
-			}
-		case "titlebar":
-			if c, _, ok := parseTint(r.URL.Query()); ok && w.TintTitleBar(c, r.URL.Query().Get("dark") == "1") {
-				writeJSON(rw, map[string]bool{"ok": true})
-				return
-			}
 		}
 		rw.WriteHeader(http.StatusNoContent)
 	})

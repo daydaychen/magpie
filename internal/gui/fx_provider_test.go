@@ -57,30 +57,19 @@ func TestFXByProvider(t *testing.T) {
 			t.Fatalf("by provider: FX = %+v, want the rate and deepseek alone in yuan", got)
 		}
 	}
-	if c, _ := trayCurrency(); c != "usd" {
-		t.Fatalf("by provider, totals unset: menu bar in %s, want usd", c)
+	if c, _ := totalsCurrency(); c != "usd" {
+		t.Fatalf("by provider, totals unset: totals in %s, want usd", c)
 	}
 	if err := settings.Save(settings.Settings{Currency: settings.CurrencyByProvider, TotalCurrency: "cny"}); err != nil {
 		t.Fatal(err)
 	}
-	if c, rate := trayCurrency(); c != "cny" || rate != 7.25 {
-		t.Fatalf("by provider, totals in cny: menu bar in %s at %v", c, rate)
-	}
-	// the menu bar set apart from the totals (onkashiko on X), and the
-	// daily Bark message, a total, still in the totals'
-	if err := settings.Save(settings.Settings{Currency: settings.CurrencyByProvider, TotalCurrency: "cny", TrayCurrency: "usd"}); err != nil {
-		t.Fatal(err)
-	}
-	if c, _ := trayCurrency(); c != "usd" {
-		t.Fatalf("menu bar set to usd, totals in cny: menu bar in %s", c)
-	}
 	if c, rate := totalsCurrency(); c != "cny" || rate != 7.25 {
-		t.Fatalf("menu bar set to usd, totals in cny: totals in %s at %v", c, rate)
+		t.Fatalf("by provider, totals in cny: totals in %s at %v", c, rate)
 	}
-	if err := settings.Save(settings.Settings{Currency: "usd", TrayCurrency: "cny"}); err != nil {
+	if err := settings.Save(settings.Settings{Currency: "usd"}); err != nil {
 		t.Fatal(err)
 	}
-	if c, rate := trayCurrency(); c != "cny" || rate != 7.25 {
-		t.Fatalf("menu bar set to cny, totals in usd: menu bar in %s at %v", c, rate)
+	if c, _ := totalsCurrency(); c != "usd" {
+		t.Fatalf("totals in usd: totals in %s", c)
 	}
 }

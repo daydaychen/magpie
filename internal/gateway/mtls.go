@@ -86,7 +86,7 @@ func mtlsRefuses(r *http.Request) string {
 // would be let through: the page turning it on is asked, so it never
 // shuts out the computer it is open on.
 func NeedsClientCert(r *http.Request) string {
-	if clientCertAdmitted(r) || local(r) || ownAddress(r) || fromWSL(takeWSLPathKey(r)) {
+	if clientCertAdmitted(r) || local(r) || ownAddress(r) {
 		return ""
 	}
 	why := "magpie asks other computers for a client certificate it issued (Settings → Network and sharing → Require a client certificate), and this request came without a good one"
@@ -253,15 +253,4 @@ func ownServerCert(hello *tls.ClientHelloInfo) (*tls.Certificate, error) {
 	}
 	ownCerts.key, ownCerts.stamp, ownCerts.made, ownCerts.cert = key.String(), stampOf(st.CAFile()), time.Now(), &c
 	return &c, nil
-}
-
-// fromWSLNet: c's peer is on one of WSL's networks, at the address
-// Windows has there (a distro's agent, judged by its key in fromWSL).
-func fromWSLNet(c net.Conn) bool {
-	r, ok := c.RemoteAddr().(*net.TCPAddr)
-	l, ok2 := c.LocalAddr().(*net.TCPAddr)
-	if !ok || !ok2 {
-		return false
-	}
-	return slices.ContainsFunc(WSLNets(), func(n *net.IPNet) bool { return n.IP.Equal(l.IP) && n.Contains(r.IP) })
 }

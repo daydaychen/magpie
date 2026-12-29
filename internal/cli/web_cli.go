@@ -60,17 +60,6 @@ func webCmd(args []string) error {
 		}
 		return nil
 	}
-	// the app serves this page on this port already (Settings › Network
-	// and sharing › Browser access): its own is the one to open
-	if a, k := gui.AppPage(); a != "" && samePort(a, addr) && answers(a) {
-		link := webLink(a, k)
-		fmt.Println(green.Render("●"), "the magpie app serves this page:", bold.Render(link))
-		fmt.Println(muted.Render("  Settings › Network and sharing › Browser access turns it off"))
-		if open {
-			openInBrowser(link)
-		}
-		return nil
-	}
 	// what this page's gateway starts (agents, MCP servers) gets the node a
 	// version manager put on PATH only in the shell's profile, as the app's
 	// does: a service or autostart has none of it (#3803)

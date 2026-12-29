@@ -344,36 +344,6 @@ func TestPasskeyGoesWithItsKey(t *testing.T) {
 	}
 }
 
-// Browser access's New key takes the old key's passkeys away with it.
-func TestAppPageNewKeyDropsItsPasskeys(t *testing.T) {
-	passkeyHome(t)
-	t.Cleanup(func() { os.Remove(appPageFile()) })
-	if code, s := appPagePost(t, `{"mode":""}`); code != 200 {
-		t.Fatalf("browser access: %d %+v", code, s)
-	}
-	c, err := loadAppPage()
-	if err != nil || CheckWebKey(c.Key) != nil {
-		t.Fatalf("no key: %+v %v", c, err)
-	}
-	a, other := newSoftAuth(t, coseES256), newSoftAuth(t, coseES256)
-	if code, o := a.register(t, passkeyServed(c.Key), pkOrigin, c.Key, "", nil); code != 200 {
-		t.Fatalf("add: %d %v", code, o)
-	}
-	otherKey := "0123456789abcdef-other"
-	if code, o := other.register(t, passkeyServed(otherKey), pkOrigin, otherKey, "", nil); code != 200 {
-		t.Fatalf("add: %d %v", code, o)
-	}
-	if code, _ := appPagePost(t, `{"newKey":true}`); code != 200 {
-		t.Fatalf("new key: %d", code)
-	}
-	if l, err := passkeysUnder(c.Key); err != nil || len(l) != 0 {
-		t.Errorf("the old key's passkeys stayed: %v %v", l, err)
-	}
-	if l, err := passkeysUnder(otherKey); err != nil || len(l) != 1 {
-		t.Errorf("another key's passkey went too: %v %v", l, err)
-	}
-}
-
 // Every part of a sign-in is checked: a challenge this page gave, once and
 // for a sign-in; the origin the browser names in the signed data, in the
 // request and the one the passkey was made at; the site's rpId hash; the

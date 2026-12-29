@@ -1295,9 +1295,6 @@ func providerInfoWith(p provider.Provider, ls provider.Listing) providerJSON {
 		out.Account = &accountJSON{Account: *a, Agent: a.Agent}
 		out.Account.Name, out.Account.Icon = accountLabel(p)
 		out.Account.Logins = provider.Logins(a.Agent)
-		if a.Agent == "claude" {
-			out.Account.WSL = provider.ClaudeInWSL()
-		}
 		if pp, ok := provider.PluginOf(p.ID); ok && p.IsPlugin() {
 			// a plugin's sign-in: the page follows it by the provider's id
 			out.Account.Agent, out.Account.Builtin = p.ID, pp.ID

@@ -38,15 +38,9 @@ import (
 // webHost is the Windows a browser tab stands for.
 type webHost struct{ quit func() }
 
-func (webHost) HidePanel()                       {}
-func (webHost) ShowMain(string)                  {}
-func (h webHost) Quit()                          { h.quit() }
-func (webHost) OpenURL(u string) error           { return openOnHost(u) }
-func (webHost) Copy(string) bool                 { return false }
-func (webHost) FitPanel(int, Glide)              {}
-func (webHost) TintPanel([4]uint8, int) bool     { return false }
-func (webHost) TintTitleBar([4]uint8, bool) bool { return false }
-func (webHost) SetTextSize(int)                  {} // the browser zooms its own tab
+func (h webHost) Quit()                { h.quit() }
+func (webHost) OpenURL(u string) error { return openOnHost(u) }
+func (webHost) Copy(string) bool       { return false }
 func (webHost) OpenFolder(path string) error {
 	return errors.New("in the browser magpie can't open folders: it is " + tilde(path))
 }

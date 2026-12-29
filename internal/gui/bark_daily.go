@@ -12,6 +12,7 @@ import (
 
 	"github.com/yetone/magpie/internal/bark"
 	"github.com/yetone/magpie/internal/chatpush"
+	"github.com/yetone/magpie/internal/fx"
 	"github.com/yetone/magpie/internal/provider"
 	"github.com/yetone/magpie/internal/settings"
 	"github.com/yetone/magpie/internal/usage"
@@ -168,6 +169,16 @@ func (d *barkDaily) step(now time.Time, s settings.Settings, build func() (strin
 	return true
 }
 
+// totalsCurrency is the currency Settings shows a sum of costs in (a
+// total's, of every provider), and the yuan's rate when that is CNY.
+func totalsCurrency() (currency string, rate float64) {
+	currency = settings.Load().TotalCostIn()
+	if currency == "cny" {
+		rate = fx.Soon().CNYPerUSD // never waited for, as the Settings page's
+	}
+	return currency, rate
+}
+
 // barkSummary reads today's spend and the allowances now, and says them.
 func barkSummary(ctx context.Context, now time.Time) (title, body string) {
 	s := settings.Load()
@@ -179,7 +190,7 @@ func barkSummary(ctx context.Context, now time.Time) (title, body string) {
 		pct = barkNearPct
 	}
 	currency, rate := totalsCurrency()
-	return barkDailyText(trayLang(s.Lang, systemLang), trayTotalSum(usage.Today), currency, rate,
+	return barkDailyText(trayLang(s.Lang, systemLang), usage.Summarize(usage.Today).Totals, currency, rate,
 		provider.NearLimits(qs, pct, s.BalanceAlert, now), s.BalanceAlert, s.QuotaLeft, now)
 }
 

@@ -77,48 +77,23 @@ func TestTrayTimesInTheZoneSet(t *testing.T) {
 		}
 	}
 	t.Cleanup(func() { zone("") })
-	read := time.Date(2026, 9, 27, 1, 5, 0, 0, time.UTC)        // Sep 27 09:05 in Shanghai, Sep 26 18:05 in LA
-	now := time.Date(2026, 9, 28, 15, 0, 0, 0, time.UTC)        // 23:00 in Shanghai, 08:00 in LA
-	reset := time.Date(2026, 9, 28, 17, 30, 0, 0, time.UTC)     // 01:30 tomorrow in Shanghai, 10:30 today in LA
-	midnight := time.Date(2026, 9, 28, 15, 59, 30, 0, time.UTC) // 30s before Shanghai's midnight
-	asOf := func() string { return trayAsOf("en", provider.SubscriptionQuota{AsOf: &read}) }
+	now := time.Date(2026, 9, 28, 15, 0, 0, 0, time.UTC)    // 23:00 in Shanghai, 08:00 in LA
+	reset := time.Date(2026, 9, 28, 17, 30, 0, 0, time.UTC) // 01:30 tomorrow in Shanghai, 10:30 today in LA
 	clocks := func() []string {
 		return []string{provider.ResetClock(reset, now), alertClockZh(reset, now), alertClockJa(reset, now), alertClockDe(reset, now)}
-	}
-	summed := func() int {
-		var n int
-		old := trayQuerySum
-		trayQuerySum = func(usage.Period) usage.Totals { n++; return usage.Totals{} }
-		defer func() { trayQuerySum = old }()
-		var m trayTotalMemo
-		m.sum(usage.Today, midnight)
-		m.sum(usage.Today, midnight.Add(40*time.Second))
-		return n
 	}
 
 	zone("Asia/Shanghai")
 	if settings.Location().String() != sh.String() {
 		t.Fatalf("zone %v", settings.Location())
 	}
-	if got := asOf(); got != "\nas of Sep 27 09:05, couldn't be read just now" {
-		t.Errorf("Shanghai: as of %q", got)
-	}
 	if got, want := clocks(), []string{"tomorrow 01:30", "明天 01:30", "明日 01:30", "morgen um 01:30"}; strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Errorf("Shanghai: resets %q, want %q", got, want)
 	}
-	if n := summed(); n != 2 {
-		t.Errorf("Shanghai: Today summed %d times across its midnight, want 2", n)
-	}
 
 	zone("")
-	if got := asOf(); got != "\nas of Sep 26 18:05, couldn't be read just now" {
-		t.Errorf("system: as of %q", got)
-	}
 	if got, want := clocks(), []string{"10:30", "10:30", "10:30", "um 10:30"}; strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Errorf("system: resets %q, want %q", got, want)
-	}
-	if n := summed(); n != 1 {
-		t.Errorf("system: Today summed %d times within LA's day, want 1", n)
 	}
 }
 

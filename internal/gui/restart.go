@@ -80,9 +80,6 @@ func restartSelfNow(web, window bool, view string) bool {
 // magpie web's (it runs again in its place). view is the tab the window's
 // page is on, to come back to it.
 func restartAppFrom(w Windows, view string) (Windows, bool) {
-	if a, ok := w.(appWebHost); ok {
-		return a.app, restartSelfNow(false, mainShown(a.app), "")
-	}
 	return w, restartSelfNow(ownWeb(w), view != "" || mainShown(w), view)
 }
 

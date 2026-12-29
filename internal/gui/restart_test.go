@@ -80,19 +80,6 @@ func TestRestartStartsMagpieAgain(t *testing.T) {
 	}
 	fail = nil
 
-	// a browser on the app's page: the app restarts and quits
-	got = nil
-	inner := quitSays{quit: make(chan struct{}, 1)}
-	if rec := post(appWebHost{webHost{}, inner}, `{"view":"usage"}`); rec.Code != http.StatusNoContent {
-		t.Fatalf("from a browser: %d %s", rec.Code, rec.Body)
-	}
-	if len(got) != 1 || got[0].view != "" {
-		t.Fatalf("from a browser relaunched %+v: the app, not a tab of the browser's", got)
-	}
-	if !quits(inner) {
-		t.Fatal("the app didn't quit for a browser's restart")
-	}
-
 	// magpie web: run again in its place, nothing relaunched
 	got = nil
 	quit := make(chan struct{}, 1)
