@@ -217,13 +217,14 @@ func TestPluginCheckinTakesOverTheVendors(t *testing.T) {
 		id   string
 		want bool
 	}{
-		{settings.Settings{QoderCheckin: true}, "qoder", true},
-		{settings.Settings{QoderCheckin: true}, QoderCNID, true},
-		{settings.Settings{QoderCheckin: true, PluginCheckins: map[string]bool{"qoder": false}}, "qoder", false},
-		{settings.Settings{WorkBuddyCheckin: true}, "workbuddy", true},
+		{settings.Settings{}, "qoder", false},
+		{settings.Settings{}, QoderCNID, false},
+		{settings.Settings{PluginCheckins: map[string]bool{"qoder": true}}, "qoder", true},
+		{settings.Settings{}, "workbuddy", false},
 		{settings.Settings{TraeCheckin: true}, TraeCNID, true},
+		{settings.Settings{TraeCheckin: true, PluginCheckins: map[string]bool{"trae-cn": false}}, TraeCNID, false},
 		{settings.Settings{MiniMaxCheckin: true}, MiniMaxCodeGlobalID, true},
-		{settings.Settings{QoderCheckin: true}, "fakeco", false},
+		{settings.Settings{TraeCheckin: true}, "fakeco", false},
 		{settings.Settings{PluginCheckins: map[string]bool{"fakeco": true}}, "fakeco", true},
 	} {
 		if got := PluginCheckinOn(c.s, c.id); got != c.want {

@@ -259,14 +259,10 @@ func PluginCheckinOn(s settings.Settings, id string) bool {
 		return on
 	}
 	switch id {
-	case wbCN.id:
-		return s.WorkBuddyCheckin
 	case TraeCNID:
 		return s.TraeCheckin
 	case MiniMaxCodeID, MiniMaxCodeGlobalID:
 		return s.MiniMaxCheckin
-	case "qoder", QoderCNID:
-		return s.QoderCheckin
 	}
 	return false
 }

@@ -29,7 +29,7 @@ func TestCheckinAccountSetting(t *testing.T) {
 		t.Setenv(v, "")
 	}
 	s := settings.Load()
-	s.WorkBuddyCheckin, s.CheckinOff = true, []string{"workbuddy|u2"}
+	s.TraeCheckin, s.CheckinOff = true, []string{"trae|u2"}
 	if err := settings.Save(s); err != nil {
 		t.Fatal(err)
 	}
@@ -45,18 +45,18 @@ func TestCheckinAccountSetting(t *testing.T) {
 	off := func(want ...string) {
 		t.Helper()
 		got := settings.Load()
-		if !slices.Equal(got.CheckinOff, want) || !got.WorkBuddyCheckin {
-			t.Fatalf("checkinOff %q (want %q), workbuddyCheckin %v", got.CheckinOff, want, got.WorkBuddyCheckin)
+		if !slices.Equal(got.CheckinOff, want) || !got.TraeCheckin {
+			t.Fatalf("checkinOff %q (want %q), traeCheckin %v", got.CheckinOff, want, got.TraeCheckin)
 		}
 	}
-	post("/api/settings/checkin-account", `{"key":"workbuddy|u1","on":false}`)
-	off("workbuddy|u2", "workbuddy|u1")
-	post("/api/settings/checkin-account", `{"key":"workbuddy|u1","on":false}`)
-	off("workbuddy|u2", "workbuddy|u1")
-	post("/api/settings", `{"theme":"dark","workbuddyCheckin":true}`)
-	off("workbuddy|u2", "workbuddy|u1")
-	post("/api/settings/checkin-account", `{"key":"workbuddy|u1","on":true}`)
-	off("workbuddy|u2")
+	post("/api/settings/checkin-account", `{"key":"trae|u1","on":false}`)
+	off("trae|u2", "trae|u1")
+	post("/api/settings/checkin-account", `{"key":"trae|u1","on":false}`)
+	off("trae|u2", "trae|u1")
+	post("/api/settings", `{"theme":"dark","traeCheckin":true}`)
+	off("trae|u2", "trae|u1")
+	post("/api/settings/checkin-account", `{"key":"trae|u1","on":true}`)
+	off("trae|u2")
 
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, httptest.NewRequest("POST", "/api/settings/checkin-account", strings.NewReader(`{"on":false}`)))
