@@ -24,7 +24,8 @@
 .pm-find input { flex: 1; min-width: 0; border: 0; outline: none; background: none; color: var(--fg); font: inherit; font-size: 12.5px; }
 .pm-find input::placeholder { color: var(--faint); }
 .pm-find input::-webkit-search-cancel-button { cursor: default; }
-.pm-body { gap: 18px; padding: 10px 0 18px; }
+.pm-body { display: flex; flex-direction: column; flex: none; gap: 18px; padding: 10px 0 18px; }
+.pm-body.enter { animation: content-in .22s var(--ease); }
 
 /* the week's picks: the day's plugin, the most downloaded, the most starred */
 .pm-recs { gap: 10px; }
