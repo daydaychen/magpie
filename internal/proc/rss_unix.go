@@ -177,3 +177,12 @@ func sumTree(rows []resident, root int) (int64, bool) {
 	}
 	return total, total > 0
 }
+
+// parseKiB is a /proc/meminfo value in KiB, in bytes.
+func parseKiB(s string) (int64, bool) {
+	kb, err := strconv.ParseInt(s, 10, 64)
+	if err != nil || kb <= 0 {
+		return 0, false
+	}
+	return kb << 10, true
+}
