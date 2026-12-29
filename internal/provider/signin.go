@@ -901,15 +901,6 @@ func addLogin(l savedLogin) (using bool, err error) { return addLoginNamed(&l) }
 // for it, @zzstar101 on X) is done to it, not to the first workspace.
 func addLoginNamed(in *savedLogin) (using bool, err error) { return addLoginAs(in, false) }
 
-// addImportedLogin is addLogin for a sign-in brought in from a file
-// (login_import.go). For an account magpie has already it is only the
-// account's new credential (xjdata on X: an outside tool signs in to it
-// again and hands magpie the new auth.json): the account stays on or off
-// and paused or not as the user left it, and the agent stays signed in to
-// the account it was. Its name, so its proxy and other settings, and its
-// id are kept as for any sign-in anew.
-func addImportedLogin(l savedLogin) (using bool, err error) { return addLoginAs(&l, true) }
-
 // addLoginAs is addLoginNamed; update keeps an account magpie has as it
 // was but for its credential (addImportedLogin).
 func addLoginAs(in *savedLogin, update bool) (using bool, err error) {

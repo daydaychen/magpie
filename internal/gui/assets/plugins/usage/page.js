@@ -4748,14 +4748,6 @@ function renderLedger() {
 // no known price" (tony, Discord)
 const sessModelNames = (models) => [...new Set(models.map((m) => m || t("a model with no name")))].join(", ");
 
-// wslBadge marks a session an agent ran in a WSL distro, read through
-// \\wsl.localhost; its resume command runs it there through wsl.exe
-function wslBadge(s) {
-  const b = el("span", "badge wsl", "WSL " + s.wsl);
-  b.title = t("In WSL {distro}: resumed there through wsl.exe", { distro: s.wsl });
-  return b;
-}
-
 // sessModelsText: a session's models, the first two and how many more, and
 // where magpie's gateway sent its calls, the most first: a routing group's
 // member and the reasoning it was asked for
@@ -6233,7 +6225,6 @@ function sessionItem(s) {
   who.append(el("div", "name", s.title || t("(no prompt)")));
   const sub = el("div", "sub", [s.cwd ? baseName(s.cwd) : "", sessModelsText(s), ago(s.last)].filter(Boolean).join(" · "));
   sub.title = [s.cwd, ...(s.via || []).map(viaText)].filter(Boolean).join("\n");
-  if (s.wsl) sub.prepend(wslBadge(s), " ");
   who.append(sub);
   r.append(who, ...sessSpent(s));
   const go = el("span", "sess-go");
@@ -6272,7 +6263,6 @@ function sessionDetail(s) {
     d.append(l);
   };
   line(t("Time"), stamp(s.start) + " – " + stamp(s.last));
-  if (s.wsl) line("WSL", s.wsl);
   if (s.cwd) line(t("Folder"), s.cwd);
   line(t("Session ID"), s.id, copyBtn(s.id, t("Session id")));
   if (s.resume) {

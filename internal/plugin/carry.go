@@ -32,28 +32,6 @@ func AuthEntries() (map[string]json.RawMessage, error) {
 	return m, nil
 }
 
-// AuthWho is who a sign-in entry is signed in as (its accountId, or the
-// email it carries), "" when it doesn't say.
-func AuthWho(raw json.RawMessage) string {
-	var a storedAuth
-	if json.Unmarshal(raw, &a) != nil {
-		return ""
-	}
-	return firstNonEmpty(a.AccountID, a.Metadata.Email, a.Email)
-}
-
-// AuthExpires is when an OAuth sign-in entry's access token runs out, in
-// Unix milliseconds: a later one is a later refresh. 0 when it doesn't say.
-func AuthExpires(raw json.RawMessage) int64 {
-	var a struct {
-		Expires int64 `json:"expires"`
-	}
-	if json.Unmarshal(raw, &a) != nil {
-		return 0
-	}
-	return a.Expires
-}
-
 // EditAuth changes plugin-auth.json under plugin-auth.json.lock, which
 // host.js takes too, read afresh there: f gets the sign-ins by key and
 // says whether it changed them. A file that can't be read is not written

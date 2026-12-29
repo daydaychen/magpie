@@ -761,8 +761,6 @@ type accountJSON struct {
 	// Builtin is a plugin's provider id, for a plugin beside a built-in
 	// subscription (cursor-plugin's cursor): its plan named as the built-in's
 	Builtin string `json:"builtin,omitempty"`
-	// WSL is the distro Claude Code runs in, for a Windows with none of its own
-	WSL string `json:"wsl,omitempty"`
 	// NoUsage: magpie reads none of these accounts' usage
 	// (provider.UsageWithheld), so each row says why, not "No allowance
 	// reported" (KorwinTeo on X)

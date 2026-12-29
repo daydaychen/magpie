@@ -1214,12 +1214,10 @@ func AgentSuffix(agent string) string {
 	return settings.Shared().AgentSuffix[suffixKey(agent)]
 }
 
-// suffixKey is the id an agent's own mode is kept by: a WSL copy and a
-// named profile (omp#work) keep their lists by the agent's, as
-// Agent.ListsFor does
+// suffixKey is the id an agent's own mode is kept by: a named profile
+// (omp#work) keeps its lists by the agent's, as Agent.ListsFor does
 func suffixKey(agent string) string {
-	id, _, _ := strings.Cut(strings.ToLower(strings.TrimSpace(agent)), "@wsl:")
-	id, _, _ = strings.Cut(id, "#")
+	id, _, _ := strings.Cut(strings.ToLower(strings.TrimSpace(agent)), "#")
 	return id
 }
 

@@ -140,16 +140,6 @@ func SetReads(all *bool, agents map[string]bool) error {
 	return setReads(all, agents, false)
 }
 
-// SetEveryRead is `magpie sessions read on|off all`: every agent is read
-// or not, those found later and each in agents, and each one a choice was
-// saved for too, its folder there or not. An agent's own choice is asked
-// before All, so one saved on while its folder was gone stayed read
-// through "off all", and its sessions showed again once the folder came
-// back (#8794); one saved off stayed off through "on all".
-func SetEveryRead(on bool, agents map[string]bool) error {
-	return setReads(&on, agents, true)
-}
-
 // setReads is SetReads, and with every SetEveryRead: all is given then.
 func setReads(all *bool, agents map[string]bool, every bool) error {
 	err := settings.SetSessionReads(func(cur *settings.SessionReads) *settings.SessionReads {

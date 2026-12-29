@@ -37,15 +37,6 @@ func ownAgent(p Provider, agent string) bool {
 	return agent != "" && agent != "plugin" && p.Account != nil && p.Account.Agent == agent
 }
 
-// IsOwn reports whether the provider pid is agent's own subscription.
-func IsOwn(pid, agent string) bool {
-	if agent == "" || agent == "plugin" {
-		return false
-	}
-	p, err := findIn(sharedAll(), pid)
-	return err == nil && ownAgent(*p, agent)
-}
-
 // bareModelID is id without Claude Code's [1m] mark, and whether it is a model's
 // id with no provider in it and no group's ref.
 func bareModelID(id string) (string, bool) {

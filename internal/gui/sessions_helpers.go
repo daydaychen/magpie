@@ -31,28 +31,6 @@ func forgetStats() {}
 // page goes at once.
 func coldTurn(h http.HandlerFunc) http.HandlerFunc { return h }
 
-// underTightGC runs fn letting the heap grow by a tenth of what it holds,
-// or by tightGCRoom when that is more (tightPercent), before a
-// collection, not Go's default of all of it, and then puts back
-// what was set; a GOGC the user set lower, or off, is kept. The usage
-// page's read of the whole history holds every row of it at once (~270 MB
-// live for 390k calls), and a cold start that rests at ~200 MB peaked at
-// 555–587 MB in Activity Monitor there; under a quarter, 410–438 MB. That read
-// and Codex's effort, which reads the whole ledger again while the page
-// still holds its rows, run under it: the warm-up as a whole did too for
-// ~11 s more CPU.
-//
-// It sets no memory limit. It held the memory Go asked of the system to
-// what it held when fn began, and a cold start then reached the limit
-// with the heap all live: from ~11 s to ~24 s it collected every ~160 ms,
-// a core's worth, 3:39 of CPU in its first 60 s for 390k calls and 1166
-// collections. Without it, 2:03–2:06 and 618, and the footprint's peak
-// the same, 835–863 MB against 855 (#2278).
-func underTightGC(fn func()) {
-	defer tightenGC()()
-	fn()
-}
-
 // tightGC is what the reads under a tight GC hold: the first to begin sets
 // it, and the last to end puts back what was set before it. Each read
 // putting back what it found let two at once leave GOGC tight for good,
@@ -172,32 +150,6 @@ func retightenGC() {
 		}
 	}
 	afterNextGC(retightenGC)
-}
-
-// steadyGCStart has the heap grow by a quarter of what it holds before a
-// collection, or by steadyGCRoom when that is more, not Go's default of
-// all of it, for the life of the process; a GOGC the user set is kept.
-// A window resting on ~60 MB live polls /api/state, /api/drift and
-// /api/providers, ~10 MB thrown away a round, so at the default its
-// footprint peaked at 138 MB and under half at 107-108 MB. On a real
-// account's history (~100 MB live) a quarter took the resting footprint
-// from 171 to 146 MB and its peak from 200 to 166 MB, with 60 busy poll
-// rounds at 5.14s of CPU against 5.12s. Reads under a tight GC still set
-// their tenth while they run.
-func steadyGCStart() {
-	if os.Getenv("GOGC") != "" {
-		return
-	}
-	tightGC.Lock()
-	defer tightGC.Unlock()
-	tightGC.steady = true
-	if tightGC.n == 0 {
-		debug.SetGCPercent(steadyPercent(0))
-	}
-	if !tightGC.hooked {
-		tightGC.hooked = true
-		afterNextGC(retightenGC)
-	}
 }
 
 // steadyGCPercent is the quarter steadyGCStart lets the heap grow by.

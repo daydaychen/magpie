@@ -102,13 +102,6 @@ func RestoreGroups(gs []Group) error {
 // removed by them.
 func Mirror(ps []Provider, gs []Group) error { return mirror(ps, gs, false) }
 
-// MirrorKeepingSettings is Mirror with each provider here keeping its own
-// settings (WithSettingsOf), as a computer whose provider settings stay
-// on it (davsync's Config.ProviderSettingsHere) takes another's list and
-// keys: a provider new here takes the settings it came with, which it
-// needs some of.
-func MirrorKeepingSettings(ps []Provider, gs []Group) error { return mirror(ps, gs, true) }
-
 func mirror(ps []Provider, gs []Group, settingsHere bool) error {
 	f, err := read()
 	if err != nil {
@@ -307,17 +300,4 @@ func SetThisDevice(id string, only bool) error {
 	}
 	p.ThisDevice = only
 	return Save(*p)
-}
-
-// SyncedOnly is the providers and their order without those kept on this
-// computer (ThisDevice): what sync sends out.
-func SyncedOnly(ps []Provider, order []string) ([]Provider, []string) {
-	here := map[string]bool{}
-	out := slices.DeleteFunc(slices.Clone(ps), func(p Provider) bool {
-		if p.ThisDevice {
-			here[p.ID] = true
-		}
-		return p.ThisDevice
-	})
-	return out, slices.DeleteFunc(slices.Clone(order), func(id string) bool { return here[id] })
 }

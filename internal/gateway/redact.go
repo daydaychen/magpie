@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -47,16 +46,6 @@ func maskingFor(ctx context.Context) (context.Context, gwmw.Masker, error) {
 	}
 	m, err := gwmw.Masking(redactionWanted())
 	return ctx, m, err
-}
-
-// redacted masks a request's secrets, as the settings say, before it goes
-// to a vendor, and wraps w so what the vendor answers has them back; done
-// writes what the wrapper still holds. Nothing masked, nothing wrapped. It
-// fails closed: masking wanted with no masker serving, or a masker that
-// fails, is an error, and the request goes nowhere (gwmw.Masking).
-func redacted(ctx context.Context, w http.ResponseWriter, body []byte) (http.ResponseWriter, []byte, func(), error) {
-	w, body, done, _, err := redactedHits(ctx, w, body)
-	return w, body, done, err
 }
 
 // redactedHits is redacted with what it swapped, for the record of it
@@ -125,14 +114,6 @@ func toldBack(rw http.ResponseWriter, done func(), h *maskHits) func() {
 	}
 }
 
-// redactedPrompt masks a parsed image or video prompt before any vendor
-// body is built, including multipart forms, and restores the reply's text.
-// It fails closed as redacted does.
-func redactedPrompt(ctx context.Context, w http.ResponseWriter, prompt string) (http.ResponseWriter, string, func(), error) {
-	w, masked, done, _, err := redactedPromptHits(ctx, w, prompt)
-	return w, masked, done, err
-}
-
 // redactedPromptHits is redactedPrompt with what it swapped.
 func redactedPromptHits(ctx context.Context, w http.ResponseWriter, prompt string) (http.ResponseWriter, string, func(), maskHits, error) {
 	m, masked, h, err := maskTextHits(ctx, prompt)
@@ -146,13 +127,6 @@ func redactedPromptHits(ctx context.Context, w http.ResponseWriter, prompt strin
 	rw, done := m.Writer(w)
 	done = toldBack(rw, done, &h)
 	return rw, masked, done, h, nil
-}
-
-// maskedText is s masked as the settings say, and how many values it
-// swapped; an error when it can't be (fail closed).
-func maskedText(ctx context.Context, s string) (string, int, error) {
-	_, masked, h, err := maskTextHits(ctx, s)
-	return masked, h.n, err
 }
 
 // maskTextHits is maskedText with the masker that masked it and what it
@@ -271,13 +245,6 @@ func withMaskedAs(r *http.Request, fp string) *http.Request {
 	return r.WithContext(context.WithValue(r.Context(), maskedAsKey{}, fp))
 }
 
-// maskedAsOf is the fingerprint ctx's request was masked by, "" for one
-// not masked.
-func maskedAsOf(ctx context.Context) string {
-	fp, _ := ctx.Value(maskedAsKey{}).(string)
-	return fp
-}
-
 // maskedBefore says r came from another magpie that masked it already by
 // the settings this one masks by (MaskedAsHeader): masking it again here
 // finds nothing the first pass left, and costs the request another run of
@@ -302,34 +269,6 @@ func maskedBefore(r *http.Request) (string, bool) {
 // what had to match). Raise it with the commit that makes the masker find
 // something more, so a request from an older build is masked again.
 const maskerSince = 3584
-
-// sameMasking says a request masked as told (maskedAs, a sender's
-// ownMaskedAs) needs no pass by own's settings: the same settings
-// (masking.Fingerprint) and a masker of the sender's build no older than
-// maskerSince. A build that isn't a release's, or one older than it, or a
-// header of another form, masks again.
-func sameMasking(own, told string) bool {
-	_, ownFP, ok1 := strings.Cut(own, "/")
-	ver, fp, ok2 := strings.Cut(told, "/")
-	if !ok1 || !ok2 || fp == "" || fp != ownFP {
-		return false
-	}
-	if told == own {
-		return true
-	}
-	return buildOf(ver) >= maskerSince
-}
-
-// buildOf is the release number of a version as 0.1.3771, v0.1.3771 or
-// v0.1.3771-dirty names it, 0 for any other.
-func buildOf(v string) int {
-	m := buildRe.FindStringSubmatch(v)
-	if m == nil {
-		return 0
-	}
-	n, _ := strconv.Atoi(m[1])
-	return n
-}
 
 var buildRe = lazyre.New(`^v?0\.1\.(\d{1,7})(?:$|[-+])`)
 

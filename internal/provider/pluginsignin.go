@@ -264,14 +264,6 @@ func PluginAPIKey(ctx context.Context, id string, method int, inputs map[string]
 	return PluginSignedIn(saved), nil
 }
 
-// PluginImportable is whether the subscription id (a magpie id) is a
-// plugin's that takes accounts from a file (auth.import). Factory's
-// plugin has its own importer here (ImportFactoryKeys), which goes first.
-func PluginImportable(id string) bool {
-	pp, ok := PluginOf(id)
-	return ok && pp.Importable
-}
-
 // ImportPluginFiles brings in the accounts the files' texts hold for the
 // plugin's subscription id (a magpie id): the plugin reads them, checks
 // each with its vendor as a sign-in does, and keeps the ones it takes,

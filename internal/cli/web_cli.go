@@ -7,7 +7,6 @@ import (
 	"net/url"
 	"os"
 	"strings"
-	"time"
 
 	"github.com/yetone/magpie/internal/daemon"
 	"github.com/yetone/magpie/internal/gateway"
@@ -108,20 +107,6 @@ func samePort(a, b string) bool {
 	_, pa, ea := net.SplitHostPort(a)
 	_, pb, eb := net.SplitHostPort(b)
 	return ea == nil && eb == nil && pa == pb
-}
-
-// answers: something listens on addr's port on this computer.
-func answers(addr string) bool {
-	_, port, err := net.SplitHostPort(addr)
-	if err != nil {
-		return false
-	}
-	c, err := net.DialTimeout("tcp", net.JoinHostPort("127.0.0.1", port), 500*time.Millisecond)
-	if err != nil {
-		return false
-	}
-	c.Close()
-	return true
 }
 
 // printWeb prints where a started page is, and what its link carries.

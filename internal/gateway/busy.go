@@ -136,16 +136,6 @@ func (s *Server) CodexBusy() (int, time.Time) {
 	return n, last
 }
 
-// bridgeTurn counts a turn served through the subscription bridge for
-// Busy.Bridge until done is called.
-func (s *Server) bridgeTurn() (done func()) {
-	s.bridgeInFlight.Add(1)
-	return func() {
-		s.bridgeDone.Store(time.Now().UnixNano())
-		s.bridgeInFlight.Add(-1)
-	}
-}
-
 // counted is h with its requests counted for Busy.
 func (s *Server) counted(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

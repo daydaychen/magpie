@@ -1,19 +1,10 @@
 package omarchy
 
 import (
-	"bufio"
-	"context"
-	"encoding/json"
 	"fmt"
-	"net"
 	"os"
-	"path/filepath"
 	"runtime"
 	"strconv"
-	"time"
-
-	"github.com/yetone/magpie/internal/appdir"
-	"github.com/yetone/magpie/internal/proc"
 )
 
 // Hyprland is whether magpie runs under Hyprland, Omarchy's compositor or
@@ -51,22 +42,6 @@ func (m hyprMonitor) size() (w, h int) {
 	return w, h
 }
 
-// PanelAt is where a drop-down panel width wide goes: under the bar, its
-// middle at the cursor (which has just clicked the icon it drops from),
-// kept PanelGap inside the monitor the cursor is on. mon is that monitor's
-// name, and x, y are from its top left corner, as Hyprland's move rule
-// takes them: it adds the monitor's own place to them, so a monitor not at
-// 0,0 was counted twice and the panel opened off the screen (#1785). maxH
-// is the room it has down to the bottom of that monitor's work area.
-func PanelAt(width int) (mon string, x, y, maxH int, ok bool) {
-	var cur struct{ X, Y int }
-	var mons []hyprMonitor
-	if hyprJSON("cursorpos", &cur) != nil || hyprJSON("monitors", &mons) != nil {
-		return "", 0, 0, 0, false
-	}
-	return panelAt(width, cur.X, cur.Y, mons)
-}
-
 // panelAt takes the cursor in layout coordinates, across every monitor (as
 // hyprctl cursorpos gives it), and answers from the corner of the one it is
 // on.
@@ -82,16 +57,6 @@ func panelAt(width, cx, cy int, mons []hyprMonitor) (mon string, x, y, maxH int,
 		return m.Name, x, y, h - m.Reserved[3] - PanelGap - y, true
 	}
 	return "", 0, 0, 0, false
-}
-
-// PlacePanel gives the window titled title a rule of its own (replacing
-// the last one, by name): floating, pinned to every workspace, on monitor
-// mon at x, y from its corner, with no border and fully opaque — the page
-// draws its own frame, in the border's colour. It is asked each time the
-// panel opens, as where it goes follows the click, and a config reload
-// drops rules made this way.
-func PlacePanel(title, mon string, x, y int) error {
-	return hyprctl("eval", panelRule(title, mon, x, y))
 }
 
 // panelRule is PlacePanel's rule. The monitor is named so that the move
@@ -114,56 +79,6 @@ func panelRule(title, mon string, x, y int) string {
 // announces each one on Hyprland's event socket, and WatchClicks hears it.
 const clickEvent = "magpie-click"
 
-// ReportClicks has Hyprland announce every left click, until StopClicks.
-func ReportClicks() error {
-	return hyprctl("eval", `if magpie_click then magpie_click:remove() end magpie_click = hl.bind("mouse:272", function() hl.dispatch(hl.dsp.event("`+clickEvent+`")) end, { non_consuming = true })`)
-}
-
-// StopClicks takes the bind away again.
-func StopClicks() error {
-	return hyprctl("eval", `if magpie_click then magpie_click:remove() magpie_click = nil end`)
-}
-
-// WatchClicks calls click on each click ReportClicks announces, for as long
-// as magpie runs, reconnecting when Hyprland restarts.
-func WatchClicks(click func()) {
-	sock := filepath.Join(appdir.Getenv("XDG_RUNTIME_DIR"), "hypr", os.Getenv("HYPRLAND_INSTANCE_SIGNATURE"), ".socket2.sock")
-	for {
-		if c, err := net.Dial("unix", sock); err == nil {
-			sc := bufio.NewScanner(c)
-			for sc.Scan() {
-				if sc.Text() == "custom>>"+clickEvent {
-					click()
-				}
-			}
-			c.Close()
-		}
-		time.Sleep(2 * time.Second)
-	}
-}
-
-// ClickedOutside is whether the pointer, which has just clicked, is off the
-// window titled title and below the bar: a click on the bar is left to the
-// icon it lands on, so the panel's own icon toggles it rather than closing
-// and reopening it.
-func ClickedOutside(title string) bool {
-	var cur struct{ X, Y int }
-	var clients []struct {
-		Title string
-		At    [2]int
-		Size  [2]int
-	}
-	if hyprJSON("cursorpos", &cur) != nil || hyprJSON("clients", &clients) != nil {
-		return false
-	}
-	for _, w := range clients {
-		if w.Title == title {
-			return outside(cur.X, cur.Y, w.At, w.Size)
-		}
-	}
-	return false
-}
-
 func outside(x, y int, at, size [2]int) bool {
 	if y < at[1]-PanelGap { // the bar
 		return false
@@ -180,27 +95,4 @@ func regexpQuote(s string) string {
 		b = append(b, s[i])
 	}
 	return string(b)
-}
-
-func hyprJSON(what string, v any) error {
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-	defer cancel()
-	out, err := proc.CommandContext(ctx, "hyprctl", "-j", what).Output()
-	if err != nil {
-		return err
-	}
-	return json.Unmarshal(out, v)
-}
-
-func hyprctl(args ...string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-	defer cancel()
-	out, err := proc.CommandContext(ctx, "hyprctl", args...).CombinedOutput()
-	if err != nil {
-		return fmt.Errorf("hyprctl %s: %v: %s", args[0], err, out)
-	}
-	if s := string(out); s != "ok" && s != "ok\n" && s != "" {
-		return fmt.Errorf("hyprctl %s: %s", args[0], s)
-	}
-	return nil
 }

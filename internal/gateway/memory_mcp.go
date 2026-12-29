@@ -855,12 +855,3 @@ func rememberMemoryClient(r *http.Request, m mcpMessage) {
 	}
 	memoryClients.set(sid, agent)
 }
-
-// RunClient names the agent behind a request to /mcp/run/<server>, the
-// route only Codex is given: what its headers say, else Codex.
-func RunClient(r *http.Request) string {
-	if a := memoryAgent(agentOf(r)); a != "" {
-		return a
-	}
-	return "codex"
-}

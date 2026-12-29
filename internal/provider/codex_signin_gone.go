@@ -222,10 +222,3 @@ func noteCodexGoneNow() {
 		catalog.Touched()
 	}
 }
-
-// NoteCodexSignInGoneForTest records refresh as refused for good in dir,
-// as a refresh OpenAI refused would, and says where the record is.
-func NoteCodexSignInGoneForTest(dir, refresh string) (record string) {
-	setCodexGone(dir, codexGoneHash(refresh))
-	return codexGonePath()
-}

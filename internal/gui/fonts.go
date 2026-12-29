@@ -1,14 +1,12 @@
 package gui
 
 import (
-	"encoding/json"
 	"net/http"
 	"slices"
 	"strings"
 	"sync"
 
 	"github.com/yetone/magpie/internal/fonts"
-	"github.com/yetone/magpie/internal/settings"
 )
 
 // onFonts updates existing webviews even while the other one has focus.
@@ -16,11 +14,6 @@ var onFonts func()
 
 func sameFont(a, b *fonts.Face) bool {
 	return a == nil && b == nil || a != nil && b != nil && *a == *b
-}
-
-func fontSettingsJS(s settings.Settings) string {
-	b, _ := json.Marshal(map[string]any{"uiFont": s.UIFont, "codeFont": s.CodeFont, "fallbackFont": s.FallbackFont})
-	return "window.receiveFonts?.(" + string(b) + ");"
 }
 
 // The fonts installed on the computer magpie runs on, for its windows and

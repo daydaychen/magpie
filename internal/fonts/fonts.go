@@ -109,11 +109,3 @@ func styleRank(style string) int {
 		return 2
 	}
 }
-
-// OpenType and DirectWrite share these width classes.
-func width(n int) float64 {
-	if n < 1 || n > 9 {
-		return 100
-	}
-	return [...]float64{50, 62.5, 75, 87.5, 100, 112.5, 125, 150, 200}[n-1]
-}

@@ -91,14 +91,8 @@ func agySystemKeyring() (agyKeyring, error) {
 }
 
 // agyLinuxUsesFile says agy keeps its sign-in in its file rather than the
-// Secret Service on this Linux: under WSL, or with no D-Bus session.
+// Secret Service on this Linux with no D-Bus session.
 var agyLinuxUsesFile = func() bool {
-	if os.Getenv("WSL_DISTRO_NAME") != "" || os.Getenv("WSL_INTEROP") != "" {
-		return true
-	}
-	if _, err := os.Stat("/proc/sys/fs/binfmt_misc/WSLInterop"); err == nil {
-		return true
-	}
 	return os.Getenv("DBUS_SESSION_BUS_ADDRESS") == ""
 }
 

@@ -476,10 +476,3 @@ func pad(s string, w int) string {
 	}
 	return s
 }
-
-func tilde(p string) string {
-	if home, err := os.UserHomeDir(); err == nil && home != "" && strings.HasPrefix(p, home) {
-		return "~" + p[len(home):]
-	}
-	return p
-}

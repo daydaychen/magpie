@@ -312,12 +312,6 @@ func desktopWindowSaid(e provider.Entry) string {
 	return strconv.Itoa((e.Context+500)/1000) + "K context window"
 }
 
-// DesktopListed1M says Claude Desktop is shown e by its "[1m]" id, which
-// its Code tab hands Claude Code, so a session on it has the 1M window.
-func DesktopListed1M(e provider.Entry) bool {
-	return desktopListed1M(e, settings.Shared().DesktopLongest)
-}
-
 // desktop1MSaid is the description Claude Desktop gives the 1M entry it
 // adds (WLt in its app.asar, 2.7032).
 const desktop1MSaid = "1M context window"

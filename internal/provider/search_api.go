@@ -501,61 +501,6 @@ func ArrangeSearchAPIs(order []string) error {
 	return store(f)
 }
 
-// RestoreSearchAPIs puts search APIs from a backup in, each replacing the
-// one of its vendor here; one that came without a key keeps the key here.
-// They are asked in the backup's order, switched on or off as they were
-// there (#2286), and one only here is asked after them.
-func RestoreSearchAPIs(as []SearchAPI) error {
-	if len(as) == 0 {
-		return nil
-	}
-	f, err := read()
-	if err != nil {
-		return err
-	}
-	out := []SearchAPI{}
-	for _, a := range as {
-		if _, ok := SearchVendorOf(a.Vendor); !ok || slices.ContainsFunc(out, func(x SearchAPI) bool { return x.Vendor == a.Vendor }) {
-			continue
-		}
-		if i := slices.IndexFunc(f.Searches, func(x SearchAPI) bool { return x.Vendor == a.Vendor }); i >= 0 {
-			a.KeepKeysOf(f.Searches[i])
-		}
-		out = append(out, a)
-	}
-	for _, a := range f.Searches {
-		if !slices.ContainsFunc(out, func(x SearchAPI) bool { return x.Vendor == a.Vendor }) {
-			out = append(out, a)
-		}
-	}
-	f.Searches, f.QuietSearchesDropped = out, true
-	return store(f)
-}
-
-// MirrorSearchAPIs makes the search APIs exactly these, as sync brings
-// them; one that came without a key keeps the key it has here.
-func MirrorSearchAPIs(as []SearchAPI) error {
-	f, err := read()
-	if err != nil {
-		return err
-	}
-	out := []SearchAPI{}
-	for _, a := range as {
-		if _, ok := SearchVendorOf(a.Vendor); !ok {
-			continue
-		}
-		if i := slices.IndexFunc(f.Searches, func(x SearchAPI) bool { return x.Vendor == a.Vendor }); i >= 0 {
-			a.KeepKeysOf(f.Searches[i])
-		}
-		out = append(out, a)
-	}
-	if len(out) == 0 && len(f.Searches) == 0 {
-		return nil
-	}
-	f.Searches, f.QuietSearchesDropped = out, true
-	return store(f)
-}
-
 // editSearchKeys changes the vendor's list of keys with edit and saves
 // it. A list left with no key on, for an API that needs one, is refused:
 // the API's own switch or Remove is for that.

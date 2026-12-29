@@ -546,7 +546,6 @@ type rowRef struct {
 	Index int
 }
 
-func (r rowRef) row() Row { return r.Chunk.row(r.Index) }
 func refNewer(a, b rowRef) bool {
 	return timedOf(a, &a.Chunk.Rows[a.Index]).newer(timedOf(b, &b.Chunk.Rows[b.Index]))
 }
@@ -724,8 +723,6 @@ func (r *chunkRows) release() {
 		keepRows(b)
 	}
 }
-
-func (r *chunkRows) row(ref rowRef) Row { return r.of(ref.Chunk).row(ref.Index) }
 
 // rowsOf reads the rows refs name, each chunk once, in the order of chunks.
 func rowsOf(chunks []*rowChunk, refs []rowRef) map[rowRef]Row {

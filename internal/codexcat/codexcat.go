@@ -398,12 +398,6 @@ func Entries(ms []catalog.Model, after int) []any {
 	return entriesAt(ms, after, NewSessionEffort())
 }
 
-// EntriesAt is Entries for a particular Codex home's default effort,
-// instead of the home this magpie was started with.
-func EntriesAt(ms []catalog.Model, after int, effort string) []any {
-	return entriesAt(ms, after, effort)
-}
-
 func entriesAt(ms []catalog.Model, after int, effort string) []any {
 	own := CacheEntries()
 	v1 := V1()
@@ -569,17 +563,6 @@ func Levels(m catalog.Model) []string {
 		return append(slices.Clone(m.Efforts), "ultra")
 	}
 	return m.Efforts
-}
-
-// LevelsOf is Levels of the model id among ms; nil when it is none of
-// them, or has no levels.
-func LevelsOf(ms []catalog.Model, id string) []string {
-	for _, m := range ms {
-		if m.ID == id && len(m.Efforts) > 0 {
-			return Levels(m)
-		}
-	}
-	return nil
 }
 
 // ultraHere reports whether magpie's entry for m offers Codex's Ultra

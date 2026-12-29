@@ -7,18 +7,8 @@ import (
 	"io"
 	"net"
 	"os"
-	"runtime"
 	"time"
 )
-
-// Umbriel is whether magpie runs under Umbriel (github.com/noctalia-dev/
-// umbriel), which sets UMBRIEL_SOCKET for what it starts. As under
-// Hyprland and niri, a Wayland window can't place itself, so the tray
-// panel opened where Umbriel floats a new window: the middle of the usable
-// area (#7881).
-func Umbriel() bool {
-	return runtime.GOOS == "linux" && os.Getenv("UMBRIEL_SOCKET") != ""
-}
 
 // UmbrielPanel puts the panel under the bar, beside the icon clicked, each
 // time it opens, as NiriPanel does under niri. Umbriel has no rule a
@@ -56,18 +46,6 @@ type umbrielOutput struct {
 		X     int `json:"x"`
 		Width int `json:"width"`
 	} `json:"usable_area"`
-}
-
-// Watch places each window of this process titled title as it opens, for
-// as long as magpie runs, reconnecting when Umbriel restarts.
-func (p *UmbrielPanel) Watch(title string) {
-	for {
-		if c, err := umbrielDial(); err == nil {
-			_ = watchUmbriel(c, title, os.Getpid(), p.place)
-			c.Close()
-		}
-		time.Sleep(2 * time.Second)
-	}
 }
 
 // watchUmbriel subscribes to Umbriel's windows on c and calls place once

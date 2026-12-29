@@ -95,13 +95,6 @@ var (
 	changed []func()
 )
 
-// OnChange has f called after a lookup changes what a choice's state is.
-func OnChange(f func()) {
-	mu.Lock()
-	changed = append(changed, f)
-	mu.Unlock()
-}
-
 // Of is the last lookup through choice, judged by the ways out allowed
 // now; Unknown when there was none.
 func Of(choice string) Result {

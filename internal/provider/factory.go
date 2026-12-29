@@ -14,9 +14,7 @@ package provider
 // mover's min raised in internal/provider/migrate_factory.go.
 
 import (
-	"context"
 	"encoding/json"
-	"io"
 	"net/http"
 	"sync"
 	"time"
@@ -28,17 +26,6 @@ var (
 	factoryAPI   = "https://api.factory.ai"
 	factoryAPIEU = "https://api.eu.factory.ai"
 )
-
-// FactoryBaseForTest points Factory's API at api, and its EU region at eu,
-// until the returned function runs. A provider built after the call uses
-// them. Tests outside this package use it.
-func FactoryBaseForTest(api, eu string) func() {
-	oldA, oldE := factoryAPI, factoryAPIEU
-	factoryAPI, factoryAPIEU = api, eu
-	return func() {
-		factoryAPI, factoryAPIEU = oldA, oldE
-	}
-}
 
 var (
 	factoryClient = &http.Client{Timeout: 30 * time.Second}
@@ -69,14 +56,6 @@ type factoryCreds struct {
 	// FACTORY_API_KEY: sent as it is, never renewed, with no active org
 	// (droid's comes from a sign-in) — see factory_key.go.
 	Key bool `json:"apiKey,omitempty"`
-}
-
-// base is the Factory API the account's org is served from.
-func (c factoryCreds) base() string {
-	if c.Region == "eu" {
-		return factoryAPIEU
-	}
-	return factoryAPI
 }
 
 type factoryLogin struct {
@@ -113,8 +92,6 @@ type factoryStatus struct {
 	Msg  string
 }
 
-func (e *factoryStatus) Error() string { return e.Msg }
-
 // factoryWho is what /api/cli/whoami tells of an account.
 type factoryWho struct {
 	UserID string `json:"userId"`
@@ -122,32 +99,6 @@ type factoryWho struct {
 	Email  string `json:"email"`
 	Region string `json:"region"`
 	Prem   string `json:"premBaseHostV2"`
-}
-
-// factoryWhoami asks Factory whose the token is with the headers droid's
-// whoami (ZA) sends: the token, X-Factory-Whoami-Extended, and the active
-// org when there is one — nothing else.
-func factoryWhoami(ctx context.Context, c factoryCreds) (factoryWho, error) {
-	var who factoryWho
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base()+"/api/cli/whoami", nil)
-	if err != nil {
-		return who, err
-	}
-	req.Header.Set("Authorization", "Bearer "+c.Access)
-	req.Header.Set("X-Factory-Whoami-Extended", "true")
-	if c.Active != "" {
-		req.Header.Set("X-Factory-Org-Id", c.Active)
-	}
-	res, err := factoryClient.Do(req)
-	if err != nil {
-		return who, err
-	}
-	defer res.Body.Close()
-	b, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
-	if res.StatusCode != http.StatusOK {
-		return who, &factoryStatus{res.StatusCode, "Factory: " + APIError(b, res.Status)}
-	}
-	return who, json.Unmarshal(b, &who)
 }
 
 // ---- models ---------------------------------------------------------------

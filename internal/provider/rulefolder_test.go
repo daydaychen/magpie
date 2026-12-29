@@ -15,9 +15,7 @@ func folderEnv(t *testing.T, fold bool, home string) {
 }
 
 // A folder is under a rule's folder at a path's boundary only, ~ is the
-// home folder, a Windows drive is one with its WSL mount and a WSL
-// distro's share with the distro's own path, and case counts only where
-// the system's folders have it.
+// home folder, and case counts only where the system's folders have it.
 func TestFolderUnder(t *testing.T) {
 	folderEnv(t, false, "/home/me")
 	for _, tc := range []struct {
@@ -36,13 +34,6 @@ func TestFolderUnder(t *testing.T) {
 		{"/home/me/work", "~", true},
 		{"/home/mex", "~", false},
 		{"/home/me/x", "~/", true},
-		{`C:\Users\me\work\acme`, `C:\Users\me\work`, true},
-		{`c:\users\ME\work\acme`, `C:\Users\me\work`, true}, // a drive: no case, from either side
-		{"/mnt/c/Users/me/work/acme", `C:\Users\me\work`, true},
-		{`C:\Users\me\work`, "/mnt/c/users/me/work", true},
-		{"/mnt/c/Users/me/workx", `C:\Users\me\work`, false},
-		{"/home/me/proj", `\\wsl$\Ubuntu\home\me`, true},
-		{"/home/me/proj", `\\wsl.localhost\Ubuntu-24.04\home\me\proj`, true},
 		{"/x", "/", true},
 		{"", "/", false}, // the agent didn't say: no rule matches it
 		{"", "~", false},
@@ -74,19 +65,20 @@ func TestFolderUnder(t *testing.T) {
 // slash; folders alone are a condition.
 func TestRuleFoldersCleaned(t *testing.T) {
 	members := []string{"a/m", "b/m"}
-	out, err := cleanRules([]Rule{{Use: "b/m", Folders: []string{" ~/work/acme/ ", "", "~/work/acme", `C:\work\`, "/", `C:\`}}}, members)
+	out, err := cleanRules([]Rule{{Use: "b/m", Folders: []string{" ~/work/acme/ ", "", "~/work/acme", "/"}}}, members)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"~/work/acme", `C:\work`, "/", `C:\`}; !slices.Equal(out[0].Folders, want) {
+	if want := []string{"~/work/acme", "/"}; !slices.Equal(out[0].Folders, want) {
 		t.Errorf("folders %q, want %q", out[0].Folders, want)
 	}
-	if c := out[0].Conditions(); !slices.Equal(c, []string{`folder ~/work/acme|C:\work|/|C:\`}) {
+	if c := out[0].Conditions(); !slices.Equal(c, []string{`folder ~/work/acme|/`}) {
 		t.Errorf("conditions %q", c)
 	}
 	for _, bad := range []Rule{
 		{Use: "b/m", Folders: []string{"work/acme"}},
 		{Use: "b/m", Folders: []string{"~work"}},
+		{Use: "b/m", Folders: []string{`C:\work`}},
 		{Use: "b/m", Pause: true, Folders: []string{"/x"}, Tokens: 1000}, // a pause holds by folder, not by length
 		{Use: "b/m", Folders: []string{" "}},                             // nothing left: no condition
 	} {

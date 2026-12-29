@@ -121,11 +121,6 @@ func replyRoom(usual int, effort string) int {
 	return usual + budgetOf(effortOf(effort))
 }
 
-// SideEffort is the level a call magpie makes on its own with model is
-// asked at when want is picked for it: want fitted to the model's own
-// levels, "" when none is picked or its levels aren't known.
-func SideEffort(model, want string) string { return sideEffort(model, want) }
-
 // WithSideEffort is an Anthropic Messages request magpie makes on its own
 // with model (an artifact page's sample) asked to reason at want, fitted
 // to the model's levels, with room above the reply's usual limit to think

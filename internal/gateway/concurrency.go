@@ -602,13 +602,6 @@ func (l *lanes) idle(ctx context.Context, who string, own int) error {
 	}
 }
 
-// idling is how many turns wait in idle.
-func (l *lanes) idling() int {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return l.idles
-}
-
 // grant lets those first in the queue go while there is room.
 func (ln *lane) grant() {
 	for len(ln.queue) > 0 && (ln.limit <= 0 || ln.busy < ln.limit) {

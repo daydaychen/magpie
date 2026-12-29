@@ -111,18 +111,6 @@ func liteKept(p provider.Provider, to provider.Protocol, codex bool, model strin
 		p.CodexAsSent && p.Account == nil && codex
 }
 
-// codexModel is a magpie's ChatGPT account model: one named codex/<model>,
-// the account's namespace in every magpie's catalog, so a remote magpie
-// lists one only when that account is there to serve it. The backend turns
-// a request for one of its Lite models away without reasoning context
-// "all_turns" (#4445), and what a Lite request carries is that account's to
-// pass on, not this magpie's to take off: the shape and header lifted for
-// anyone else leave the account a request its backend refuses.
-func codexModel(model string) bool {
-	name, _, ok := strings.Cut(model, "/")
-	return ok && name == "codex"
-}
-
 // liteNamespace is the namespace Responses Lite groups Codex's own
 // functions in (codex_protocol::DEFAULT_FUNCTION_NAMESPACE).
 const liteNamespace = "functions"

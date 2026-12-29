@@ -57,19 +57,19 @@ func TestFXByProvider(t *testing.T) {
 			t.Fatalf("by provider: FX = %+v, want the rate and deepseek alone in yuan", got)
 		}
 	}
-	if c, _ := totalsCurrency(); c != "usd" {
+	if c := settings.Load().TotalCostIn(); c != "usd" {
 		t.Fatalf("by provider, totals unset: totals in %s, want usd", c)
 	}
 	if err := settings.Save(settings.Settings{Currency: settings.CurrencyByProvider, TotalCurrency: "cny"}); err != nil {
 		t.Fatal(err)
 	}
-	if c, rate := totalsCurrency(); c != "cny" || rate != 7.25 {
+	if c, rate := settings.Load().TotalCostIn(), fx.Soon().CNYPerUSD; c != "cny" || rate != 7.25 {
 		t.Fatalf("by provider, totals in cny: totals in %s at %v", c, rate)
 	}
 	if err := settings.Save(settings.Settings{Currency: "usd"}); err != nil {
 		t.Fatal(err)
 	}
-	if c, _ := totalsCurrency(); c != "usd" {
+	if c := settings.Load().TotalCostIn(); c != "usd" {
 		t.Fatalf("totals in usd: totals in %s", c)
 	}
 }

@@ -1,14 +1,11 @@
 package gateway
 
 import (
-	"context"
-	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"sync"
-	"time"
 )
 
 // A request magpie's own MCP server makes of its client while it answers
@@ -56,31 +53,3 @@ func clientAnswered(m mcpMessage) {
 }
 
 var errCantAsk = errors.New("the client takes no event stream back")
-
-// askClient makes a request of the client whose call ctx is of, and is its
-// answer, given within wait.
-func askClient(ctx context.Context, method string, params any, wait time.Duration) (mcpMessage, error) {
-	x, _ := ctx.Value(mcpExchangeKey{}).(*mcpExchange)
-	if x == nil || !x.canStream {
-		return mcpMessage{}, errCantAsk
-	}
-	id, _ := json.Marshal("magpie-" + rand.Text())
-	ch := make(chan mcpMessage, 1)
-	clientAsked.Store(string(id), ch)
-	defer clientAsked.Delete(string(id))
-	req := map[string]any{"jsonrpc": "2.0", "id": json.RawMessage(id), "method": method}
-	if params != nil {
-		req["params"] = params
-	}
-	x.send(req)
-	t := time.NewTimer(wait)
-	defer t.Stop()
-	select {
-	case m := <-ch:
-		return m, nil
-	case <-t.C:
-		return mcpMessage{}, fmt.Errorf("the client didn't answer %s in %s", method, wait)
-	case <-ctx.Done():
-		return mcpMessage{}, ctx.Err()
-	}
-}

@@ -32,20 +32,6 @@ var servedAt = struct {
 	by map[string]string
 }{m: map[string]time.Time{}, by: map[string]string{}}
 
-// OnServedMoved sets what is told when a provider's requests are answered
-// by another of its accounts or keys than the one that answered before, or
-// when the user signs an agent in to another account (SwitchLogin): the
-// menu bar following the account in use reads it again then, rather than
-// minutes later (#1516). It is called after NoteServed lets go of its lock
-// and must not block; nil tells nothing.
-func OnServedMoved(f func()) {
-	if f == nil {
-		onServedMoved.Store(nil)
-		return
-	}
-	onServedMoved.Store(&f)
-}
-
 var onServedMoved atomic.Pointer[func()]
 
 func servedMoved() {

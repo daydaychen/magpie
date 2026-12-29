@@ -19,8 +19,6 @@ import (
 	"bytes"
 	"context"
 	"net/http"
-	"path/filepath"
-	"strings"
 	"sync"
 	"time"
 
@@ -306,15 +304,6 @@ func (s *toolScan) unfinished() bool {
 // are none (#4866).
 func turnFinal(r *Route) bool {
 	return r.Status < 400 && r.Error == "" && !r.tools.called() && !r.tools.unfinished()
-}
-
-// TurnFolder is the last part of a folder, for a notification.
-func TurnFolder(dir string) string {
-	dir = strings.TrimRight(strings.ReplaceAll(dir, `\`, "/"), "/")
-	if dir == "" {
-		return ""
-	}
-	return filepath.Base(filepath.FromSlash(dir))
 }
 
 // agentTurnOf says whether a request is of its agent's turn, with the scan its

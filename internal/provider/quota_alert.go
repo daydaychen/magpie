@@ -10,9 +10,7 @@ package provider
 // restart doesn't say it again.
 
 import (
-	"context"
 	"encoding/json"
-	"log"
 	"math"
 	"os"
 	"path/filepath"
@@ -22,7 +20,6 @@ import (
 	"time"
 
 	"github.com/yetone/magpie/internal/lazyre"
-	"github.com/yetone/magpie/internal/settings"
 )
 
 // QuotaAlert is one thing to tell the user: a window used past the share
@@ -264,8 +261,6 @@ func BalanceNumber(s string) (float64, bool) {
 	return n, true
 }
 
-func quotaAlertPath() string { return filepath.Join(filepath.Dir(Path()), "usage-alerts.json") }
-
 // quotaAlertMu keeps the file to one writer in this magpie.
 var quotaAlertMu sync.Mutex
 
@@ -297,39 +292,6 @@ func checkAlerts(path string, qs []SubscriptionQuota, pct int, bal float64, lead
 // vendors' private endpoints limit how often they are asked, and the
 // windows move slowly.
 const quotaAlertEvery = 5 * time.Minute
-
-// WatchQuotas reads every allowance and balance while an alert is set, and
-// hands send each one due, until ctx ends. wake, when it gets a value,
-// has it look at once (an alert just turned on).
-func WatchQuotas(ctx context.Context, wake <-chan struct{}, send func(QuotaAlert)) {
-	t := time.NewTimer(time.Minute)
-	defer t.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-		case <-wake:
-		}
-		if s := settings.Load(); s.UsageAlert > 0 || s.BalanceAlert > 0 || s.ResetReminder > 0 || QuotaGroupAlerts() {
-			cx, cancel := context.WithTimeout(ctx, time.Minute)
-			qs := Quotas(cx)
-			cancel()
-			lead := time.Duration(s.ResetReminder) * time.Hour
-			for _, a := range checkAlerts(quotaAlertPath(), qs, s.UsageAlert, s.BalanceAlert, lead, time.Now()) {
-				log.Printf("usage alert: %s %s %s %s %.0f%% %s", a.Kind, a.Name, a.User, a.Window, a.Used, a.Balance)
-				send(a)
-			}
-		}
-		if !t.Stop() {
-			select {
-			case <-t.C:
-			default:
-			}
-		}
-		t.Reset(quotaAlertEvery)
-	}
-}
 
 // NearLimits is what the readings qs show now at or past the alert's share
 // of a window (pct, 0 is none) or at or under its balance (bal, 0 is none),

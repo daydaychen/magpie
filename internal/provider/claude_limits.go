@@ -135,14 +135,6 @@ func NoteClaudeLimits(user string, ls []ClaudeLimit) {
 	noteClaudeLimits(user, ls, nil)
 }
 
-// NoteClaudeLimitsWithOverage is NoteClaudeLimits with whether the same
-// rate_limit_event said the account is spending overage. nil means the event
-// did not say. A true reading adds Claude's "Extra usage" window until one of
-// the used-up windows it follows renews, or a later event says false.
-func NoteClaudeLimitsWithOverage(user string, ls []ClaudeLimit, usingOverage *bool) {
-	noteClaudeLimits(user, ls, usingOverage)
-}
-
 func noteClaudeLimits(user string, ls []ClaudeLimit, usingOverage *bool) {
 	var heard []QuotaWindow
 	said := map[string]claudeStatusTold{}
@@ -212,62 +204,6 @@ func noteClaudeLimits(user string, ls []ClaudeLimit, usingOverage *bool) {
 	StaleAllowance("claude", user)
 }
 
-// ClaudeUsingOverage says whether the latest allowance kept for user has it
-// spending overage: Claude Code's isUsingOverage in a rate_limit_event, or
-// its /usage saying "You are currently using your overages". A kept overage
-// window ends when the last used-up window it follows renews.
-func ClaudeUsingOverage(user string) bool {
-	key := strings.ToLower(user)
-	now := time.Now()
-	claudeUsage.Lock()
-	e, ok := claudeUsage.m[key]
-	claudeUsage.Unlock()
-	var ws []QuotaWindow
-	if ok {
-		ws = e.windows(now)
-	} else {
-		ws = elapsed(keptClaudeWindows(key), time.Time{}, now)
-	}
-	for _, w := range ws {
-		if w.Name == "Extra usage" && w.Used >= 100 {
-			return true
-		}
-	}
-	return false
-}
-
-// KeptClaudeLimits is what is kept of user's allowance as of now, in the
-// windows Claude Code names (ClaudeLimit's kinds), each that says when it
-// renews: what Claude Code last said as it answered, or its /usage read.
-// A window's Status is what Claude Code last said of it, while the window
-// kept is the one it said it of (claudeStatusTold); "" otherwise. Nil when
-// nothing is kept.
-func KeptClaudeLimits(user string) []ClaudeLimit {
-	claudeUsage.Lock()
-	e, ok := claudeUsage.m[strings.ToLower(user)]
-	claudeUsage.Unlock()
-	if !ok {
-		return nil
-	}
-	var out []ClaudeLimit
-	for _, w := range e.windows(time.Now()) {
-		if w.ResetsAt == nil {
-			continue // a window that renews when nobody knows says nothing of its own
-		}
-		for _, k := range claudeKinds {
-			if k.name == w.Name {
-				l := ClaudeLimit{Kind: k.kind, Used: w.Used / 100, ResetsAt: w.ResetsAt.Unix()}
-				if st, ok := e.statuses[k.kind]; ok && st.used == w.Used && st.resetsAt == l.ResetsAt {
-					l.Status = st.status
-				}
-				out = append(out, l)
-				break
-			}
-		}
-	}
-	return out
-}
-
 // keptClaudeWindows are the windows of Claude account key (lower case)
 // kept on disk (quotas.json) that haven't renewed since: what a cold start
 // knows of it before /usage or an answer tells it again.
@@ -283,15 +219,6 @@ func keptClaudeWindows(key string) []QuotaWindow {
 		}
 	}
 	return out
-}
-
-// ForgetClaudeLimitsForTest drops what Claude Code told of user's
-// allowance, for the gateway's tests: it is kept for the process, so one
-// test's answer on an account is still said on the next test's replies.
-func ForgetClaudeLimitsForTest(user string) {
-	claudeUsage.Lock()
-	delete(claudeUsage.m, strings.ToLower(user))
-	claudeUsage.Unlock()
 }
 
 // ClaudeAllowanceForTest is the allowance routing weighs for limits as

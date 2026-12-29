@@ -1,13 +1,4 @@
 package cli
 
-import "errors"
-
+// hasGUI is whether this build has a desktop app: this fork doesn't.
 const hasGUI = false
-
-func runGUI(bool, string) error { return errors.New("this build has no desktop app; run `magpie web`") }
-
-func runPanel() error { return runGUI(false, "") }
-
-func runWindow(string) error { return runGUI(true, "") }
-
-func runUninstallWindow() error { return runGUI(true, "") }

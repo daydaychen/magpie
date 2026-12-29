@@ -130,20 +130,6 @@ func blocksByGroups(p Provider) bool {
 	return slices.ContainsFunc(p.QuotaGroups, func(g QuotaGroup) bool { return !g.StatsOnly })
 }
 
-// QuotaGroupAlerts says a provider has a quota group with an alert of its
-// own, which the alerts are watched for though Settings sets none.
-func QuotaGroupAlerts() bool {
-	for _, p := range All() {
-		if p.Off || p.Hidden || !hasQuotaGroups(p) {
-			continue
-		}
-		if slices.ContainsFunc(p.QuotaGroups, func(g QuotaGroup) bool { return g.Alert > 0 }) {
-			return true
-		}
-	}
-	return false
-}
-
 // readQuotaGroups is p's quota groups as windows, read from seen's reply
 // (what balanceReadMain was told) or each from its own URL, each URL asked
 // once. One group that can't be read fails them all, by its name: a

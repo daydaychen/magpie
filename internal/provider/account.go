@@ -781,11 +781,6 @@ func readClaudeKeychainItem(account string) claudeKeychainItem {
 	}
 }
 
-// ClaudeKeychainService is the keychain item this computer's Claude Code
-// keeps its sign-ins in, its MCP servers' (mcpOAuth) among them: the
-// Library reads those on a click (mcp_agent_signin.go).
-func ClaudeKeychainService() string { return claudeHomeService() }
-
 // claudeHomeService is the keychain item Claude Code keeps the sign-in
 // magpie reads as its own in: "Claude Code-credentials", or with
 // CLAUDE_CONFIG_DIR set, that directory's own (claudeDirService), as
@@ -855,13 +850,6 @@ func claudeCredential() (claudeCredentials, claudeCredentialLocation, bool) {
 	return c, loc, ok
 }
 
-func cacheClaudeCredential(c claudeCredentials, loc claudeCredentialLocation) {
-	claudeCacheMu.Lock()
-	claudeCacheC, claudeCacheLoc, claudeCacheOK, claudeCacheAt = c, loc, true, time.Now()
-	claudeCacheStamp = "" // its own write: read again once the TTL is past
-	claudeCacheMu.Unlock()
-}
-
 // forgetClaudeCredential drops the cache; tests use it between homes.
 func forgetClaudeCredential() {
 	claudeCacheMu.Lock()
@@ -871,14 +859,6 @@ func forgetClaudeCredential() {
 	claudeAskMu.Lock()
 	claudeAskAt = time.Time{}
 	claudeAskMu.Unlock()
-}
-
-func saveClaudeCredential(loc claudeCredentialLocation, c claudeCredentials) error {
-	if err := writeClaudeCredential(loc, c); err != nil {
-		return err
-	}
-	cacheClaudeCredential(c, loc)
-	return nil
 }
 
 // writeClaudeCredential writes c where loc says, leaving the cache alone.
@@ -1025,16 +1005,6 @@ func claudeAccount() (Provider, bool) {
 // yet: its User is made from its plan, and it is named by its email once
 // Claude Code's first run has put its profile in Claude Code's config.
 func (a *Account) Unnamed() bool { return a != nil && a.unnamed }
-
-// ClaudeOwnName is the name Claude Code's own sign-in is served by now,
-// and false while it has none (Unnamed) or Claude Code is signed out.
-func ClaudeOwnName() (string, bool) {
-	p, ok := claudeAccount()
-	if !ok || p.Account == nil || !p.Account.AgentsOwn() || p.Account.standIn || p.Account.unnamed {
-		return "", false
-	}
-	return p.Account.User, true
-}
 
 // StandIn says the account is a saved one served in the place of the
 // agent's own sign-in, which is signed out.

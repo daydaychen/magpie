@@ -20,10 +20,6 @@ func GatewaySessionWindow(since time.Time) ([]GatewaySession, []GatewayDayUsage)
 	return gatewaySessionSnapshot(since, nil)
 }
 
-func GatewaySessionWindowExcept(since time.Time, nativeKeys map[string]bool) ([]GatewaySession, []GatewayDayUsage) {
-	return gatewaySessionSnapshot(since, nativeKeys)
-}
-
 type GatewayDayUsage struct {
 	Date, Agent, Model string
 	sessions.Tokens

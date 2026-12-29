@@ -1,7 +1,5 @@
 package proc
 
-import "os/exec"
-
 // RSS is the memory the tree holds resident, in bytes: its command's and
 // every process's under it on Unix, every process of its job on Windows,
 // where an npm install's claude.cmd is a cmd.exe with the node under it.
@@ -20,12 +18,3 @@ func (t *Tree) RSS() (int64, bool) {
 
 // MemTotal is this computer's physical memory, in bytes; 0 when not known.
 func MemTotal() int64 { return memTotal() }
-
-// PeakRSS is the most the command held resident, in bytes, once it was
-// waited for; 0 where the system doesn't say (Windows).
-func PeakRSS(cmd *exec.Cmd) int64 {
-	if cmd.ProcessState == nil {
-		return 0
-	}
-	return peakRSS(cmd.ProcessState)
-}

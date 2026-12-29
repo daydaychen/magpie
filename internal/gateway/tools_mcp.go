@@ -156,10 +156,6 @@ func (s *Server) toolsMCPCall(r *http.Request, m mcpMessage) (any, map[string]an
 // behind the MCP hub like any other.
 const ToolsMCPOne = ToolsMCPPath + "/"
 
-// ToolPrefix is the name a plugin's tools are under: its short name, in
-// the characters MCP clients take.
-func ToolPrefix(spec string) string { return toolPrefix(spec) }
-
 func (s *Server) toolsMCPOne(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("plugin")
 	serveMCP(w, r, "magpie's plugin tools", "magpie-tools", toolsMCPBody, func(r *http.Request, m mcpMessage) (any, map[string]any) {

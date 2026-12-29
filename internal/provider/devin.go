@@ -406,14 +406,6 @@ const (
 
 type devinNoWaitKey struct{}
 
-// DevinNoWait marks a context whose caller must not wait on the devin CLI:
-// the window's state, drawn after every click. DevinFamilies then answers
-// with what it knows (or an error while nothing is known) and asks the
-// CLI in the background, so the next state has it.
-func DevinNoWait(ctx context.Context) context.Context {
-	return context.WithValue(ctx, devinNoWaitKey{}, true)
-}
-
 var errDevinAsking = errors.New("devin models list: still being read")
 
 // DevinFamilies is the CLI's model list, kept a few minutes: the picker and
@@ -626,11 +618,6 @@ func tomlString(s string) string {
 	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(s) + `"`
 }
 
-// DevinAuth is the key the CLI signed in with and the server its API is
-// on, read from credentials.toml; WINDSURF_API_SERVER_URL moves the server,
-// as it does the CLI's.
-func DevinAuth() (key, server string, err error) { return DevinAuthAt("") }
-
 // DevinAuthAt is DevinAuth for the account signed in in home, "" for the
 // CLI's own.
 func DevinAuthAt(home string) (key, server string, err error) {
@@ -663,22 +650,6 @@ func DevinAuthAt(home string) (key, server string, err error) {
 		server = devinAPIServer
 	}
 	return c.Key, server, nil
-}
-
-// DevinVariant is the model to ask Devin's API for: a family's name
-// follows its newest model, which the API takes only as one of its
-// variants — the one at the effort asked for, or at the nearest effort
-// the family has; with none asked, the family's default. A family's fast
-// run (claude-opus-5-5-fast) is likewise its fast variant at that effort
-// (claude-opus-5-5-high-fast). A variant's own id (swe-2-medium, one an
-// agent was set to) goes as it is, whatever effort is asked: its id is the
-// effort it runs at.
-func DevinVariant(ctx context.Context, model, effort string) string {
-	families, err := DevinFamilies(ctx)
-	if err != nil {
-		return model
-	}
-	return devinVariantIn(families, model, effort)
 }
 
 func devinVariantIn(families []DevinFamily, model, effort string) string {

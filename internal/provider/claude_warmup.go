@@ -14,23 +14,9 @@ import (
 	"slices"
 	"strings"
 	"time"
-
-	"github.com/yetone/magpie/internal/settings"
 )
 
 func claudeWarmPath() string { return filepath.Join(filepath.Dir(Path()), "claude-warmup.json") }
-
-// claudeWarmUsage is each Claude account's windows, the cached reads the
-// Usage page shares; an account whose sign-in lapsed is left out.
-func claudeWarmUsage(ctx context.Context) map[string]SubscriptionQuota {
-	u := LoginUsage(ctx, "claude")
-	for _, l := range Logins("claude") {
-		if l.Lapsed != "" {
-			delete(u, l.User)
-		}
-	}
-	return u
-}
 
 // warmClaudeLogin is a warm-up's send for the Claude accounts: send asks
 // Claude Code, with configDir the config directory of a saved account
@@ -85,14 +71,6 @@ func claudeWarmedNow(user string) {
 // ClaudeWarmed is when magpie last started a window of each Claude account,
 // by user as kept (lower-cased).
 func ClaudeWarmed() map[string]time.Time { return codexWarmedIn(claudeWarmPath()) }
-
-// KeepClaudeWindowsWarm starts the Claude accounts' windows as they reset,
-// while settings say to, each with one request send makes.
-func KeepClaudeWindowsWarm(ctx context.Context, send func(ctx context.Context, configDir string) error) {
-	w := codexWarmer{path: claudeWarmPath(), now: time.Now, usage: claudeWarmUsage, send: warmClaudeLogin(send),
-		expect: claudeWindowsExpected, warmed: claudeWarmedNow, held: claudeHeldFull, zone: warmZone(settings.ClockClaudeWarm)}
-	keepWarm(ctx, "claude", w, func() (string, []string) { s := settings.Load(); return s.ClaudeWarmup, s.ClaudeWarmAts })
-}
 
 // claudeHeldFull says whether the Claude account user, read as q, is held at 100% of
 // a used-up window rather than spending extra usage: set so for every

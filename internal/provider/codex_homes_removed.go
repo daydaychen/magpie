@@ -86,10 +86,3 @@ func setCodexAside(dir string, auth []byte) error {
 	}
 	return err
 }
-
-// codexSetAside says whether l, read from its folder l.Home, is the sign-in
-// the user removed from magpie there, by the record m (readCodexAside).
-func codexSetAside(l savedLogin, m map[string]string) bool {
-	key := codexAsideKey(l.Auth)
-	return key != "" && m[filepath.Clean(l.Home)] == key
-}

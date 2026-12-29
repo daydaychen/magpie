@@ -41,23 +41,6 @@ func publicPlugin(pp plugin.Provider) bool {
 	return true
 }
 
-// publicLogins are a public plugin's accounts while subscription accounts
-// are off, read from the plugin alone: logins.json and plugin-auth.json
-// are left unread then (discovery.go), so the first is in use and every
-// one is on.
-func publicLogins(pp plugin.Provider) []pluginLogin {
-	agent, labels := pluginAgent(pp), pluginLabels(pp, nil)
-	var out []pluginLogin
-	for _, a := range pp.Accounts {
-		saved := savedLogin{Agent: agent, User: labels[a.Key], Home: a.Key, On: true}
-		out = append(out, pluginLogin{sideLogin{Login{Agent: agent, User: saved.User, On: true}, saved}, a})
-	}
-	if len(out) > 0 {
-		out[0].Active = true
-	}
-	return out
-}
-
 // publicAccount is whether p is a public plugin's provider (publicPlugin),
 // served while subscription accounts are off.
 func (p Provider) publicAccount() bool {

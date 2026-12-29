@@ -8,17 +8,9 @@ import (
 	"math"
 	"net"
 	"os"
-	"runtime"
 	"sync"
 	"time"
 )
-
-// Niri is whether magpie runs under niri. As under Hyprland, a Wayland
-// window can't place itself, so the tray panel opened where niri floats a
-// new window: the middle of the screen (#1670).
-func Niri() bool {
-	return runtime.GOOS == "linux" && os.Getenv("NIRI_SOCKET") != ""
-}
 
 // NiriPanel puts the panel under niri's bar, beside the icon clicked, each
 // time it opens. niri has no rule a program can add while it runs and
@@ -55,18 +47,6 @@ func (p *panelClick) take() (x int, known bool) {
 	x, known = p.iconX, p.known
 	p.known = false
 	return x, known
-}
-
-// Watch places each window of this process titled title as it opens, for
-// as long as magpie runs, reconnecting when niri restarts.
-func (p *NiriPanel) Watch(title string) {
-	for {
-		if c, err := niriDial(); err == nil {
-			_ = watchWindows(c, title, os.Getpid(), p.place)
-			c.Close()
-		}
-		time.Sleep(2 * time.Second)
-	}
 }
 
 // niriWindow is what magpie reads of niri-ipc's Window.

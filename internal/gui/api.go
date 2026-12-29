@@ -668,9 +668,6 @@ func settingsState() settingsJSON {
 		s.GitHubTokenMask, s.GitHubTokenFrom, s.GitHubTokenRefused = provider.Mask(own), "settings", true
 	}
 	s.FX = costFX(s.Settings)
-	if (s.UsageAlert > 0 || s.BalanceAlert > 0 || s.ResetReminder > 0 || s.TurnDoneAlert > 0 || s.MaskAlert) && notifyProblem != nil {
-		s.NotifyProblem = notifyProblem()
-	}
 	s.ProxyNow, s.ProxySource = netproxy.Describe()
 	s.Settings.Proxies, s.SavedProxies = nil, savedProxies() // passwords stay on disk
 	for _, name := range []string{"MAGPIE_OTEL_ENABLED", "MAGPIE_OTEL_ENDPOINT", "MAGPIE_OTEL_HEADERS", "MAGPIE_OTEL_METRICS", "MAGPIE_OTEL_BODIES", "MAGPIE_OTEL_BODIES_WHOLE", "MAGPIE_OTEL_SESSIONS"} {
@@ -2830,43 +2827,6 @@ func writeJSON(rw http.ResponseWriter, v any) {
 	_ = json.NewEncoder(rw).Encode(v)
 }
 
-// writeJSONSame is writeJSON for a read the page asks for again and again:
-// the answer's X-Magpie-Tag is a hash of its bytes, and a request whose
-// X-Magpie-Had is that tag gets X-Magpie-Same and no body, which the page
-// reads as the answer it has (api in app.js). The Sessions tab read a long
-// history's ~8 MB list and ~0.7 MB of stats every 15 s, and parsed and
-// compared them whole to find them the same. Not an ETag and a 304:
-// WebView2 is sent no If-None-Match, and Wails turns its 304 into a 505.
-// It returns the tag, or "" when v could not be written.
-func writeJSONSame(rw http.ResponseWriter, r *http.Request, v any) string {
-	return writeSame(rw, r, func(w io.Writer) error { return json.NewEncoder(w).Encode(v) })
-}
-
-// writeSame is writeJSONSame of the answer write writes to the writer it
-// is given, called twice: once into the hash, for the tag, and once
-// straight to rw when the page hasn't got it. The answer is never held
-// whole: the stats' ~6 MB each, in buffers kept between polls, were
-// 12.5 MB of a warm start's 169 MB live heap over a full history (#2278).
-func writeSame(rw http.ResponseWriter, r *http.Request, write func(w io.Writer) error) string {
-	h := sha256.New()
-	if err := write(h); err != nil {
-		fail(rw, err)
-		return ""
-	}
-	tag := hex.EncodeToString(h.Sum(nil)[:16])
-	rw.Header().Set("X-Magpie-Tag", tag)
-	if r.Header.Get("X-Magpie-Had") == tag {
-		rw.Header().Set("X-Magpie-Same", "1")
-		rw.WriteHeader(http.StatusOK)
-		return tag
-	}
-	rw.Header().Set("Content-Type", "application/json")
-	out := bufio.NewWriterSize(rw, 32<<10)
-	_ = write(out) // as the first time: it was written without a fault
-	_ = out.Flush()
-	return tag
-}
-
 // sentRows is each row's hash in the last few lists writeJSONRows sent, by
 // the answer's tag, oldest first: a few, for a window and a browser tab or
 // two asking at once.
@@ -3253,17 +3213,4 @@ type appOutJSON struct {
 	User  string     `json:"user,omitempty"`
 	Until *time.Time `json:"until,omitempty"`
 	Stuck bool       `json:"stuck,omitempty"`
-}
-
-func codexAppOut() *appOutJSON {
-	o := &appOutJSON{Stuck: provider.CodexAppStuck()}
-	for _, l := range provider.Logins("codex") {
-		if l.Active {
-			o.User = l.User
-		}
-	}
-	if u := provider.CodexOutUntil(); !u.IsZero() {
-		o.Until = &u
-	}
-	return o
 }

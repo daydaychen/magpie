@@ -35,11 +35,6 @@ func stopServing() {
 	serving.Wait()
 }
 
-// StopServing is stopServing, for a signal Wails doesn't handle (SIGHUP:
-// the terminal the app was started from closing), so the gateway drains and
-// saves its idle Claude sessions before magpie dies of it.
-func StopServing() { stopServing() }
-
 // startBackend starts what serves the page and the agents: the gateway,
 // unless another magpie has it (then that one serves and this one only
 // shows its status, and gw is nil — until that one is gone: a magpie left

@@ -570,20 +570,6 @@ func giveID(ps []Provider, taker int, id string, now time.Time) {
 	}
 }
 
-// OnAccountIDs are the user's own providers saved on a subscription's id,
-// which hide that subscription once it is signed in (All lists the one
-// saved): made before the id was a subscription's, as a WorkBuddy key was
-// before WorkBuddy's plan was one. MoveOffAccountIDs moves them.
-func OnAccountIDs() []string {
-	var out []string
-	for _, p := range load().Providers {
-		if slices.Contains(accountIDs, p.ID) && hasEndpoint(p) {
-			out = append(out, p.ID)
-		}
-	}
-	return out
-}
-
 // FreeID is id, or id-2, id-3… whichever no provider or subscription has.
 func FreeID(id string) string { return freeID(id) }
 

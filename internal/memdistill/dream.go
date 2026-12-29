@@ -41,9 +41,6 @@ var perAsk = 120
 
 var dreaming atomic.Bool
 
-// Dreaming says a tidy is going in this process (Running says so too).
-func Dreaming() bool { return dreaming.Load() }
-
 // SetDream switches the nightly tidy on or off. Switched on, the first is
 // due at the next DreamHour; Tidy now does one at once.
 func SetDream(on bool) (State, error) {

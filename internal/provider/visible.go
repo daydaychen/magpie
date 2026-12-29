@@ -442,24 +442,6 @@ func SetOwnModelsHidden(agent string, on bool) error {
 	return nil
 }
 
-// Families are the families providers and groups are tagged with, sorted.
-func Families() []string {
-	var out []string
-	add := func(f string) {
-		if f != "" && !slices.Contains(out, f) {
-			out = append(out, f)
-		}
-	}
-	for _, p := range All() {
-		add(p.Family)
-	}
-	for _, g := range sharedGroups() {
-		add(g.Family)
-	}
-	slices.Sort(out)
-	return out
-}
-
 // ModelOrder is the order the user put agent's models in (OrderedModels),
 // by entry id, a found group by the id it is listed by now (PublicRef);
 // none when they never did.
@@ -645,33 +627,6 @@ func ShowFor(agent, id string) error {
 	}
 	catalog.Touched()
 	return nil
-}
-
-// PicksJoin reports whether agent, shown only the models picked for it,
-// takes in the models picked for a provider as well (eiyuuzaki2333 on X):
-// a model ticked in a provider's editor is ticked for it too.
-func PicksJoin(agent string) bool {
-	return slices.Contains(heldSettings().PicksJoin, strings.ToLower(strings.TrimSpace(agent)))
-}
-
-// SetPicksJoin switches whether agent takes in the models picked for a
-// provider. It changes no pick: only the models picked from now on join.
-func SetPicksJoin(agent string, on bool) error {
-	agent = strings.ToLower(strings.TrimSpace(agent))
-	if agent == "" {
-		return errors.New("no agent")
-	}
-	s := settings.Load()
-	if slices.Contains(s.PicksJoin, agent) == on {
-		return nil
-	}
-	if on {
-		s.PicksJoin = append(s.PicksJoin, agent)
-		slices.Sort(s.PicksJoin)
-	} else {
-		s.PicksJoin = slices.DeleteFunc(s.PicksJoin, func(a string) bool { return a == agent })
-	}
-	return settings.Save(s)
 }
 
 // JoinPicks ticks the models picked for p now (its Models) that before,

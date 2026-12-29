@@ -18,9 +18,7 @@ package provider
 // Anthropic sends a new one. magpie tells the same, from the same field.
 
 import (
-	"context"
 	"encoding/json"
-	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -236,8 +234,6 @@ func signInMarkKey(s signInState) string {
 	return s.Provider + "|" + strings.ToLower(s.User) + "|"
 }
 
-func signInAlertPath() string { return filepath.Join(filepath.Dir(Path()), "signin-alerts.json") }
-
 // signInAlertMu keeps the file to one writer in this magpie.
 var signInAlertMu sync.Mutex
 
@@ -273,25 +269,6 @@ func checkSignIns(path string, ss []signInState, now time.Time) []SignInAlert {
 // as a request is refused, so this reads magpie's own files, asking no
 // vendor.
 const signInAlertEvery = 2 * time.Minute
-
-// WatchSignIns hands send each sign-in alert due, a minute after it starts
-// and every signInAlertEvery after, until ctx ends.
-func WatchSignIns(ctx context.Context, send func(SignInAlert)) {
-	t := time.NewTimer(time.Minute)
-	defer t.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-		}
-		for _, a := range checkSignIns(signInAlertPath(), signInStates(), time.Now()) {
-			log.Printf("sign-in alert: %s %s %s", a.Kind, a.Name, a.User)
-			send(a)
-		}
-		t.Reset(signInAlertEvery)
-	}
-}
 
 // SignInHooksPath keeps what the gateway's request hooks were told, apart
 // from the app's notifications' marks (signInAlertPath): the magpie

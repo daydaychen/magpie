@@ -330,19 +330,6 @@ func agySignInLine(which string, rows []accountRow) string {
 	return "  " + muted.Render(fmt.Sprintf("agy and the Antigravity app are signed in to %s (%s) · switch it: magpie accounts switch agy-cli <email>", shownAccount(agy, on), where))
 }
 
-// antigravitySwitched is the subscription `magpie accounts switch
-// antigravity` switches (provider.AntigravitySwitchesAs): agy-cli's once
-// the built-in is retired, whose list nothing reads (#1762), said so, so
-// that an account is looked for, and refused, among agy-cli's.
-func antigravitySwitched() (string, error) {
-	id, err := provider.AntigravitySwitchesAs()
-	if err != nil || id == "antigravity" {
-		return id, err
-	}
-	fmt.Println(muted.Render("Antigravity's accounts are agy-cli's: switching agy's sign-in (magpie accounts switch agy-cli <email>)"))
-	return id, nil
-}
-
 // agyOn is provider.AgyOn; tests stand in for agy's keyring.
 var agyOn = provider.AgyOn
 

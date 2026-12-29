@@ -59,19 +59,6 @@ var settingIndex = sync.OnceValue(func() [][]int {
 	return out
 })
 
-// WithoutSettings is p with no settings, its secret headers left: what is
-// compared when they are this computer's own.
-func WithoutSettings(p Provider) Provider {
-	v := reflect.ValueOf(&p).Elem()
-	secret := p.Headers
-	for _, ix := range settingIndex() {
-		f := v.FieldByIndex(ix)
-		f.SetZero()
-	}
-	p.Headers = headersOf(secret, nil)
-	return p
-}
-
 // WithSettingsOf is p with from's settings in place of its own, p's
 // secret headers kept.
 func WithSettingsOf(p, from Provider) Provider {

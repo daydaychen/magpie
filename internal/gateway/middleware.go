@@ -236,27 +236,6 @@ func forwarded(r *http.Request) bool {
 	return slices.ContainsFunc(forwardHeaders, func(h string) bool { return r.Header.Get(h) != "" })
 }
 
-// ownComputer: r's connection was made on this computer, where magpie
-// writes the sharing key into agents (agent.keyAt): loopback (a WSL
-// distro on the WSL network is mapped to it by lanGuard), one of this
-// computer's own addresses (an agent calling MAGPIE_ADDR beyond loopback),
-// or a WSL distro's address under NAT calling this computer's network
-// address. Never a request with forwarding headers, a trusted proxy's
-// included, nor one through magpie web's page port.
-func ownComputer(r *http.Request) bool {
-	if forwarded(r) || viaPagePort(r) {
-		return false
-	}
-	if local(r) {
-		return true
-	}
-	a, ok := peerAddr(r)
-	if !ok {
-		return false
-	}
-	return ownAddr(a)
-}
-
 // hookKind is the kind a request tells an async hook: "subagent" when the
 // client names one (Claude Code's x-claude-code-agent-id; Codex's
 // collab_spawn in x-openai-subagent), else "". Only what the client sends

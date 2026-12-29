@@ -96,59 +96,6 @@ func transcriptOf(s Session, whole bool) (Transcript, error) {
 // when the ones before it are left out.
 const transcriptLead = 6
 
-// TranscriptAt is TranscriptOf for a reader brought to the part that
-// holds needle (NeedleOf), the first said one, else the first anywhere,
-// as SearchSession's hit: when TranscriptOf would be cut before that
-// part, the parts before it are left out (but a few) and From says how
-// many were.
-func TranscriptAt(s Session, needle string) (Transcript, error) {
-	return transcriptAt(s, needle, false)
-}
-
-// transcriptAt is TranscriptAt, each part whole with whole.
-func transcriptAt(s Session, needle string, whole bool) (Transcript, error) {
-	if needle == "" {
-		return transcriptOf(s, whole)
-	}
-	if !Reads(s.Agent) {
-		return Transcript{Parts: []Part{}}, ErrNotRead
-	}
-	if !HasTranscript(s.Agent) || s.Path == "" {
-		return Transcript{Parts: []Part{}}, ErrNoTranscript
-	}
-	// the parts TranscriptOf keeps are counted as it keeps them, and the
-	// found one's place among them noted, and the characters before it
-	at, saidAt, n, size, sizeAt, saidSize := -1, -1, 0, 0, 0, 0
-	if err := readTranscript(s, func(_ bool, p Part) bool {
-		p, ok := keepAs(p, whole)
-		if !ok {
-			return true
-		}
-		if searched(p) {
-			if _, hit := hitIn(p, needle); hit {
-				if at < 0 {
-					at, sizeAt = n, size
-				}
-				if said(p) && saidAt < 0 {
-					saidAt, saidSize = n, size
-				}
-			}
-		}
-		n++
-		size += len(p.Text)
-		return saidAt < 0
-	}); err != nil {
-		return Transcript{Parts: []Part{}}, err
-	}
-	if saidAt >= 0 {
-		at, sizeAt = saidAt, saidSize
-	}
-	if at < 0 || sizeAt < transcriptMax {
-		return transcriptOf(s, whole)
-	}
-	return transcriptAfter(s, max(0, at-transcriptLead), whole)
-}
-
 // TranscriptAfter is TranscriptOf from the part after the first n it
 // keeps, and From says n: the rest of a transcript that was Cut, read
 // when the reader asks for it, so that a long session is never shown
@@ -219,21 +166,6 @@ func TurnsOf(s Session, before int) (all, inBefore int, err error) {
 		return true
 	})
 	return all, inBefore, err
-}
-
-// Counted is t with Turns and TurnsBefore filled in, when t holds only
-// part of the session (it was cut, or starts past From); a whole one's
-// turns are its own.
-func Counted(s Session, t Transcript) (Transcript, error) {
-	if !t.Cut && t.From <= 0 {
-		return t, nil
-	}
-	all, before, err := TurnsOf(s, t.From)
-	if err != nil {
-		return t, err
-	}
-	t.Turns, t.TurnsBefore = all, before
-	return t, nil
 }
 
 // readTranscript tells add each part of a session's conversation, in order,

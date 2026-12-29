@@ -65,19 +65,6 @@ type stateFile struct {
 
 func lastStatePath() string { return filepath.Join(appdir.Cache(), "agents-state.json") }
 
-// keepState remembers s as the last-known state. The file is written only
-// when what is kept changed, and as magpie's own cache: nothing a request
-// reads is built from it, so its write doesn't drop what filememo holds
-// (edit.WriteAtomic's would: every poll of the Agents page rebuilt each
-// agent's model list and picker, and every provider's catalog, anew).
-func keepState(s stateJSON) {
-	sum, err := encodedSum(keptFile(s))
-	if err != nil {
-		return
-	}
-	keepStateSummed(s, sum)
-}
-
 // keptFile is what keepState keeps of s.
 func keptFile(s stateJSON) stateFile {
 	s.Settings = settings.Settings{}

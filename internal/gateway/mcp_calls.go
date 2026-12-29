@@ -88,37 +88,6 @@ func (u *mcpUse) from(o *mcpUse) {
 	u.used(p, m)
 }
 
-// on names the server the call went to, for the hub's, whose tools are
-// of the servers in the Library.
-func (u *mcpUse) on(server string) {
-	if u == nil || server == "" {
-		return
-	}
-	u.mu.Lock()
-	u.server = server
-	u.mu.Unlock()
-}
-
-// as names the agent the call was for, for the hub's, mounted per agent.
-func (u *mcpUse) as(agent string) {
-	if u == nil || agent == "" {
-		return
-	}
-	u.mu.Lock()
-	u.agent = agent
-	u.mu.Unlock()
-}
-
-// named names the tool that ran, for the hub's call_tool.
-func (u *mcpUse) named(tool string) {
-	if u == nil || tool == "" {
-		return
-	}
-	u.mu.Lock()
-	u.tool = tool
-	u.mu.Unlock()
-}
-
 func (u *mcpUse) get() (agent, server, provider, model string) {
 	u.mu.Lock()
 	defer u.mu.Unlock()

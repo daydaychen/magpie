@@ -2746,18 +2746,6 @@ func SetHTTPS(on bool) error {
 	return save(s, false)
 }
 
-// SetDesktopGateway sets DesktopGateway alone, from what the file holds
-// now. A settings file that can't be read is left as it is, with the error.
-func SetDesktopGateway(u string) error {
-	defer lockFile()()
-	s, err := loadChecked()
-	if err != nil {
-		return err
-	}
-	s.DesktopGateway = strings.TrimSpace(u)
-	return save(s, false)
-}
-
 // SetQuitNoAsk sets QuitNoAsk alone, from what the file holds now (the
 // Quit question's "Don't ask again"). A settings file that can't be read
 // is left as it is, with the error.

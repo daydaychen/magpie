@@ -147,11 +147,6 @@ func codexEveryAt(every time.Duration, now time.Time) (time.Duration, bool) {
 	return every, false
 }
 
-// CodexOutUntil is when the ChatGPT account Codex is signed in to has room
-// again, as last read: the latest reset of the windows used up. Zero when
-// it isn't out or the reading doesn't say.
-func CodexOutUntil() time.Time { return codexOutUntil(knownLoginUsage("codex")) }
-
 // codexOutUntil is CodexOutUntil over the readings u.
 func codexOutUntil(u map[string]SubscriptionQuota) time.Time {
 	var until time.Time

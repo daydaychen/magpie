@@ -86,9 +86,8 @@ type Rule struct {
 	Time *TimeWindow `json:"time,omitempty"`
 	// Folders: the request's working folder, as the agent states it in
 	// the request, is one of these or inside one — a project, or every
-	// project under a folder (Cario0x on X). "~/work", "/Users/me/x",
-	// "C:\work"; WSL's /mnt/c/work is C:\work. When the agent doesn't
-	// say its folder, it doesn't match.
+	// project under a folder (Cario0x on X). "~/work", "/Users/me/x". When
+	// the agent doesn't say its folder, it doesn't match.
 	Folders []string `json:"folders,omitempty"`
 	// ExceptFolders: the request's working folder is none of these nor
 	// inside one, as Folders reads them. A request whose agent doesn't say

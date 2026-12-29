@@ -110,12 +110,6 @@ func clearClaudeDir(dir string) {
 // signed out (0xAncientTwo on X). The gateway sets it.
 var ClaudeHandedOver func(user string)
 
-func claudeHandedOver(user string) {
-	if f := ClaudeHandedOver; f != nil {
-		f(user)
-	}
-}
-
 func forgetClaudeDir(user string) {
 	dir := claudeAccountDir(user)
 	clearClaudeDir(dir)
@@ -171,9 +165,6 @@ var runMarkTag = func() string {
 	return hex.EncodeToString(b)
 }()
 
-// claudeRunMarks matches the lock files of the runs in user's directory.
-func claudeRunMarks(user string) string { return claudeAccountDir(user) + ".run-*.lock" }
-
 // markClaudeRun holds a lock file of this run's own, released as it ends.
 func markClaudeRun(user string) (release func()) {
 	// named past the pid and the count: another pod's magpie on the same
@@ -193,27 +184,6 @@ func markClaudeRun(user string) (release func()) {
 
 // errClaudeRunning is a run in the account's directory past claudeRunWait.
 var errClaudeRunning = errors.New("Claude Code is still running on this account for magpie (its usage or a warm-up): try again in a moment")
-
-// waitClaudeRuns waits until no process runs Claude Code in user's
-// directory for magpie.
-func waitClaudeRuns(user string) error {
-	marks, _ := filepath.Glob(claudeRunMarks(user))
-	deadline := time.Now().Add(claudeRunWait)
-	for _, m := range marks {
-		start := time.Now()
-		wait := max(time.Until(deadline), 0)
-		unlock, held := filelock.Lock(m, wait)
-		if !held {
-			if time.Since(start) >= wait {
-				return errClaudeRunning
-			}
-			continue // a file system without locks: nothing to wait on
-		}
-		unlock()
-		_ = os.Remove(m) // its run has ended
-	}
-	return nil
-}
 
 // inSavedClaudeDir runs f with the config directory of the saved Claude
 // account user (claudeSavedDir), and keeps what Claude Code made of the
@@ -711,28 +681,6 @@ func claudeHeldUser(ls []savedLogin) string {
 		}
 	}
 	return ""
-}
-
-// claudeLoggedOut marks the account Claude Code held, now that it holds no
-// sign-in, as lapsed: magpie's copy of that account is the same sign-in,
-// gone too — revoked by a /logout (POST <token URL>/revoke, Claude Code
-// 2.1.x's performLogout), or refused by Anthropic, as the sign-in Claude
-// Code emptied was. Which it was can't be told from here. Signed in to it
-// again, Claude Code holds it once more (rememberLogins). The accounts
-// magpie keeps in config directories of their own are sign-ins of their own
-// and stay. It says whether ls changed.
-func claudeLoggedOut(ls []savedLogin) bool {
-	changed := false
-	for i := range ls {
-		if ls[i].Agent != "claude" || !ls[i].Held {
-			continue
-		}
-		ls[i].Held, changed = false, true
-		if claudeSignedOut(ls[i]) == "" {
-			ls[i].Lapsed, ls[i].Refused = claudeLogoutLapse, ""
-		}
-	}
-	return changed
 }
 
 // claudeSignedOut is why a saved Claude account can't be used, "" when it

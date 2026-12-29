@@ -3,7 +3,6 @@ package gateway
 import (
 	"context"
 	"net/http"
-	"os"
 	"strings"
 )
 
@@ -55,32 +54,6 @@ func callerFrom(r *http.Request) caller {
 	// keeps a settings.json of its own
 	c.claudeHere = (c.agent == "claude" || fromClaudeCode(r.Header)) && c.agent != "claude-desktop" && local(r)
 	return c
-}
-
-// claudeTTLOf is how long the prompt cache of c's request is to be kept,
-// as the user of this computer picked it: "5m", "1h", "default" for no
-// pick, "" when unknown (not Claude Code's, or its settings.json
-// unreadable).
-func claudeTTLOf(c caller) string {
-	if c.agent == "claude-desktop" {
-		// Claude Desktop reaches magpie with a gateway key, which Claude
-		// Code takes for an API key and marks five minutes with no ttl
-		// (its docs: automatic is 1 hour on a subscription, 5 minutes on an
-		// API key), though magpie's run is on a subscription. Its marks
-		// can't say a pick, so none is read from them: the run keeps
-		// Claude Code's own default (DIYgod on X)
-		return "default"
-	}
-	if !c.claudeHere {
-		return ""
-	}
-	if !claudeSettingsKnown() {
-		return ""
-	}
-	if ttl := claudePickedTTL(os.Environ()); ttl != "" {
-		return ttl
-	}
-	return "default"
 }
 
 // callerOf is who the request is recorded as.

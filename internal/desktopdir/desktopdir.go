@@ -75,12 +75,6 @@ func (d Dirs) All() []string {
 // runtime.GOOS, set by a test to try another system's.
 var OS = runtime.GOOS
 
-// Here are Desktop's folders on this computer.
-func Here() Dirs {
-	home, _ := os.UserHomeDir()
-	return Find(OS, home, appdir.Getenv)
-}
-
 // Find are Desktop's folders on goos for home, with getenv reading the
 // environment (a folder in it that isn't absolute is passed over).
 func Find(goos, home string, getenv func(string) string) Dirs {
@@ -157,26 +151,6 @@ func isolatedHere(goos, home string) string {
 	return d
 }
 
-// Installed says whether Desktop's program is installed on goos, whatever
-// it has written: on Windows, Squirrel's setup puts it in
-// %LOCALAPPDATA%\AnthropicClaude\claude.exe, and the MSIX's has its
-// package folder (Sets' Package). Installed and not yet opened, Desktop has
-// none of its folders (#1482); it still reads at its first start what
-// magpie writes into them. False elsewhere, where the folders tell.
-func Installed(goos, home string, getenv func(string) string) bool {
-	if goos != "windows" {
-		return false
-	}
-	local := getenv("LOCALAPPDATA")
-	if local == "" || !filepath.IsAbs(local) {
-		local = filepath.Join(home, "AppData", "Local")
-	}
-	if fi, err := os.Stat(filepath.Join(local, "AnthropicClaude", "claude.exe")); err == nil && fi.Mode().IsRegular() {
-		return true
-	}
-	return packageDir(local) != ""
-}
-
 // Everywhere are the folders of every set on this computer (Sets), each
 // once, and Isolated when it is there: where the readers look for
 // Desktop's sessions and skills.
@@ -195,9 +169,6 @@ func Everywhere() []string {
 	}
 	return out
 }
-
-// LastRun is when Desktop last ran in any of dirs (lastRun).
-func LastRun(dirs ...string) time.Time { return lastRun(dirs...) }
 
 // lastRun is when Desktop last ran in any of dirs, its userData folders:
 // the time Chromium's "Local State" there was written, zero for none. A
@@ -291,20 +262,6 @@ func ClaudeCode(goos, home string, getenv func(string) string) []string {
 		}
 	}
 	return out
-}
-
-// ClaudeCodeOwn says Desktop has fetched its Claude Code for the Code tab
-// in its own mode, on the user's Anthropic sign-in: a version in a set's
-// Data, not in Claude-3p or the isolated Desktop's. That Code tab runs
-// with CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST, which drops settings.json's
-// env, and takes its "model" all the same.
-func ClaudeCodeOwn(goos, home string, getenv func(string) string) bool {
-	for _, d := range Sets(goos, home, getenv) {
-		if len(claudeCodeIn(goos, d.Data)) > 0 {
-			return true
-		}
-	}
-	return false
 }
 
 // claudeCodeIn are the versions of Claude Code in a userData's

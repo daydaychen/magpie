@@ -307,13 +307,6 @@ func callsFor(since time.Time, session, agent string) []Call {
 	return out
 }
 
-// callFiles are the session files that hold calls: Claude Code's, Cowork's
-// and Desktop's own, and Codex's.
-func callFiles() []file { return callFilesWith(codexFiles()) }
-
-// callFilesWith is callFiles with codex the rollouts codexFiles found.
-func callFilesWith(codex []file) []file { return distinctOf(callFileLists(codex)...) }
-
 // callFileLists are callFilesWith's lists, each path not yet kept once:
 // the callers that list more add theirs and keep each path once, over
 // all of them (distinctOf), instead of copying callFilesWith's again.

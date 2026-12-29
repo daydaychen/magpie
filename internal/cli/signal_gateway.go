@@ -16,10 +16,6 @@ type signalGateway struct {
 
 var exitGateway atomic.Pointer[signalGateway]
 
-func stopGatewayOnSignal(stop func()) func() {
-	return stopGatewayOnSignalAs(func(os.Signal) { stop() })
-}
-
 // stopGatewayOnSignalAs is stopGatewayOnSignal for a command whose drain
 // depends on the signal that ends it (serve's SIGTERM, serve_drain.go).
 func stopGatewayOnSignalAs(stop func(os.Signal)) func() {

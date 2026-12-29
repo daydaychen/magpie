@@ -2,8 +2,6 @@ package sessions
 
 import (
 	"errors"
-	"fmt"
-	"os"
 	"slices"
 	"testing"
 	"time"
@@ -94,15 +92,6 @@ func ForgottenOut(list []Session) []Session {
 		return list
 	}
 	return slices.DeleteFunc(slices.Clone(list), func(s Session) bool { return out(hidden, s) })
-}
-
-// HiddenStamp changes whenever the hidden list is written, for a poll's tag.
-func HiddenStamp() string {
-	fi, err := os.Stat(gatewayHiddenPath())
-	if err != nil {
-		return ""
-	}
-	return fmt.Sprint(fi.ModTime().UnixNano(), "/", fi.Size())
 }
 
 // ForceCLIGone says, for a test in another package, which agents' commands

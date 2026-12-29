@@ -347,15 +347,6 @@ func SubagentTranscriptAfter(s Session, sub string, n int) (Transcript, error) {
 	return TranscriptAfter(c, n)
 }
 
-// SubagentCounted is Counted for the session's subagent sub.
-func SubagentCounted(s Session, sub string, t Transcript) (Transcript, error) {
-	c, ok := subagentSession(s, sub)
-	if !ok {
-		return t, ErrNoSubagent
-	}
-	return Counted(c, t)
-}
-
 // subagentSession is the session's subagent sub, read as a session of its
 // own.
 func subagentSession(s Session, sub string) (Session, bool) {

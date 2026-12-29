@@ -729,20 +729,6 @@ func claudeProfilePath() string {
 	return filepath.Join(home, ".claude.json")
 }
 
-func readClaudeProfile() (map[string]any, error) {
-	b, err := readAccountFile(claudeProfilePath())
-	if err != nil {
-		return nil, err
-	}
-	d := json.NewDecoder(bytes.NewReader(b))
-	d.UseNumber() // numbers go back exactly as they came
-	var m map[string]any
-	if err := d.Decode(&m); err != nil {
-		return nil, err
-	}
-	return m, nil
-}
-
 // claudeProfileAccount is the account ~/.claude.json says Claude Code is
 // signed in to, read again only when the file changes: it is large, and a
 // page asks for it for every provider it lists. It must not be changed.
@@ -757,57 +743,6 @@ func claudeProfileAccount() (map[string]any, bool) {
 		return m.OAuthAccount, err
 	})
 	return acct, err == nil && acct != nil
-}
-
-// ClaudeTrustedProjects are the projects keys of the folders the user
-// told Claude Code to trust (hasTrustDialogAccepted), in the state file of
-// the account it is signed in to (claudeProfilePath, so CLAUDE_CONFIG_DIR's
-// when set), read again only when the file changes. Only read, never
-// written: the answers are the user's. A file that isn't there trusts
-// nothing; one that can't be read or parsed, which Claude Code may be
-// writing, or account discovery turned off, is an error: unknown. What it
-// returns is shared and must not be changed.
-func ClaudeTrustedProjects() (map[string]bool, error) {
-	trusted, err := filememo.Read("claude trusted projects", claudeProfilePath(), func(b []byte) (map[string]bool, error) {
-		var m struct {
-			Projects map[string]struct {
-				Trusted any `json:"hasTrustDialogAccepted"`
-			} `json:"projects"`
-		}
-		if err := json.Unmarshal(b, &m); err != nil {
-			return nil, err
-		}
-		out := map[string]bool{}
-		for k, p := range m.Projects {
-			// Claude Code counts only true (=== true, or truthy: a
-			// bool either way in what it writes)
-			if t, _ := p.Trusted.(bool); t {
-				out[k] = true
-			}
-		}
-		return out, nil
-	})
-	if errors.Is(err, fs.ErrNotExist) {
-		return map[string]bool{}, nil
-	}
-	return trusted, err
-}
-
-// claudeSignedInUser names the account Claude Code is signed in to, by the
-// one name both the account (claudeAccount) and its saved login (liveLogin)
-// go by: ~/.claude.json's, or status, what `claude auth status` said, when
-// that has none. plan is the credentials', or else the CLI's; acct is the
-// profile it was named from.
-func claudeSignedInUser(plan, statusPlan, status string) (user string, acct map[string]any) {
-	if plan == "" {
-		plan = statusPlan
-	}
-	if acct, ok := claudeProfileAccount(); ok {
-		if email, _ := acct["emailAddress"].(string); strings.TrimSpace(email) != "" {
-			return claudeUser(strings.TrimSpace(email), plan, acct), acct
-		}
-	}
-	return status, nil
 }
 
 // savedButSignedOut is, for each agent with accounts saved in magpie that
@@ -957,38 +892,6 @@ func codexLoginIn(home string) (savedLogin, bool) {
 
 var codexLogins authMemo[[2]string]
 
-// codexOtherHomes are the user's Codex folders but the one magpie and
-// Codex run with (appdir.CodexHomes): one ChatGPT account each, Codex run
-// in it with CODEX_HOME set.
-func codexOtherHomes() []string { return appdir.CodexHomes()[1:] }
-
-// codexHomeLogins are the accounts Codex is signed in to in the user's
-// other Codex folders, each with its folder as Home: one Codex keeps
-// signed in itself, as it does the one in ~/.codex. The one ~/.codex is
-// signed in to is that one's, wherever else it is too, and an account in
-// two other folders is the first's. A folder's sign-in the user removed
-// from magpie is passed over (codexSetAside); with that record unreadable,
-// which ones were removed is unknown, and none is read this time.
-func codexHomeLogins(live savedLogin, haveLive bool) []savedLogin {
-	aside, err := readCodexAside()
-	if err != nil {
-		return nil
-	}
-	var out []savedLogin
-	for _, home := range codexOtherHomes() {
-		l, ok := codexLoginIn(home)
-		if !ok || haveLive && sameLogin(live, l) || slices.ContainsFunc(out, func(o savedLogin) bool { return sameLogin(o, l) }) {
-			continue
-		}
-		l.Home = home
-		if codexSetAside(l, aside) {
-			continue
-		}
-		out = append(out, l)
-	}
-	return out
-}
-
 // codexHeldIn is the other Codex folder the saved account l is signed in
 // to now, as rememberLogins recorded it in Home: the same login, or the
 // same refresh token. "" when it is in none.
@@ -1006,29 +909,11 @@ func codexHeldIn(l savedLogin) string {
 	return ""
 }
 
-// codexWorkspacesApart says two Codex auth.json are for two workspaces,
-// each known: one sign-in, its refresh token the same, can be routed to
-// either (the Codex app's workspace switch), and is two accounts then.
-func codexWorkspacesApart(x, y json.RawMessage) bool {
-	_, a := codexWho(x)
-	_, b := codexWho(y)
-	return a != "" && b != "" && a != b
-}
-
 // sameRefresh says two Codex auth.json hold one refresh token.
 func sameRefresh(x, y json.RawMessage) bool {
 	var a, b codexAuth
 	return json.Unmarshal(x, &a) == nil && json.Unmarshal(y, &b) == nil &&
 		a.Tokens.RefreshToken != "" && a.Tokens.RefreshToken == b.Tokens.RefreshToken
-}
-
-// rememberLogins saves the accounts the agents are signed in to now. The
-// copy of an active account is only a bookmark: the agent keeps refreshing
-// its own, and a switch saves that fresher one first.
-// accountRemoved: the user removed the agent's account from magpie, which
-// then neither saves its sign-ins nor keeps them renewed.
-func accountRemoved(agent string) bool {
-	return slices.ContainsFunc(storedFile().Providers, func(p Provider) bool { return p.ID == agent && p.Hidden })
 }
 
 // rememberLogins is a no-op: agent sign-in discovery was removed.
@@ -1037,51 +922,6 @@ func rememberLogins(bool) {}
 // seenEvery is how often an account still signed in has the time it was
 // last seen written, when nothing else of it changed.
 const seenEvery = 10 * time.Minute
-
-// onlySeenMoved says next is was with nothing changed but the times
-// accounts were last seen, each of them less than seenEvery before now.
-func onlySeenMoved(was, next []savedLogin, now time.Time) bool {
-	return seenApart(was, next, func(a, b time.Time) bool {
-		return !a.IsZero() && now.Sub(a) < seenEvery && !b.Before(a)
-	})
-}
-
-// sameButSeen says that next differs from was in when accounts were last
-// seen alone, however long ago.
-func sameButSeen(was, next []savedLogin) bool {
-	return seenApart(was, next, func(a, b time.Time) bool { return !a.IsZero() })
-}
-
-// seenApart says that next is was with Seen moved, each move one that
-// let allows.
-func seenApart(was, next []savedLogin, let func(was, next time.Time) bool) bool {
-	if len(was) != len(next) {
-		return false
-	}
-	norm := func(ls []savedLogin) []savedLogin {
-		out := slices.Clone(ls)
-		for i := range out {
-			out[i].ID = loginID(out[i])
-		}
-		sortLogins(out)
-		return out
-	}
-	a, b := norm(was), norm(next)
-	for i := range b {
-		if a[i].ID != b[i].ID {
-			return false
-		}
-		if !b[i].Seen.Equal(a[i].Seen) {
-			if !let(a[i].Seen, b[i].Seen) {
-				return false
-			}
-			b[i].Seen = a[i].Seen
-		}
-	}
-	ja, err1 := json.Marshal(a)
-	jb, err2 := json.Marshal(b)
-	return err1 == nil && err2 == nil && bytes.Equal(ja, jb)
-}
 
 // SignedOut says that p is a signed-in account whose every account in use
 // (on, or the one the agent is signed in to) has had its sign-in refused:
@@ -1527,36 +1367,6 @@ func claudeHolders(ls []savedLogin, l savedLogin) (same bool, others []savedLogi
 		others = append(others, x)
 	}
 	return false, others
-}
-
-// claudeSignInOwner is the account Claude Code is signed in to by its
-// sign-in, l named by its profile: when the profile is another's
-// (claudeSignInOfAnother) and one saved account alone holds the sign-in,
-// that one. Named by the profile, the account switched to was taken for
-// the one before: its /usage went through the other's proxy and was shown
-// on the other's card (#1938).
-//
-// Held by none, the sign-in is new: Claude Code signed in anew, or renewed
-// the one it had, whose tokens are new too. Under a profile that names
-// another account than the one Claude Code held at the last look, and the
-// very profile it named then (HeldAs), it is the held account's renewed:
-// a /login writes its own account's profile, while a Claude Code started
-// on the other account before a switch kept writing that one's. Named by
-// the profile, the account the user made first was saved with the other's
-// name and shown as that one, and the other's record took its tokens
-// (motui9535: made first in Providers, then a refresh of Usage, whose
-// /usage renewed the sign-in, turned the first back).
-func claudeSignInOwner(ls []savedLogin, l savedLogin) savedLogin {
-	same, others := claudeHolders(ls, l)
-	switch {
-	case !same && len(others) == 1:
-		l.User, l.Profile = others[0].User, others[0].Profile
-	case !same && len(others) == 0:
-		if h, ok := claudeRenewedHeld(ls, l); ok {
-			l.User, l.Profile = h.User, h.Profile
-		}
-	}
-	return l
 }
 
 // claudeRenewedHeld is the Held account whose sign-in Claude Code renewed,

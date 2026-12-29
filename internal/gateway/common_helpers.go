@@ -9,8 +9,6 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/yetone/magpie/internal/appdir"
-	"github.com/yetone/magpie/internal/edit"
 	"github.com/yetone/magpie/internal/lazyre"
 	"github.com/yetone/magpie/internal/netproxy"
 	"github.com/yetone/magpie/internal/proc"
@@ -55,46 +53,6 @@ var billingHeader = lazyre.New(`^x-anthropic-billing-header:(\s*[A-Za-z_]+=[^;\s
 func withoutBillingHeader(system string) string {
 	return billingHeader.ReplaceAllString(system, "")
 }
-
-// claudeConfigDir is Claude Code's config folder (~/.claude).
-func claudeConfigDir() string { return appdir.ClaudeDir() }
-
-// claudePickedTTL is the user's pick claudeRunTTL reads, "" for none.
-func claudePickedTTL(env []string) string {
-	settingsPath := filepath.Join(claudeConfigDir(), "settings.json")
-	envOf := func(k string) string {
-		if v, _ := edit.GetJSON(settingsPath, "env."+k); v != "" {
-			return v
-		}
-		for _, e := range env {
-			if v, found := strings.CutPrefix(e, k+"="); found {
-				return v
-			}
-		}
-		return ""
-	}
-	if forced(envOf("FORCE_PROMPT_CACHING_5M")) {
-		return "5m"
-	}
-	if v := envOf("CLAUDE_CODE_PROMPT_CACHE_TTL"); v == "5m" || v == "1h" {
-		return v
-	}
-	if v, _ := edit.GetJSON(settingsPath, "promptCacheTtl"); v == "5m" || v == "1h" {
-		return v
-	}
-	return ""
-}
-
-// claudeSettingsKnown: Claude Code's settings.json here is missing or
-// reads and parses, so claudePickedTTL is the pick; a file that can't be
-// read says nothing of one.
-func claudeSettingsKnown() bool {
-	b, err := edit.Read(filepath.Join(claudeConfigDir(), "settings.json"))
-	return err == nil && (len(strings.TrimSpace(string(b))) == 0 || edit.ValidJSONC(b))
-}
-
-// claudeTUIOn is false: this fork serves no Claude subscription bridge.
-func claudeTUIOn() bool { return false }
 
 // claudeTUIErrLead begins errors of the removed interactive bridge mode;
 // kept for the refusal words matching.
@@ -211,9 +169,6 @@ func memOwn() bool { return memGOOS == runtime.GOOS && memRoot == "/" }
 
 // memLimit is the memory magpie's processes may use (proc.MemLimitAt).
 func memLimit(goos, root string) (int64, string) { return proc.MemLimitAt(goos, root) }
-
-// forced says v is a true env value.
-func forced(v string) bool { return v != "" && v != "0" && v != "false" }
 
 // homePath is a user's home folder in a path, on Windows, a Mac or Linux.
 var homePath = lazyre.New(`(?i)(?:\b[a-z]:)?[\\/]+(?:users|home)[\\/]+[^\\/\s"'│:]+`)

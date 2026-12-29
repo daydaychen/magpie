@@ -35,7 +35,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/yetone/magpie/internal/proc"
 	"github.com/yetone/magpie/internal/settings"
 )
 
@@ -70,24 +69,6 @@ type state struct {
 }
 
 func statePath() string { return filepath.Join(settings.Dir(), "codex-relay.json") }
-
-// Start runs a relay at addr for the Codex processes pids, apart from
-// this process so it outlives it.
-func Start(addr string, pids []int) error {
-	exe, err := os.Executable()
-	if err != nil {
-		return err
-	}
-	ids := make([]string, len(pids))
-	for i, p := range pids {
-		ids[i] = strconv.Itoa(p)
-	}
-	cmd := proc.Command(exe, Command, "--addr", addr, "--pids", strings.Join(ids, ","))
-	detach(cmd)
-	// reaped when it ends while magpie runs: a released one stayed
-	// <defunct> until magpie quit
-	return proc.StartReaped(cmd)
-}
 
 // Main is `magpie codex-relay --addr host:port --pids 1,2`, serving h.
 func Main(args []string, h http.Handler) error {

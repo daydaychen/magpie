@@ -1255,9 +1255,6 @@ func startOn(ctx context.Context, bun string) (*host, bool, error) {
 		live.Unlock()
 		return nil, false, err
 	}
-	if live.efficient {
-		tree.SetEfficiencyMode(true)
-	}
 	hctx, hcancel := context.WithCancel(context.Background())
 	h := &host{
 		cmd: cmd, in: in,

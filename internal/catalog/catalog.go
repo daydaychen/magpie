@@ -1737,18 +1737,6 @@ func Knows(id string) bool {
 	return ContextOf(id) > 0 || len(EffortsOf(id)) > 0 || Thinks(id)
 }
 
-// IsOneOf reports whether the model of this id is one of ids (bare,
-// lowercase), matched as ContextOf and EffortsOf match it: by the id, a
-// relay's rename (codex-gpt-6.1-sol, a tag in brackets), another spelling,
-// or the model the user said it is the same as (UserSame). It is how a
-// rule kept for some models by name reaches them on a relay that renames
-// them.
-func IsOneOf(id string, ids map[string]bool) bool {
-	load()
-	_, ok := lookup(id, ids)
-	return ok
-}
-
 // IsOneLike is IsOneOf for models a rule names by their id rather than a
 // list: whether like takes the model of this id, by the id or any spelling
 // IsOneOf hears (a relay's rename, a tag in brackets, ":official", the
@@ -1850,43 +1838,6 @@ func kindOrder(ks []string) []string {
 // Ark's kimi-k3-1-pro-261024 has kimi-k3.1-pro's window. A window the
 // vendor's own list gives is read before this, by the caller, and stays.
 func ContextOf(id string) int { return contextAs(id, true) }
-
-// WholeOf is the context window, prompt and reply together, that
-// models.dev gives model id beside an input limit of window: 1050000 for
-// gpt-6.2-sol told 922000, the input limit Context holds (window). 0 when
-// none of its entries pairs that input limit with a larger context: a
-// window the user typed, or one a vendor's own list gives, is a window of
-// its own, and an agent that takes both (OpenCode's limit.context and
-// limit.input) is told it alone, as before. The id is looked up as
-// ContextOf looks it up: a relay's spelling or a snapshot of it.
-func WholeOf(id string, window int) int {
-	if window <= 0 {
-		return 0
-	}
-	load()
-	return wholeIn(bareID(id), window, true)
-}
-
-func wholeIn(b string, window int, spellings bool) int {
-	if w, ok := found(b, wholes); ok {
-		return w[window]
-	}
-	if !spellings {
-		return 0
-	}
-	if r, _, ok := renamed(b); ok {
-		if w := wholeIn(r, window, false); w > 0 {
-			return w
-		}
-	}
-	if n, ok := normalFor(b); ok {
-		return wholeIn(n, window, false)
-	}
-	if t, ok := untagged(b); ok {
-		return wholeIn(t, window, true)
-	}
-	return 0
-}
 
 // contextAs is ContextOf, with another spelling (normalFor), the model
 // the user said it is the same as (UserSame) and a tag in brackets taken

@@ -35,39 +35,6 @@ type ClaudeRelocationResult struct {
 	Backup   string `json:"backup,omitempty"`
 }
 
-// RelocateClaudeProject does not touch Desktop's stores, global history, or
-// session-ID-keyed files (file-history, todos and session-env). IDs stay intact.
-// Clients must be closed: the in-process lock cannot exclude Claude itself.
-func RelocateClaudeProject(in ClaudeRelocation) (ClaudeRelocationResult, error) {
-	// gateway mode touches no agent's files here (OwnOff)
-	if ownOff() {
-		return ClaudeRelocationResult{}, ErrNotRead
-	}
-	storeMu.Lock()
-	defer storeMu.Unlock()
-	mu.Lock()
-	defer mu.Unlock()
-	root, target, err := claudeRelocationRoot(in)
-	if err != nil {
-		return ClaudeRelocationResult{}, err
-	}
-	out, err := relocateClaudeProject(root, target, in)
-	if err == nil && out.Backup != "" {
-		// Discard both parses and directory listings after their paths change.
-		cache, loaded = nil, false
-		cacheGeneration++
-		directoryCache.Lock()
-		directoryCache.entries = map[string]directoryEntry{}
-		directoryCache.Unlock()
-		resetCalls()
-	}
-	return out, err
-}
-
-func claudeRelocationRoot(in ClaudeRelocation) (string, string, error) {
-	return ClaudeDir(), in.To, nil
-}
-
 func claudeProjectName(p string) (string, error) {
 	n := claudeSlug(p)
 	if len(n) > 200 {

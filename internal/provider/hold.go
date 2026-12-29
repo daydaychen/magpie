@@ -211,10 +211,6 @@ func stampNowFiles() [3]rootStamp {
 	return roots
 }
 
-// Held is what build gives, built once while a request holds it (Hold),
-// for what each row of a page looks up: shared by them, so read only.
-func Held[T any](key string, build func() T) T { return heldOf(key, build) }
-
 // heldCall is a build in flight, for the callers that miss it together.
 type heldCall struct {
 	// building ends with the build. heldFlight is the whole process's, so
@@ -344,10 +340,6 @@ func heldEntries(build func() []Entry) []Entry {
 // entriesBuilt counts the catalogs built through heldEntries, for a test
 // that counts them.
 var entriesBuilt atomic.Int64
-
-// EntriesBuilt is how many times the catalog was built from every
-// provider's files, for another package's test that counts them.
-func EntriesBuilt() int64 { return entriesBuilt.Load() }
 
 // keptFor is how long what kept has is used while the Stamp stays the
 // same: an account another program signed in to or out of, or a model

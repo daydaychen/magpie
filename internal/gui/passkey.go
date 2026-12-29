@@ -156,29 +156,6 @@ func passkeysUnder(key string) ([]passkeyCred, error) {
 	return out, nil
 }
 
-// dropPasskeysUnder removes every passkey made under key: Browser access's
-// New key takes them away with the key.
-func dropPasskeysUnder(key string) error {
-	passkeyMu.Lock()
-	defer passkeyMu.Unlock()
-	s, err := loadPasskeys()
-	if err != nil || len(s.Passkeys) == 0 {
-		return err
-	}
-	u := keyUnder(s.Salt, key)
-	kept := s.Passkeys[:0]
-	for _, c := range s.Passkeys {
-		if c.Under != u {
-			kept = append(kept, c)
-		}
-	}
-	if len(kept) == len(s.Passkeys) {
-		return nil
-	}
-	s.Passkeys = kept
-	return savePasskeys(s)
-}
-
 // passkeysMax is how many passkeys one key may have.
 const passkeysMax = 50
 

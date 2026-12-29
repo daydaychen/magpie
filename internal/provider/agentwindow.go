@@ -87,11 +87,6 @@ func withAgentWindows(s settings.Settings, agent string, es []Entry) []Entry {
 	return es
 }
 
-// AgentContexts are the windows agent (its list id, Agent.ListsFor) was set.
-func AgentContexts(agent string) map[string]int {
-	return maps.Clone(settings.Shared().AgentContexts[agentKey(agent)])
-}
-
 // SetAgentContexts gives agent the windows in cs, replacing those it had;
 // none takes them away, and it is told each model's own again. A key is a
 // model as the catalog has it ("provider/model", "group/<id>"), a provider's
@@ -132,9 +127,4 @@ func SetAgentContexts(agent string, cs map[string]int) error {
 	}
 	catalog.Touched()
 	return nil
-}
-
-// AgentContextAgents are the agents that have a window of their own, sorted.
-func AgentContextAgents() []string {
-	return slices.Sorted(maps.Keys(settings.Load().AgentContexts))
 }

@@ -67,13 +67,6 @@ func (n *nearCaps) slot(who string) chan struct{} {
 	return s
 }
 
-// waiting is how many turns wait for an account's turn near its cap.
-func (n *nearCaps) waiting() int {
-	n.mu.Lock()
-	defer n.mu.Unlock()
-	return n.wait
-}
-
 // tryTake takes who's turn when it is free, and gives back its release.
 func (n *nearCaps) tryTake(who string) (func(), bool) {
 	s := n.slot(who)

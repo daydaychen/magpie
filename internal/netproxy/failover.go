@@ -40,15 +40,6 @@ type vouchKey struct{}
 // root over as an address that took no connection.
 type Vouch func(ctx context.Context, root *url.URL, ask func(*http.Request) (*http.Response, error)) (at string, ok bool)
 
-// WithVouch is ctx whose failover (WithFailover) sends a request to an
-// address only once v vouches for it.
-func WithVouch(ctx context.Context, v Vouch) context.Context {
-	if v == nil {
-		return ctx
-	}
-	return context.WithValue(ctx, vouchKey{}, v)
-}
-
 // errUnvouched is a failover's address passed over for not proving it is
 // its remote.
 type errUnvouched struct{ root string }

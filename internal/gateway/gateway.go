@@ -451,10 +451,6 @@ var Version = "dev"
 // loopback (settings.GatewayAddr).
 func Addr() string { return settings.GatewayAddr() }
 
-// SavedURL is URL by Settings alone, MAGPIE_ADDR left aside: where the
-// installed magpie, whose settings these are, is reached.
-func SavedURL() string { return "http://" + settings.SavedAddr() }
-
 // URL is the base URL agents use, e.g. http://127.0.0.1:3425: a gateway
 // listening on every interface is reached here on loopback.
 func URL() string {

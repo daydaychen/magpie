@@ -118,33 +118,6 @@ var die = func(s os.Signal) {
 	os.Exit(code)
 }
 
-// ownSignals hands SIGINT and SIGTERM back, for a command that quits on
-// them its own way: Wails ends the app through OnShutdown (which ends the
-// probes, and installs a downloaded update), bubbletea leaves the TUI's
-// screen as it found it, and each comes back to main, where the probes are
-// ended too. Exiting first skipped all of that. SIGHUP stays: neither
-// handles it, and the terminal closing would end magpie there and then,
-// with its probes, out of the terminal's reach, left running.
-func ownSignals() {
-	if onSignal == nil {
-		return
-	}
-	signal.Stop(onSignal)
-	for _, s := range caught {
-		if s == syscall.SIGHUP {
-			signal.Notify(onSignal, s)
-		}
-	}
-}
-
-// leaveSignals hands every signal endProbesOnSignal asked for back, for a
-// command that starts no probe and ends on each its own way.
-func leaveSignals() {
-	if onSignal != nil {
-		signal.Stop(onSignal)
-	}
-}
-
 // interrupts counts the commands ending themselves on Ctrl+C.
 var interrupts atomic.Int32
 

@@ -197,36 +197,6 @@ func TLS() (cert, key string) {
 	return tlsOf(string(b))
 }
 
-// Addr is the gateway address the installed service was installed with
-// (its MAGPIE_ADDR), "" when it has none or isn't installed: where a
-// magpie from before gateway.json ran, which `magpie update` looks at.
-func Addr() string {
-	m, err := current()
-	if err != nil {
-		return ""
-	}
-	b, err := os.ReadFile(m.file())
-	if err != nil {
-		return ""
-	}
-	return envOf(string(b), "MAGPIE_ADDR")
-}
-
-// Program is the program the installed service runs, "" when it isn't
-// installed: from the service's own file, the first word of a unit's
-// ExecStart or a launch agent's ProgramArguments.
-func Program() string {
-	m, err := current()
-	if err != nil {
-		return ""
-	}
-	b, err := os.ReadFile(m.file())
-	if err != nil {
-		return ""
-	}
-	return programOf(string(b))
-}
-
 var (
 	programPlistRe = lazyre.New(`<key>ProgramArguments</key>\s*<array>\s*<string>([^<]*)</string>`)
 	programUnitRe  = lazyre.New(`(?m)^ExecStart="((?:[^"\\]|\\.)*)"`)

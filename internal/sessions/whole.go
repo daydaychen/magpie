@@ -1,11 +1,9 @@
 package sessions
 
 import (
-	"cmp"
 	"maps"
 	"slices"
 	"sort"
-	"strings"
 )
 
 // Whole is a conversation summed whole: the session and every subagent
@@ -228,29 +226,6 @@ func Conversations(list []Session) []Session {
 	for i, top := range t {
 		if top == i {
 			out = append(out, list[i])
-		}
-	}
-	return out
-}
-
-// SumModelEffort adds the rows of several threads up by model and effort,
-// in that order; a sum is priced when each row in it is.
-func SumModelEffort(rows ...[]ModelEffort) []ModelEffort {
-	var out []ModelEffort
-	for _, rs := range rows {
-		for _, r := range rs {
-			i, ok := slices.BinarySearchFunc(out, r, func(a, b ModelEffort) int {
-				return cmp.Or(strings.Compare(a.Model, b.Model), strings.Compare(a.Effort, b.Effort))
-			})
-			if !ok {
-				out = slices.Insert(out, i, r)
-				continue
-			}
-			o := &out[i]
-			o.Tokens.add(r.Tokens)
-			o.Reasoning += r.Reasoning
-			o.Cost += r.Cost
-			o.Priced = o.Priced && r.Priced
 		}
 	}
 	return out

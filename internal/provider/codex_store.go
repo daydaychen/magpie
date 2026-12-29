@@ -286,22 +286,6 @@ const (
 // at once (errKeychainWaiting) instead of waiting on the user.
 var keychainHold = 5 * time.Second
 
-// findCodexKeychain reads the item for home; fresh looks at the item now,
-// for a read whose tokens will be spent or saved, and asks again after a
-// refusal.
-func findCodexKeychain(home string, fresh bool) ([]byte, error) { return nil, fs.ErrNotExist }
-
-// keepCodexKeychainRead keeps r for account unless the keychain was reset,
-// or a newer read kept, since the one it replaces (read at was).
-func keepCodexKeychainRead(account string, gen uint64, was time.Time, r codexKeychainRead) {
-	codexKeychainMu.Lock()
-	defer codexKeychainMu.Unlock()
-	if cur, ok := codexKeychainCache[account]; gen != codexKeychainGen || ok && cur.at.After(was) {
-		return
-	}
-	codexKeychainCache[account] = r
-}
-
 // askCodexKeychain reads the secret, or joins the read in flight.
 func askCodexKeychain(account string) ([]byte, error) {
 	codexKeychainMu.Lock()
@@ -358,20 +342,6 @@ func (a *codexKeychainAsk) run(account string, k keychain, gen uint64) {
 	a.done.end()
 }
 
-// keepCodexKeychain keeps what magpie itself just wrote to the item for
-// home, at the item's date now.
-func keepCodexKeychain(home string, b []byte) {
-	account := codexKeychainAccount(home)
-	mdat, err := codexKeychain.Stat(codexKeychainService, account)
-	if err != nil {
-		mdat = ""
-	}
-	now := time.Now()
-	codexKeychainMu.Lock()
-	codexKeychainCache[account] = codexKeychainRead{b: b, mdat: mdat, at: now, checked: now}
-	codexKeychainMu.Unlock()
-}
-
 // forgetCodexKeychain has the next read look at the item again: a kept
 // read is used while the item's date is unchanged, no item is looked for
 // again. A refusal stands (RetryCodexKeychain clears it): asking again
@@ -418,24 +388,6 @@ func readCodexLogin(home string, fresh bool) ([]byte, codexStore, error) {
 // writes it; `security -w` prints one with a newline as hex (#70).
 func (s codexStore) write(b []byte) error { return nil }
 
-// saveCodexLogin makes b the sign-in Codex goes by (a switch, or the
-// first sign-in in magpie), in the store its config.toml names. The
-// store's own sign-in is read first, never taken for absent when it
-// couldn't be read: one that wasn't read is never written over. auth.json
-// left beside a keychain item is left to Codex, which removes it at its
-// next save; the item goes first when it reads.
-func saveCodexLogin(home string, b []byte) error { return nil }
-
-// deleteCodexLogin signs Codex out, as `codex logout` does: the item
-// for this home and auth.json both go (auto would fall back to the file).
-// The item not removed, the file is left too.
-func deleteCodexLogin(home string) error { return nil }
-
-// CodexSignIn is the sign-in Codex goes by under its home dir, from
-// wherever its config.toml has it kept (readCodexLogin); ok is false for
-// none, or one magpie couldn't read. Agents' wiring reads it here.
-func CodexSignIn(dir string) (b []byte, ok bool) { return nil, false }
-
 // CodexSignInKnown is CodexSignIn with whether the read says anything at
 // all. A sign-in that isn't there (no auth.json: codex logout; no keychain
 // item) or is kept where magpie doesn't read is known, ok false. One that
@@ -446,35 +398,4 @@ func CodexSignIn(dir string) (b []byte, ok bool) { return nil, false }
 // nothing of the sign-in either way.
 func CodexSignInKnown(dir string) (b []byte, ok, known bool) { return nil, false, true }
 
-// CodexKeychainForTest has Codex's keychain item read through find (no
-// item: fs.ErrNotExist) on every system, until restore.
-func CodexKeychainForTest(find func(service, account string) ([]byte, error)) (restore func()) {
-	old, oldHere := codexKeychain, codexKeychainHere
-	codexKeychain, codexKeychainHere = findOnly(find), true
-	resetCodexKeychain()
-	return func() {
-		codexKeychain, codexKeychainHere = old, oldHere
-		resetCodexKeychain()
-	}
-}
-
 type findOnly func(service, account string) ([]byte, error)
-
-func (f findOnly) Find(service, account string) ([]byte, error) { return f(service, account) }
-
-// Stat dates the item by what find gives: it moves when the item
-// changes, as macOS' modification date does.
-func (f findOnly) Stat(service, account string) (string, error) {
-	b, err := f(service, account)
-	if err != nil {
-		return "", err
-	}
-	sum := sha256.Sum256(b)
-	return hex.EncodeToString(sum[:8]), nil
-}
-func (findOnly) Put(string, string, []byte) error {
-	return errors.New("this test's keychain takes nothing")
-}
-func (findOnly) Remove(string, string) error {
-	return errors.New("this test's keychain removes nothing")
-}
