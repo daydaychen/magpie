@@ -60,7 +60,7 @@ var keyModelRoutes = map[string]bool{
 // they made, and the list of magpie's own.
 var keyMCPRoutes = map[string]bool{
 	SearchMCPPath: true, VisionMCPPath: true, ImageMCPPath: true, ImageMCPFiles + "{name}": true,
-	BrowserMCPPath: true, MemoryMCPPath: true, SessionsMCPPath: true,
+	BrowserMCPPath: true, MemoryMCPPath: true,
 	ToolsMCPPath: true, ToolsMCPOne + "{plugin}": true,
 	"GET " + OwnMCPPath: true,
 }

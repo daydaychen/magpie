@@ -111,36 +111,6 @@ func TestMovedFileCountsOnce(t *testing.T) {
 	}
 }
 
-// A WSL distro's file that isn't there now may only be out of reach (the
-// distro stopped, its disk moved): nothing of it is kept.
-func TestGoneInWSLKeepsNothing(t *testing.T) {
-	home, _ := wslDistro(t)
-	was := wslRelist
-	wslRelist = 0 // each read lists the distro again
-	t.Cleanup(func() { wslRelist = was })
-	if spentBy("codex").calls == 0 {
-		t.Fatal("no calls in the distro")
-	}
-	wslSettle()
-	gone := mgCXRollout(filepath.Join(home, ".codex"))
-	if err := os.Remove(gone); err != nil {
-		t.Fatal(err)
-	}
-	for range 3 { // the read after the listing that found it gone sweeps
-		spentBy("codex")
-		wslSettle()
-	}
-	sourcesSpent("codex")
-	for _, f := range callSources() {
-		if f.path == gone {
-			t.Fatal("still listed")
-		}
-	}
-	if files := keptFilesOf(t, "codex"); len(files) != 0 {
-		t.Fatalf("kept %v", files)
-	}
-}
-
 // A file whose folder can't be read, or whose folders are gone with it (a
 // drive not mounted, CODEX_HOME's folder away), may be there still:
 // nothing of it is kept.

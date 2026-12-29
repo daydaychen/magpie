@@ -119,7 +119,7 @@ func keepGone(root string, on map[string]struct{}, shards map[string]bool) (hold
 // surelyGone says whether the session file at path, of agent, is surely
 // not there any more: see the top of this file.
 func surelyGone(path, agent string) bool {
-	if agent == "" || !Reads(agent) || inWSL(path) {
+	if agent == "" || !Reads(agent) {
 		return false
 	}
 	if i := strings.LastIndex(path, "#"); i > 0 {
@@ -142,22 +142,6 @@ func surelyGone(path, agent string) bool {
 		}
 		if !errors.Is(err, fs.ErrNotExist) {
 			return false
-		}
-	}
-	return false
-}
-
-// inWSL says whether path is in a WSL distro: on its share, or under the
-// home of one listed.
-func inWSL(path string) bool {
-	if onWSLShare(path) {
-		return true
-	}
-	wslSess.Lock()
-	defer wslSess.Unlock()
-	for _, l := range wslSess.lists {
-		if l != nil && l.Home != "" && under(path, l.Home) {
-			return true
 		}
 	}
 	return false

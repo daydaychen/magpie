@@ -83,15 +83,6 @@ func TestAntigravityAppTranscript(t *testing.T) {
 		Reset()
 		wantAgAppTools(t, find(t, List(0), "antigravity", "insiders-"+agAppTools))
 	})
-	t.Run("wsl", func(t *testing.T) {
-		home, _ := wslDistro(t)
-		copyTree(t, "testdata/antigravity-2.30-tools", filepath.Join(home, ".gemini", "antigravity"))
-		s := find(t, List(0), "antigravity", agAppTools)
-		if s.WSL == "" {
-			t.Fatalf("not the distro's: %+v", s)
-		}
-		wantAgAppTools(t, s)
-	})
 }
 
 // A conversation the app wrote no transcript for (antigravityFixture's,

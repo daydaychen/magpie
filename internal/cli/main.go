@@ -359,9 +359,6 @@ func run(args []string) error {
 			if len(args) > 1 && args[1] == "memory" {
 				return browsermcp.RunMemory(args[2:])
 			}
-			if len(args) > 1 && args[1] == "sessions" {
-				return browsermcp.RunSessions(args[2:])
-			}
 			return imagemcp.Run(args[1:])
 		case "statusline":
 			return statuslineCmd(args)

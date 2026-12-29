@@ -326,7 +326,7 @@ func callFileLists(codex []file) [][]file {
 			lists = append(lists, ccFiles("claude-desktop", h))
 		}
 	}
-	return append(lists, allowed(codex), wslFiles("claude", "codex"))
+	return append(lists, allowed(codex))
 }
 
 // callSources are callFiles and the other agents' session files. Most are
@@ -350,10 +350,9 @@ func callSourcesWith(codex []file) []file { return callSourcesInto(nil, codex) }
 // callSourcesInto is callSourcesWith appended to out.
 func callSourcesInto(out []file, codex []file) []file {
 	lists := append(callFileLists(codex), openCodeCallFiles(), zcodeCallFiles(), dshCallFiles(),
-		minimaxCallFiles(), kimiCallFiles(), wslFiles("kimi"), piCallFiles(), codebuddyCallFiles(), workbuddyAIFiles(),
-		agyCallFiles(),                               // #2097
-		antigravityCallFiles(),                       // #2190
-		wslFiles("antigravity"), wslCallFiles("agy"), // @guyng35955 on X
+		minimaxCallFiles(), kimiCallFiles(), piCallFiles(), codebuddyCallFiles(), workbuddyAIFiles(),
+		agyCallFiles(),                        // #2097
+		antigravityCallFiles(),                // #2190
 		devinCallFiles(),                      // aohan0905 on X
 		droidFiles(),                          // _meouwu on X: its settings' totals (calls_droid.go)
 		workbuddyCallFiles(), grokCallFiles(), // #4423

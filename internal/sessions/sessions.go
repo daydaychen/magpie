@@ -1080,7 +1080,7 @@ func allFilesWith(kept *filesKept, zcode func() []file) []file {
 	}
 	fullPasses.Add(1)
 	lists := callFileLists(codexFiles())
-	lists = append(lists, openCodeFiles(), piFiles(), raftFiles(), cindyFiles(), stepcodeFiles(), agyFold(wslFiles("pi", "raft", "omp", "stepcode", "kimi", "antigravity", "agy")), zcode())
+	lists = append(lists, openCodeFiles(), piFiles(), raftFiles(), cindyFiles(), stepcodeFiles(), zcode())
 	lists = append(lists, dshFiles(), clineFiles(), ccFiles("qoder", QoderDir("qoder")), ccFiles("qoder-cn", QoderDir("qoder-cn")),
 		grokFiles(), workbuddyFiles(), workbuddyAIFiles(), codebuddyFiles(), droidFiles(), ompFiles(), cursorFiles(), hermesFiles(), almaFiles(), openmausbotFiles(), catpawFiles(), dimFiles(), liveagentFiles(), kimiFiles(), agyFiles(),
 		antigravityFiles(), // #2190
@@ -1246,7 +1246,6 @@ func Dirs() []string {
 		}
 	}
 	out = append(out, HermesDirs()...)
-	out = append(out, wslDirs()...)
 	return out
 }
 
@@ -2136,7 +2135,6 @@ func pricer() func(string) *catalog.Price {
 // Reset forgets the kept parses, in memory only, and closes the index of
 // what was said, so a test's HOME can go.
 func Reset() {
-	ForgetSaid()
 	desktopTitles.Lock()
 	desktopTitles.names, desktopTitles.last = nil, nil
 	desktopTitles.Unlock()
@@ -2148,7 +2146,6 @@ func Reset() {
 	forgetGoneSeen()
 	droidCallers.reset()
 	grokKinds.reset()
-	wslReset()
 	forgetHermesPrints()
 	forgetAgySummaries()
 	forgetBehind()
@@ -2320,7 +2317,7 @@ func assemble(fs []file, price func(string) *catalog.Price, codexTitle func(stri
 		return s, false
 	}
 	if !s.ReadOnly {
-		s.Resume = resumeFor(s.WSL, s.Agent, s.ID, s.Cwd, s.Path)
+		s.Resume = resumeFor("", s.Agent, s.ID, s.Cwd, s.Path)
 	}
 	s.Carry, s.Transcript = carries(s), readable(s)
 	if s.Transcript {
@@ -2407,10 +2404,10 @@ func assembleListed(fs []file, price func(string) *catalog.Price, codexTitle fun
 	// the name the session goes by in its agent: one the user gave it, else
 	// Codex's thread name (session_index.jsonl), else the title the agent
 	// made, else the first prompt, else the first message
-	if s.Agent == "codex" && s.WSL == "" && custom == "" {
+	if s.Agent == "codex" && custom == "" {
 		custom = codexTitle(s.ID)
 	}
-	if s.Agent == "claude-desktop" && s.WSL == "" {
+	if s.Agent == "claude-desktop" {
 		custom = cmp.Or(DesktopTitles([]string{s.ID})[s.ID], custom)
 	}
 	s.Title = cmp.Or(custom, named, s.Title, first)
@@ -3255,7 +3252,7 @@ func resumeCommand(distro, agent, id, cwd, path string) string {
 		// magpie's gateway needs the variables and --model it was
 		// started with
 		run = "agy --conversation " + id
-		if AgyStart != nil && distro == "" {
+		if AgyStart != nil {
 			if start := AgyStart(); start != "" {
 				run = start + " --conversation " + id
 			}
@@ -3268,9 +3265,6 @@ func resumeCommand(distro, agent, id, cwd, path string) string {
 		run = "cursor-agent --resume " + id
 	default:
 		return ""
-	}
-	if distro != "" {
-		return wslResume(distro, cwd, run)
 	}
 	if cwd == "" {
 		return run

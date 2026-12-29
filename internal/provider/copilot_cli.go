@@ -53,93 +53,10 @@ func copilotCLIHome() string {
 	return filepath.Join(home, ".copilot")
 }
 
-// CopilotWSLDirs, set by internal/agent, are the Copilot CLI's folders
-// (~/.copilot), as magpie opens them, in the WSL distros that run now:
-// magpie on Windows finds a Copilot CLI signed in inside one (#723,
-// jia2). Where ~/.copilot is a link the folder is where it leads (#4502).
-// nil, or none, off Windows. A stopped distro isn't in it: reading its
-// files would start it.
-var CopilotWSLDirs func() []string
-
-// copilotWSLAge is how long a WSL distro's Copilot CLI sign-in is kept as
-// read: its files are read over WSL's file share, slower than a disk's.
-var copilotWSLAge = 20 * time.Second
-
-// copilotWSLWait is how long a request waits for a distro's sign-in to
-// be read the first time, from when that read started (a read again
-// answers the last one meanwhile): one read at a time, outside
-// copilotWSL's lock, and a read WSL holds up answers the sign-in read
-// before. Held under the lock, a hung WSL queued every request behind
-// the first, and the gateway sent 504s after 30s (vsoullai on X, #6167).
-// A var for tests.
-var copilotWSLWait = 2 * time.Second
-
-var copilotWSL struct {
-	sync.Mutex
-	at    time.Time
-	app   copilotApp
-	ok    bool
-	done  *inFlight // the read in flight, nil with none
-	start time.Time // when it started
-}
-
 // copilotCLILogin is the account the Copilot CLI is signed in to, with its
-// token: on this machine, or, for magpie on Windows, in a WSL distro that
-// runs now. A distro's token is read only from its config.json, where the
-// CLI keeps it when the distro has no keyring to put it in (WSL has none
-// unless one is set up): magpie can't reach a distro's keyring.
+// token: on this machine.
 func copilotCLILogin() (copilotApp, bool) {
-	if app, ok := copilotCLILoginIn(copilotCLIHome(), copilotCLISecret); ok {
-		return app, true
-	}
-	if CopilotWSLDirs == nil {
-		return copilotApp{}, false
-	}
-	c := &copilotWSL
-	c.Lock()
-	if !c.at.IsZero() && time.Since(c.at) < copilotWSLAge {
-		defer c.Unlock()
-		return c.app, c.ok
-	}
-	if c.done == nil {
-		done, dirs := newInFlight(), CopilotWSLDirs
-		c.done, c.start = done, time.Now()
-		go func() {
-			var found copilotApp
-			ok := false
-			for _, dir := range dirs() {
-				if app, in := copilotCLILoginIn(dir, nil); in {
-					found, ok = app, true
-					break
-				}
-			}
-			c.Lock()
-			c.app, c.ok, c.at, c.done = found, ok, time.Now(), nil
-			c.Unlock()
-			done.end()
-		}()
-	}
-	if !c.at.IsZero() {
-		// what was read before is answered while it is read again: each
-		// read waiting for it held a page's first ask (the Sessions page's,
-		// on a slow WSL) copilotWSLWait every copilotWSLAge (shangyuan0818
-		// on X)
-		defer c.Unlock()
-		return c.app, c.ok
-	}
-	done, start := c.done, c.start
-	c.Unlock()
-	t := time.NewTimer(time.Until(start.Add(copilotWSLWait)))
-	defer t.Stop()
-	ended, stop := done.ended()
-	defer stop()
-	select {
-	case <-ended:
-	case <-t.C:
-	}
-	c.Lock()
-	defer c.Unlock()
-	return c.app, c.ok
+	return copilotCLILoginIn(copilotCLIHome(), copilotCLISecret)
 }
 
 // copilotCLILoginIn is the account the Copilot CLI whose settings are in

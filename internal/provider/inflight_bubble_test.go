@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -40,63 +39,6 @@ func acrossABubble(t *testing.T, under func() bool, inside, outside func(), rele
 	case <-out:
 	case <-time.After(30 * time.Second):
 		t.Fatal("the caller outside the bubble never had its answer")
-	}
-}
-
-// The Copilot CLI's sign-in in WSL: the gui's bubbled
-// TestGatewayModeStatsNameTheGatewaySessions starts this read in its
-// bubble, through the accounts. A caller outside it answers what was read
-// before (nothing here) once copilotWSLWait from the read's start has
-// gone, which on the bubble's clock is long ago.
-func TestCopilotWSLReadInABubbleWaitedOutside(t *testing.T) {
-	home := signIn(t)
-	os.Remove(filepath.Join(home, ".config", "github-copilot", "apps.json"))
-	t.Setenv("COPILOT_HOME", filepath.Join(home, "no-copilot-here"))
-	oldSecret, oldDirs := copilotCLISecret, CopilotWSLDirs
-	copilotCLISecret = func(string) string { return "" }
-	distro := filepath.Join(t.TempDir(), "home", "jia")
-	os.MkdirAll(filepath.Join(distro, ".copilot"), 0o700)
-	os.WriteFile(filepath.Join(distro, ".copilot", "config.json"), []byte(`{
-  "lastLoggedInUser": {"host": "https://github.com", "login": "jia2"},
-  "loggedInUsers": [{"host": "https://github.com", "login": "jia2"}],
-  "copilotTokens": {"https://github.com:jia2": "gho_wsl"}
-}`), 0o600)
-	gate := make(chan struct{})
-	var reading atomic.Bool
-	CopilotWSLDirs = func() []string {
-		reading.Store(true)
-		<-gate
-		return []string{filepath.Join(distro, ".copilot")}
-	}
-	copilotWSL.Lock()
-	copilotWSL.at, copilotWSL.app, copilotWSL.ok = time.Time{}, copilotApp{}, false
-	copilotWSL.Unlock()
-	t.Cleanup(func() {
-		for {
-			copilotWSL.Lock()
-			busy := copilotWSL.done != nil
-			copilotWSL.Unlock()
-			if !busy {
-				break
-			}
-			time.Sleep(time.Millisecond)
-		}
-		copilotCLISecret, CopilotWSLDirs = oldSecret, oldDirs
-		copilotWSL.Lock()
-		copilotWSL.at = time.Time{}
-		copilotWSL.Unlock()
-	})
-	var outsideOK atomic.Bool
-	acrossABubble(t, reading.Load, func() {
-		if app, ok := copilotCLILogin(); !ok || app.User != "jia2" {
-			t.Errorf("the read in the bubble: %+v %v", app, ok)
-		}
-	}, func() {
-		_, ok := copilotCLILogin()
-		outsideOK.Store(ok)
-	}, func() { close(gate) })
-	if outsideOK.Load() {
-		t.Fatal("the caller outside was answered a sign-in the read hadn't given yet")
 	}
 }
 
@@ -197,53 +139,6 @@ func TestDevinListInABubbleWaitedOutside(t *testing.T) {
 	}, func() { os.WriteFile(gate, nil, 0o600) })
 	if outsideErr != nil || len(outside) != 1 || outside[0].UID != "swe-2" {
 		t.Fatalf("the caller outside: %+v %v; want the bubble's read", outside, outsideErr)
-	}
-}
-
-// A caller that gives up on the WSL read leaves nothing waiting behind
-// it: with a distro that hangs and no sign-in read before, every request
-// asks (#6167), and each would have kept a goroutine until the read ended.
-func TestCopilotWSLWaitersGivingUpLeaveNothing(t *testing.T) {
-	home := signIn(t)
-	os.Remove(filepath.Join(home, ".config", "github-copilot", "apps.json"))
-	t.Setenv("COPILOT_HOME", filepath.Join(home, "no-copilot-here"))
-	oldSecret, oldDirs, oldWait := copilotCLISecret, CopilotWSLDirs, copilotWSLWait
-	copilotCLISecret = func(string) string { return "" }
-	copilotWSLWait = time.Millisecond
-	gate := make(chan struct{})
-	CopilotWSLDirs = func() []string { <-gate; return nil }
-	copilotWSL.Lock()
-	copilotWSL.at, copilotWSL.app, copilotWSL.ok = time.Time{}, copilotApp{}, false
-	copilotWSL.Unlock()
-	t.Cleanup(func() {
-		close(gate)
-		for {
-			copilotWSL.Lock()
-			busy := copilotWSL.done != nil
-			copilotWSL.Unlock()
-			if !busy {
-				break
-			}
-			time.Sleep(time.Millisecond)
-		}
-		copilotCLISecret, CopilotWSLDirs, copilotWSLWait = oldSecret, oldDirs, oldWait
-		copilotWSL.Lock()
-		copilotWSL.at = time.Time{}
-		copilotWSL.Unlock()
-	})
-	copilotCLILogin() // starts the read, which hangs
-	before := runtime.NumGoroutine()
-	for range 50 {
-		copilotCLILogin()
-	}
-	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(time.Millisecond) {
-		n := runtime.NumGoroutine()
-		if n <= before+5 {
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("%d goroutines more than before 50 callers gave up on a hung WSL read", n-before)
-		}
 	}
 }
 

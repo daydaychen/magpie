@@ -364,7 +364,7 @@ func codexIdentitiesOf(codex []file) map[string]CodexIdentity {
 	defer mu.Unlock()
 	loadCache()
 	defer useDBs()()
-	want := append(slices.Clip(codex), wslFiles("codex")...)
+	want := slices.Clip(codex)
 	refresh(want, nil)
 	return codexIdentitySnapshot(want)
 }

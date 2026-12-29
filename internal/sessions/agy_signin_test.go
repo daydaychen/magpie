@@ -1,11 +1,20 @@
 package sessions
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 )
+
+// t3AgyProfile is where T3 Code's own Antigravity instance keeps agy's
+// conversations under the T3 Code folder base (TestAgyCallsInT3Code).
+func t3AgyProfile(base string) string {
+	sum := sha256.Sum256([]byte("antigravity"))
+	return filepath.Join(base, "userdata", "providers", "antigravity", hex.EncodeToString(sum[:]), "antigravity-acp")
+}
 
 // The calls magpie's record of agy's switches may name (Q_in_Atl on X)
 // are those agy and the stable Antigravity app made on agy's own sign-in,

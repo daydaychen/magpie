@@ -52,7 +52,7 @@ func piCallFiles() []file {
 	out = append(out, cindyFiles()...)
 	out = append(out, stepcodeFiles()...)
 	out = append(out, ompFiles()...)
-	return append(out, wslFiles("pi", "raft", "omp", "stepcode")...)
+	return out
 }
 
 // piGateway is whether a provider is magpie's own entry, in agent's files.

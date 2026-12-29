@@ -607,7 +607,6 @@ func DeleteSeen(agent, id string, seen func(key string) bool) (Trashed, error) {
 	}
 	if len(paths) == 0 {
 		// a stopped distro's listing, of files since gone
-		wslForget(fs)
 		return Trashed{}, errors.New("no such session")
 	}
 	now := time.Now()
@@ -707,7 +706,6 @@ func DeleteSeen(agent, id string, seen func(key string) bool) (Trashed, error) {
 	}
 	saveCache()
 	forgetSessionListings(paths)
-	wslForget(fs)
 	if agent == "codex" {
 		// the Codex app's list of it, which it keeps apart from the files
 		var homes []string
@@ -835,13 +833,6 @@ func sessionPaths(agent, id string, fs []file) []string {
 	}
 	if agent == "claude" {
 		dir := claudeDirOf(fs[0].path)
-		if fs[0].m().wsl != "" {
-			// the distro's own ~/.claude
-			if dir = wslHomeOf(fs[0].m().wsl); dir == "" {
-				return out
-			}
-			dir = filepath.Join(dir, ".claude")
-		}
 		add(filepath.Join(dir, "file-history", id))
 		add(filepath.Join(dir, "session-env", id))
 		todos, _ := filepath.Glob(filepath.Join(dir, "todos", id+"-*.json"))
@@ -1115,7 +1106,6 @@ func Restore(key string) (Trashed, error) {
 		log.Printf("sessions: restoring %s: its gateway record stays hidden: %v", key, err)
 	}
 	os.RemoveAll(dir)
-	wslRelistNow(t.Items)
 	back := make([]string, len(t.Items))
 	for i, m := range t.Items {
 		back[i] = m.From

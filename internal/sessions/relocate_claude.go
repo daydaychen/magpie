@@ -60,33 +60,12 @@ func RelocateClaudeProject(in ClaudeRelocation) (ClaudeRelocationResult, error) 
 		directoryCache.entries = map[string]directoryEntry{}
 		directoryCache.Unlock()
 		resetCalls()
-		wslReset()
 	}
 	return out, err
 }
 
 func claudeRelocationRoot(in ClaudeRelocation) (string, string, error) {
-	if in.WSL == "" {
-		return ClaudeDir(), in.To, nil
-	}
-	if WSLHomes != nil {
-		for _, h := range WSLHomes() {
-			if h.Distro != in.WSL {
-				continue
-			}
-			if !h.Running {
-				return "", "", errors.New("start the WSL distribution before relocating sessions")
-			}
-			// Windows opens the Linux path through the selected distro, never
-			// through the host's current drive or another distro.
-			volume := filepath.VolumeName(h.Home)
-			if volume == "" || !strings.HasPrefix(volume, `\\`) {
-				return "", "", errors.New("WSL filesystem root is unavailable")
-			}
-			return filepath.Join(h.Home, ".claude"), filepath.Join(volume, filepath.FromSlash(in.To)), nil
-		}
-	}
-	return "", "", errors.New("unknown WSL distribution")
+	return ClaudeDir(), in.To, nil
 }
 
 func claudeProjectName(p string) (string, error) {

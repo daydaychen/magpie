@@ -125,20 +125,5 @@ func TestDevinSearch(t *testing.T) {
 			t.Errorf("%q found in %v, want %v", w.needle, found, w.has)
 		}
 
-		x := saidTestIndex(t, saidSessions)
-		f, err := x.search(ctx, NeedleOf(w.needle), "", 10)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var said []string
-		for _, h := range f.Hits {
-			if h.Session.Agent == "devin" {
-				said = append(said, h.Session.ID)
-			}
-		}
-		slices.Sort(said)
-		if !slices.Equal(said, w.has) {
-			t.Errorf("the index found %q in %v, want %v", w.needle, saidAgents(f), w.has)
-		}
 	}
 }

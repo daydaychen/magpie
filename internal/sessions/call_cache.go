@@ -356,7 +356,7 @@ func readCalls(f file) *callFile {
 		callsMu.Unlock()
 		return old
 	}
-	if f.cold || wslCold(f.path) {
+	if f.cold {
 		// in a stopped WSL distro: opening it would start it
 		if old != nil {
 			return old
@@ -480,7 +480,7 @@ type callsRide struct {
 func callsAlong(f file, sum *state) *callsRide {
 	claude := f.agent == "claude" || f.agent == "claude-desktop"
 	onward := !packed(f.path) && sum != nil && sum.Codex != nil
-	if f.agent != "codex" && !claude || f.agent == "codex" && onward || f.cold || wslCold(f.path) {
+	if f.agent != "codex" && !claude || f.agent == "codex" && onward || f.cold {
 		return nil
 	}
 	lock := callLock(f.path)
