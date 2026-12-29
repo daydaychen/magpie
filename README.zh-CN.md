@@ -55,7 +55,7 @@ make build      # 本机构建
 
 ## 保留的附加功能
 
-隐私脱敏（设置 → 隐私）、用量/成本/预算/OTLP/提醒、浏览器扩展、Omarchy 主题、保持唤醒、Docker 与 Termux 构建，以及 CLI（`magpie --help`）。
+隐私脱敏（设置 → 隐私）、用量/成本/预算/提醒、浏览器扩展、Omarchy 主题、保持唤醒、Docker 与 Termux 构建，以及 CLI（`magpie --help`）。
 
 ## 许可
 

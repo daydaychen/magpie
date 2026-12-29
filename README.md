@@ -55,7 +55,7 @@ The gateway exposes Memory, web search (`web_fetch`) and image/video tools over 
 
 ## Retained extras
 
-Privacy masking (Settings → Privacy), usage/cost/budgets/OTLP alerts, the browser extension, Omarchy theme, keep-awake, Docker and Termux builds, and the CLI (`magpie --help`).
+Privacy masking (Settings → Privacy), usage/cost/budgets/alerts, the browser extension, Omarchy theme, keep-awake, Docker and Termux builds, and the CLI (`magpie --help`).
 
 ## License
 

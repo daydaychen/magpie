@@ -8,7 +8,7 @@ was removed.
 
 - Keep the local gateway (OpenAI Chat/Responses, Anthropic Messages, Gemini),
   providers/accounts, plugin runtime and Discover, routing groups, usage/cost/
-  budgets/OTLP/alerts, privacy masking, Memory, web search, image/video tools,
+  budgets/alerts, privacy masking, Memory, web search, image/video tools,
   browser Web UI, CLI, and non-desktop extras.
 - Do not reintroduce agent config reading/writing, desktop app, TUI, Library,
   Artifacts, Sessions page, sync/sharing, subscription account discovery,

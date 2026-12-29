@@ -67,7 +67,7 @@ trimmed of the removed surfaces.
 Gateway (OpenAI Chat/Responses, Anthropic Messages, Gemini), providers and
 accounts (API keys + magpie's own subscription sign-in), plugin runtime
 (npm/Bun) and read-only Discover catalog, routing/fallback/routing groups,
-usage/cost/budgets/OTLP/alerts, privacy masking, Memory, web search and
+usage/cost/budgets/alerts, privacy masking, Memory, web search and
 `web_fetch` MCP, image/video tools, browser extension, CLI and browser Web
 UI, gateway keys as local auth, Omarchy theme, keep-awake, Docker/Termux
 builds.
@@ -81,7 +81,7 @@ builds.
 - Removed-feature tests were deleted; stale tests from earlier units were
   fixed or removed. The full `internal/gateway` suite is CPU-heavy and was
   not rerun in full after the last unit; targeted packages (cli, gui,
-  usage, provider, plugin, settings, settingsapi, sessions, otlp, redact,
+  usage, provider, plugin, settings, settingsapi, sessions, redact,
   masking, browsermcp, imagemcp, middleware, memory, access, usageapi) and
   `go vet ./...` passed.
 - `magpie web` browser smoke (8 pages + 8 settings tabs) showed no console

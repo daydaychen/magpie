@@ -1,7 +1,7 @@
 // Package usage keeps the token count of every call the gateway serves, so
 // magpie can show what each agent and model consumed and roughly what it cost.
-// Records go to one JSON-lines file next to providers.json. Metadata leaves
-// the machine only when OTLP export is explicitly enabled.
+// Records go to one JSON-lines file next to providers.json; metadata stays
+// on the machine.
 package usage
 
 import (
@@ -293,8 +293,8 @@ type Record struct {
 	// for local-session deduplication, never persisted or exported.
 	Local bool `json:"-"`
 	// BodyIn and BodyOut are the request and reply as the gateway
-	// captured them, filled only while an Observer wants them (an OTLP
-	// export with bodies on, #538) and never written to usage.jsonl.
+	// captured them, filled only while an Observer wants them and never
+	// written to usage.jsonl.
 	BodyIn  string `json:"-"`
 	BodyOut string `json:"-"`
 	// pricedAs is the provider the call is priced as when it is shown

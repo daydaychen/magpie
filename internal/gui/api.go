@@ -270,8 +270,7 @@ type settingsJSON struct {
 	Portable bool `json:"portable,omitempty"`
 	// Log is the log the desktop app writes (applog), as shown; "" for a
 	// magpie writing none (magpie web)
-	Log     string `json:"log,omitempty"`
-	OTelEnv bool   `json:"otelEnv,omitempty"`
+	Log string `json:"log,omitempty"`
 	// whether the page is in gateway mode and why (gatewayMode); Web says
 	// it is served by magpie web, where the mode can be set
 	GatewayOn  bool   `json:"gatewayOn,omitempty"`
@@ -663,11 +662,6 @@ func settingsState() settingsJSON {
 	s.FX = costFX(s.Settings)
 	s.ProxyNow, s.ProxySource = netproxy.Describe()
 	s.Settings.Proxies, s.SavedProxies = nil, savedProxies() // passwords stay on disk
-	for _, name := range []string{"MAGPIE_OTEL_ENABLED", "MAGPIE_OTEL_ENDPOINT", "MAGPIE_OTEL_HEADERS", "MAGPIE_OTEL_METRICS", "MAGPIE_OTEL_BODIES", "MAGPIE_OTEL_BODIES_WHOLE", "MAGPIE_OTEL_SESSIONS"} {
-		if _, ok := os.LookupEnv(name); ok {
-			s.OTelEnv = true
-		}
-	}
 	if gateway.OnNetwork() {
 		s.LANURLs, s.LANContainer = gateway.LANURLs(), gateway.ContainerAddrs()
 		s.LANContainerHost = gateway.ContainerHostURL()

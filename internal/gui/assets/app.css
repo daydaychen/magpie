@@ -5032,22 +5032,6 @@ img.nav-ic { border-radius: 3px; object-fit: contain; }
 .font-menu .sc-top { top: -4px; }
 .font-menu .pm-head { white-space: normal; }
 .font-menu .pm-name { white-space: normal; overflow-wrap: anywhere; }
-/* Keep export consent readable, and give collector URLs their own line. */
-#otelList .row .sub { white-space: normal; overflow-wrap: anywhere; line-height: 1.5; }
-#otelList .row { align-items: flex-start; padding-top: 12px; padding-bottom: 12px; }
-/* its name stays on the row's middle: its line under it rests out of sight
-   at rest (settingshints.js), leaving one line beside the switch, and at
-   the top it sat 4.4px high (settings-name-centre.test.cjs). With the line
-   in sight the words are the row's tallest part, where the two meet. */
-#otelList .row > .who { align-self: center; }
-#otelList .otel-stacked { flex-wrap: wrap; gap: 8px; }
-#otelList .otel-stacked > .who { flex-basis: 100%; }
-#otelList .otel-stacked > .val { width: 100%; max-width: none; margin-left: 0; }
-#otelList input.words { width: 100%; }
-#otelList .otel-stacked .segs { margin-left: 0; max-width: 100%; flex-wrap: wrap; }
-#otelList .otel-host, #otelList .otel-keys { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; width: 100%; }
-#otelList .otel-host > [hidden] { display: none; }
-#otelList .otel-env { padding: 12px 14px; border-top: 1px solid var(--line-2); font-size: 11.5px; color: var(--muted); }
 
 .session-terminal-select, .pref-pick { max-width: min(230px, 45%); height: 26px; color: var(--fg); }
 /* inside a row's value box, whose width is its content's, 45% of it would
@@ -5120,7 +5104,7 @@ input.words.window-in { width: 96px; font-variant-numeric: tabular-nums; }
    sends, who the allow list lets in), a line with a button or link in
    it. A touch screen, with no hover, keeps them all. */
 @media (hover: hover) {
-  :is(#view-settings:not(.set-searching), .editor.roomy .prov-prefs) .row.pref > .who > .sub:not(.err, .bad, .say, .proxy-check, .lib-way, .image-gen-hidden, .sync-sign-in, .no-names, .pv-hits, .feat-why, .vision-not-marked, .video-gen-how, .font-note, .acts, [role="status"], #proxySub, :has(> .warn)):not(#otelSessionsRow *, #allowList *, .disabled-model *) {
+  :is(#view-settings:not(.set-searching), .editor.roomy .prov-prefs) .row.pref > .who > .sub:not(.err, .bad, .say, .proxy-check, .lib-way, .image-gen-hidden, .sync-sign-in, .no-names, .pv-hits, .feat-why, .vision-not-marked, .video-gen-how, .font-note, .acts, [role="status"], #proxySub, :has(> .warn)):not(#allowList *, .disabled-model *) {
     --hint: 1; position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
   }
   /* the line held out of sight stays in its row's box: placed against the

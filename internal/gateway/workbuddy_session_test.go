@@ -26,7 +26,7 @@ func TestWorkBuddySessionHeader(t *testing.T) {
 	h.Set("X-Conversation-Message-ID", "message-1")
 	for name, got := range map[string]string{
 		"session": sessionOf(h), "native": nativeSessionOf(h),
-		"conversation": conversationID(h, []byte(body)), "otel": observedSession(h),
+		"conversation": conversationID(h, []byte(body)), "observed": observedSession(h),
 	} {
 		if got != "workbuddy-session" {
 			t.Errorf("%s = %q, want WorkBuddy's actual session", name, got)

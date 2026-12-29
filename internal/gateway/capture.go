@@ -16,8 +16,8 @@ import (
 // 40 calls.
 const callBodyLimit = 256 << 10
 
-// wholeBodyLimit asks a spool for every byte it is given, for a body the OTLP
-// export wants uncut (#538).
+// wholeBodyLimit asks a spool for every byte it is given, for a body an
+// observer wants uncut.
 const wholeBodyLimit = -1
 
 type capturedBody struct {
@@ -145,7 +145,7 @@ func (w *captureResponseWriter) Flush() {
 }
 
 // withBodies hands a call's captured request and reply to its usage
-// record while an observer wants them (the OTLP export's bodies, #538) —
+// record while an observer wants them —
 // their secrets scrubbed as the request archive's are, on top of the
 // placeholders Mask secrets puts in — and leaves the record without them
 // otherwise. A call captured whole (usage.WholeBodies) carries them in

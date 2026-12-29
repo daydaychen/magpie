@@ -65,7 +65,6 @@ func TestSettingsSetGetReset(t *testing.T) {
 		{"gatewayKeepDays", "30", "30"},
 		{"gatewayKeepMB", "-1", "-1"},
 		{"gatewayKeepMB", "4096", "4096"},
-		{"otel", `{"enabled":true,"endpoint":"http://127.0.0.1:4318"}`, ""},
 	} {
 		if _, err := runOut(t, "settings", "set", c.key, c.value); err != nil {
 			t.Fatalf("set %s %q: %v", c.key, c.value, err)
@@ -105,7 +104,6 @@ func TestSettingsRefusesAndWritesNothing(t *testing.T) {
 		{"settings", "set", "gatewayKeepMB", "-2"},
 		{"settings", "set", "checkinAt", "25:00"},
 		{"settings", "set", "vision", "nobody/nothing"},
-		{"settings", "set", "otel", `{"bogus":1}`},
 		{"settings", "set", "theme", "--help-me"},
 		{"settings", "set", "theme"},
 		{"settings", "reset", "nope"},
