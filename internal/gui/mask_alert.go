@@ -129,53 +129,42 @@ func (m *maskAlerts) flush() {
 	m.send(n)
 }
 
-// maskKinds are the kinds' names in a notification, in en, zh, zh-TW, ja
-// and de: the 脱敏 page's own words for them (MASK_KINDS in app.js).
-var maskKinds = map[string][5]string{
-	"API_KEY":     {"API keys", "API 密钥", "API 金鑰", "API キー", "API-Schlüssel"},
-	"PRIVATE_KEY": {"Private keys", "私钥", "私鑰", "秘密鍵", "Private Schlüssel"},
-	"TOKEN":       {"Tokens", "Token", "Token", "トークン", "Token"},
-	"PASSWORD":    {"Passwords", "密码", "密碼", "パスワード", "Passwörter"},
-	"SECRET":      {"Secrets", "机密", "機密", "シークレット", "Geheimnisse"},
-	"EMAIL":       {"Emails", "邮箱", "電子郵件", "メール", "E-Mails"},
-	"PHONE":       {"Phone numbers", "手机号", "電話號碼", "電話番号", "Telefonnummern"},
-	"ID_CARD":     {"ID numbers", "身份证号", "身分證號", "身分証番号", "Ausweisnummern"},
-	"BANK_CARD":   {"Bank cards", "银行卡号", "銀行卡號", "銀行カード", "Bankkarten"},
-	"PERSON":      {"Names", "姓名", "姓名", "氏名", "Namen"},
-	"ADDRESS":     {"Addresses", "地址", "地址", "住所", "Adressen"},
-	"ACCOUNT":     {"Account numbers", "账号", "帳號", "口座番号", "Kontonummern"},
-	"SSN":         {"SSNs", "社会安全号", "社會安全號碼", "社会保障番号", "SSNs"},
-	"PASSPORT":    {"Passports", "护照号", "護照號碼", "パスポート番号", "Reisepässe"},
-	"IBAN":        {"IBANs", "IBAN", "IBAN", "IBAN", "IBANs"},
-	"BIRTHDAY":    {"Birthdays", "生日", "生日", "誕生日", "Geburtstage"},
-	"MAC":         {"MAC addresses", "MAC 地址", "MAC 位址", "MAC アドレス", "MAC-Adressen"},
-	"SERIAL":      {"Serial numbers", "序列号", "序號", "シリアル番号", "Seriennummern"},
-	"USERNAME":    {"User names", "用户名", "使用者名稱", "ユーザー名", "Benutzernamen"},
-	"HOSTNAME":    {"Computer names", "电脑名", "電腦名稱", "コンピュータ名", "Computernamen"},
-	"IP":          {"IP addresses", "IP 地址", "IP 位址", "IP アドレス", "IP-Adressen"},
-	"BUCKET":      {"Buckets", "存储桶", "儲存桶", "バケット", "Buckets"},
-	"TERM":        {"Your words", "你的词", "你的詞", "あなたの語", "Deine Wörter"},
-}
-
-func langIndex(lang string) int {
-	switch lang {
-	case "zh":
-		return 1
-	case "zh-TW":
-		return 2
-	case "ja":
-		return 3
-	case "de":
-		return 4
-	}
-	return 0
+// maskKinds are the kinds' names in a notification, in en and zh: the
+// 脱敏 page's own words for them (MASK_KINDS in app.js).
+var maskKinds = map[string][2]string{
+	"API_KEY":     {"API keys", "API 密钥"},
+	"PRIVATE_KEY": {"Private keys", "私钥"},
+	"TOKEN":       {"Tokens", "Token"},
+	"PASSWORD":    {"Passwords", "密码"},
+	"SECRET":      {"Secrets", "机密"},
+	"EMAIL":       {"Emails", "邮箱"},
+	"PHONE":       {"Phone numbers", "手机号"},
+	"ID_CARD":     {"ID numbers", "身份证号"},
+	"BANK_CARD":   {"Bank cards", "银行卡号"},
+	"PERSON":      {"Names", "姓名"},
+	"ADDRESS":     {"Addresses", "地址"},
+	"ACCOUNT":     {"Account numbers", "账号"},
+	"SSN":         {"SSNs", "社会安全号"},
+	"PASSPORT":    {"Passports", "护照号"},
+	"IBAN":        {"IBANs", "IBAN"},
+	"BIRTHDAY":    {"Birthdays", "生日"},
+	"MAC":         {"MAC addresses", "MAC 地址"},
+	"SERIAL":      {"Serial numbers", "序列号"},
+	"USERNAME":    {"User names", "用户名"},
+	"HOSTNAME":    {"Computer names", "电脑名"},
+	"IP":          {"IP addresses", "IP 地址"},
+	"BUCKET":      {"Buckets", "存储桶"},
+	"TERM":        {"Your words", "你的词"},
 }
 
 // maskKindName is a kind as the notification names it; one of the user's
 // own rules is named by the kind they gave it.
 func maskKindName(lang, kind string) string {
 	if names, ok := maskKinds[kind]; ok {
-		return names[langIndex(lang)]
+		if lang == "zh" {
+			return names[1]
+		}
+		return names[0]
 	}
 	return kind
 }
@@ -195,7 +184,7 @@ func maskAlertText(lang string, n maskNote, agentName func(string) string) (titl
 		return kinds[i] < kinds[j]
 	})
 	colon, comma := ": ", ", "
-	if lang == "zh" || lang == "zh-TW" || lang == "ja" {
+	if lang == "zh" {
 		colon, comma = "：", "、"
 	}
 	var parts []string
@@ -218,16 +207,6 @@ func maskAlertText(lang string, n maskNote, agentName func(string) string) (titl
 	switch lang {
 	case "zh":
 		title = fmt.Sprintf("已脱敏 %d 个新值", t)
-	case "zh-TW":
-		title = fmt.Sprintf("已脫敏 %d 個新值", t)
-	case "ja":
-		title = fmt.Sprintf("新しい値を %d 件マスクしました", t)
-	case "de":
-		if t == 1 {
-			title = "1 neuer Wert maskiert"
-		} else {
-			title = fmt.Sprintf("%d neue Werte maskiert", t)
-		}
 	default:
 		if t == 1 {
 			title = "Masked 1 new value"

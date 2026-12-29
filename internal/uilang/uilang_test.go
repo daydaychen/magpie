@@ -14,10 +14,10 @@ func TestPick(t *testing.T) {
 		{"system", "zh-Hans-CN", "zh"},
 		{"", "zh_CN.UTF-8", "zh"},
 		{"system", "", "en"},
-		{"system", "ja-JP", "ja"},
-		{"", "de_AT.UTF-8", "de"},
-		{"system", "zh-Hant-TW", "zh-TW"},
-		{"", "zh_HK", "zh-TW"},
+		{"system", "ja-JP", "en"},
+		{"", "de_AT.UTF-8", "en"},
+		{"system", "zh-Hant-TW", "zh"},
+		{"", "zh_HK", "zh"},
 		{"system", "zh-Hans-HK", "zh"},
 		{"bogus", "fr-FR", "en"},
 	} {
@@ -25,7 +25,7 @@ func TestPick(t *testing.T) {
 			t.Errorf("Pick(%q, %q) = %s, want %s", c.pref, c.sys, got, c.want)
 		}
 	}
-	if got := Pick("de", en); got != "de" {
+	if got := Pick("de", en); got != "en" {
 		t.Errorf("Pick(de) = %s", got)
 	}
 	env := map[string]string{"LC_ALL": "C", "LANG": "zh_CN.UTF-8"}

@@ -30,21 +30,6 @@ var barkWords = map[string]map[string]string{
 		"none": "今天还没有请求", "near": "额度快用完：", "clear": "没有额度接近上限。",
 		"more": "…另有 %d 项", "test": "%s 已接通：提醒和每日汇总会发到这里。",
 	},
-	"zh-TW": {
-		"title": "magpie · 今日", "spent": "今日約花費 %s · %d 次請求", "calls": "今日 %d 次請求",
-		"none": "今天還沒有請求", "near": "額度快用完：", "clear": "沒有額度接近上限。",
-		"more": "…另有 %d 項", "test": "%s 已接通：提醒和每日彙總會發到這裡。",
-	},
-	"ja": {
-		"title": "magpie · 今日", "spent": "今日の支出は約 %s · %d リクエスト", "calls": "今日 %d リクエスト",
-		"none": "今日はまだリクエストがありません", "near": "上限が近い枠：", "clear": "上限に近い枠はありません。",
-		"more": "…ほか %d 件", "test": "%s につながりました。通知と毎日のまとめがここに届きます。",
-	},
-	"de": {
-		"title": "magpie · heute", "spent": "Heute etwa %s ausgegeben · %d Anfragen", "calls": "%d Anfragen heute",
-		"none": "Heute noch keine Anfragen", "near": "Nahe am Limit:", "clear": "Kein Kontingent ist nahe am Limit.",
-		"more": "…und %d weitere", "test": "%s ist eingerichtet: Hinweise und die tägliche Übersicht kommen hierher.",
-	},
 }
 
 func barkWord(lang, key string, args ...any) string {
@@ -67,19 +52,16 @@ func barkTestText(lang, to string) (title, body string) {
 // channelName is the name an alert channel's Test message calls it by in
 // lang, as Settings shows it; "" for none Test sends to.
 func channelName(to, lang string) string {
-	names := map[string][3]string{ // in English, in Chinese, in Traditional Chinese
-		"telegram":   {"Telegram", "Telegram", "Telegram"},
-		"discord":    {"Discord", "Discord", "Discord"},
-		"pushover":   {"Pushover", "Pushover", "Pushover"},
-		"dingtalk":   {"DingTalk", "钉钉", "釘釘"},
-		"serverchan": {"ServerChan", "Server酱", "Server醬"},
+	names := map[string][2]string{ // in English, in Chinese
+		"telegram":   {"Telegram", "Telegram"},
+		"discord":    {"Discord", "Discord"},
+		"pushover":   {"Pushover", "Pushover"},
+		"dingtalk":   {"DingTalk", "钉钉"},
+		"serverchan": {"ServerChan", "Server酱"},
 	}
 	n := names[to]
-	switch lang {
-	case "zh":
+	if lang == "zh" {
 		return n[1]
-	case "zh-TW":
-		return n[2]
 	}
 	return n[0]
 }

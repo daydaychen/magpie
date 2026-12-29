@@ -14,9 +14,6 @@ func TestTurnDoneText(t *testing.T) {
 	for _, c := range []struct{ lang, title, body string }{
 		{"en", "Claude Code is done", "Took 3m 12s · magpie"},
 		{"zh", "Claude Code 已完成", "用时 3 分 12 秒 · magpie"},
-		{"zh-TW", "Claude Code 已完成", "用時 3 分 12 秒 · magpie"},
-		{"ja", "Claude Code が完了しました", "所要時間 3 分 12 秒 · magpie"},
-		{"de", "Claude Code ist fertig", "Dauer: 3 Min. 12 Sek. · magpie"},
 	} {
 		if title, body := turnDoneText(c.lang, "Claude Code", long); title != c.title || body != c.body {
 			t.Errorf("%s: %q / %q", c.lang, title, body)

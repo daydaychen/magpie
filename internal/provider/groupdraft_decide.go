@@ -120,18 +120,15 @@ func missingDeciders(text string, ds []Entry) []string {
 // user named isn't set up, in each language the GUI speaks (draftLangs);
 // English in any other.
 var deciderMissingSay = map[string]string{
-	"en":    "%s isn't set up in magpie, so it can't be the classifier",
-	"zh":    "%s 还没在 magpie 里装好或登录，不能用作分类器",
-	"zh-TW": "%s 還沒在 magpie 裡裝好或登入，不能用作分類器",
-	"ja":    "%s は magpie でまだ使える状態ではないため、分類器にできません",
-	"de":    "%s ist in magpie nicht eingerichtet und kann daher nicht der Klassifikator sein",
-	"ko":    "%s은(는) magpie에 아직 설정되지 않아 분류기로 쓸 수 없습니다",
-	"fr":    "%s n'est pas configuré dans magpie et ne peut donc pas servir de classificateur",
-	"es":    "%s no está configurado en magpie, así que no puede ser el clasificador",
-	"ru":    "%s не настроен в magpie, поэтому не может быть классификатором",
-	"pt":    "%s não está configurado no magpie, então não pode ser o classificador",
-	"it":    "%s non è configurato in magpie, quindi non può essere il classificatore",
-	"vi":    "%s chưa được thiết lập trong magpie nên không thể làm bộ phân loại",
+	"en": "%s isn't set up in magpie, so it can't be the classifier",
+	"zh": "%s 还没在 magpie 里装好或登录，不能用作分类器",
+	"ko": "%s은(는) magpie에 아직 설정되지 않아 분류기로 쓸 수 없습니다",
+	"fr": "%s n'est pas configuré dans magpie et ne peut donc pas servir de classificateur",
+	"es": "%s no está configurado en magpie, así que no puede ser el clasificador",
+	"ru": "%s не настроен в magpie, поэтому не может быть классификатором",
+	"pt": "%s não está configurado no magpie, então não pode ser o classificador",
+	"it": "%s non è configurato in magpie, quindi non può essere il classificatore",
+	"vi": "%s chưa được thiết lập trong magpie nên không thể làm bộ phân loại",
 }
 
 // unmetWithDeciders is unmet, with a line for each of missing that no

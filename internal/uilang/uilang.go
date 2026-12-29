@@ -7,37 +7,17 @@ package uilang
 import "strings"
 
 // Pick is the language for the setting pref: pref itself when it names
-// one, else, with "system" (or none), the system's: Traditional Chinese
-// for Taiwan, Hong Kong, Macau and any zh-Hant (zh_TW.UTF-8, zh-Hant-TW),
-// Simplified for any other zh, Japanese for any ja, German for any de,
+// one, else, with "system" (or none), the system's: Chinese for any zh,
 // English for the rest.
 func Pick(pref string, system func() string) string {
 	switch pref {
-	case "en", "zh", "zh-TW", "ja", "de":
+	case "en", "zh":
 		return pref
 	}
-	switch sys := strings.ReplaceAll(strings.ToLower(system()), "_", "-"); {
-	case zhTraditional(sys):
-		return "zh-TW"
-	case strings.HasPrefix(sys, "zh"):
+	if strings.HasPrefix(strings.ToLower(strings.ReplaceAll(system(), "_", "-")), "zh") {
 		return "zh"
-	case strings.HasPrefix(sys, "ja"):
-		return "ja"
-	case strings.HasPrefix(sys, "de"):
-		return "de"
 	}
 	return "en"
-}
-
-// zhTraditional says a lowercased, dashed system tag is Traditional
-// Chinese, as the page's sysLocale does.
-func zhTraditional(sys string) bool {
-	for _, p := range []string{"zh-tw", "zh-hk", "zh-mo", "zh-hant"} {
-		if sys == p || strings.HasPrefix(sys, p+"-") || strings.HasPrefix(sys, p+".") || strings.HasPrefix(sys, p+"@") {
-			return true
-		}
-	}
-	return false
 }
 
 // Env is the language the environment names: the first of LC_ALL,

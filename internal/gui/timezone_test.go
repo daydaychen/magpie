@@ -80,19 +80,19 @@ func TestTrayTimesInTheZoneSet(t *testing.T) {
 	now := time.Date(2026, 9, 28, 15, 0, 0, 0, time.UTC)    // 23:00 in Shanghai, 08:00 in LA
 	reset := time.Date(2026, 9, 28, 17, 30, 0, 0, time.UTC) // 01:30 tomorrow in Shanghai, 10:30 today in LA
 	clocks := func() []string {
-		return []string{provider.ResetClock(reset, now), alertClockZh(reset, now), alertClockJa(reset, now), alertClockDe(reset, now)}
+		return []string{provider.ResetClock(reset, now), alertClockZh(reset, now)}
 	}
 
 	zone("Asia/Shanghai")
 	if settings.Location().String() != sh.String() {
 		t.Fatalf("zone %v", settings.Location())
 	}
-	if got, want := clocks(), []string{"tomorrow 01:30", "明天 01:30", "明日 01:30", "morgen um 01:30"}; strings.Join(got, "|") != strings.Join(want, "|") {
+	if got, want := clocks(), []string{"tomorrow 01:30", "明天 01:30"}; strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Errorf("Shanghai: resets %q, want %q", got, want)
 	}
 
 	zone("")
-	if got, want := clocks(), []string{"10:30", "10:30", "10:30", "um 10:30"}; strings.Join(got, "|") != strings.Join(want, "|") {
+	if got, want := clocks(), []string{"10:30", "10:30"}; strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Errorf("system: resets %q, want %q", got, want)
 	}
 }

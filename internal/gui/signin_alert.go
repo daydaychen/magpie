@@ -35,8 +35,8 @@ func signInDays(at, now time.Time) int {
 	return max(d, 1)
 }
 
-// signInText is the notification of a sign-in alert in the language (en,
-// zh, zh-TW, ja or de): the subscription and account, and that it has to
+// signInText is the notification of a sign-in alert in the language (en or
+// zh): the subscription and account, and that it has to
 // be signed in again, or in how many days its sign-in ends.
 func signInText(lang string, a provider.SignInAlert, now time.Time) (title, body string) {
 	title = a.Name
@@ -53,24 +53,6 @@ func signInText(lang string, a provider.SignInAlert, now time.Time) (title, body
 			return title, fmt.Sprintf("登录将在 %d 天后失效，点此重新登录", n)
 		}
 		return title, "登录已失效，点此重新登录"
-	case "zh-TW":
-		if n > 0 {
-			return title, fmt.Sprintf("登入將在 %d 天後失效，點此重新登入", n)
-		}
-		return title, "登入已失效，點此重新登入"
-	case "ja":
-		if n > 0 {
-			return title, fmt.Sprintf("サインインはあと %d 日で切れます。クリックしてサインインし直してください", n)
-		}
-		return title, "サインインが切れました。クリックしてサインインし直してください"
-	case "de":
-		if n == 1 {
-			return title, "Die Anmeldung endet in 1 Tag – zum erneuten Anmelden klicken"
-		}
-		if n > 0 {
-			return title, fmt.Sprintf("Die Anmeldung endet in %d Tagen – zum erneuten Anmelden klicken", n)
-		}
-		return title, "Abgemeldet – zum erneuten Anmelden klicken"
 	}
 	if n == 1 {
 		return title, "Sign-in ends in 1 day — click to sign in again"

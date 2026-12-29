@@ -87,4 +87,3 @@ func TestWindowMaximisedKeptAndOwn(t *testing.T) {
 		t.Fatalf("another computer's window here: %v %v %v", from.Window, from.WindowMaximised, from.WindowAt)
 	}
 }
-

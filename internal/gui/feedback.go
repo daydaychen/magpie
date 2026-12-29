@@ -11,7 +11,6 @@ import (
 	"github.com/yetone/magpie/internal/lazyre"
 	"github.com/yetone/magpie/internal/proc"
 	"github.com/yetone/magpie/internal/rosetta"
-	"github.com/yetone/magpie/internal/winarm"
 )
 
 // FeedbackURL is the post on X where users reply with feedback; Settings ›
@@ -52,12 +51,9 @@ func osVersion() string {
 	return "Linux"
 }
 
-// underRosetta and emulated say this build runs translated: an Intel one
-// on Apple silicon, an x64 one on Windows on Arm. Tests set them.
-var (
-	underRosetta = rosetta.Translated
-	emulated     = winarm.Emulated
-)
+// underRosetta says this build runs translated: an Intel one on Apple
+// silicon. Tests set it.
+var underRosetta = rosetta.Translated
 
 // archNote is the architecture this build is for, and the computer's
 // where it runs translated there, which the next update ends (update's
@@ -66,8 +62,6 @@ func archNote() string {
 	switch {
 	case underRosetta():
 		return runtime.GOARCH + " (under Rosetta on arm64)"
-	case emulated():
-		return runtime.GOARCH + " (emulated on arm64)"
 	}
 	return runtime.GOARCH
 }

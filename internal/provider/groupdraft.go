@@ -163,9 +163,7 @@ Write name, summary, roles and unmet in the user's language.`
 
 // draftLangs are the languages the GUI speaks, by the name a model knows.
 var draftLangs = map[string]string{
-	"en": "English", "zh": "Simplified Chinese", "zh-TW": "Traditional Chinese",
-	"ja": "Japanese", "de": "German", "ko": "Korean", "fr": "French", "es": "Spanish",
-	"ru": "Russian", "pt": "Portuguese", "it": "Italian", "vi": "Vietnamese",
+	"en": "English", "zh": "Simplified Chinese",
 }
 
 // draftUser is the user message: the models, the decision models a
