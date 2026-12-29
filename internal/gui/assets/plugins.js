@@ -1285,10 +1285,9 @@
     if (tab === "builtin") drawBody();
   }
   function drawBuiltin() {
-    const say = el("p", "feat-say", t("Parts of magpie not everyone needs. Switched off, a part leaves the sidebar, its pages and Settings; magpie works the same either way."));
     const list = el("div", "list prefs");
     list.id = "builtinList";
-    body.append(say, list);
+    body.append(list);
     if (builtinsFailed && !builtins) list.append(el("p", "pm-empty", t(builtinsFailed)));
     else if (builtins) window.renderBuiltins(list, builtins, (next) => { builtins = next; drawBody(); });
   }

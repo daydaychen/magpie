@@ -1420,7 +1420,6 @@ const I18N = {
     "Gateway mode": "网关模式",
     "Built-in": "内置",
     "plugins.yml can't be read, so every built-in plugin stays as it was: {error}": "plugins.yml 读不了，所以每个内置插件都保持原样：{error}",
-    "Parts of magpie not everyone needs. Switched off, a part leaves the sidebar, its pages and Settings; magpie works the same either way.": "不是人人都需要的部分。关掉后，它会从侧边栏、各页面和设置中隐去；magpie 的工作方式不变。",
     "Your agents' past conversations: read, search, resume and export them": "Agent 的历史对话：查看、搜索、继续和导出",
     "Each request as the gateway routes it, the accounts it weighed and what each answered, and your routing groups": "每个请求经网关路由的过程、它比较过的账号和各自的回应，以及你的路由组",
     "Your allowances, what was spent and on what, each request, and what filled the context window": "你的额度、花费及其去向、每个请求，以及上下文窗口里装了什么",
