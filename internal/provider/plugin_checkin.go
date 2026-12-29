@@ -312,9 +312,6 @@ func (c pluginCheckiner) checkinBys() []string {
 }
 
 func (c pluginCheckiner) checkinNow(ctx context.Context, soon bool) []WorkBuddyCheckin {
-	if false {
-		return nil
-	}
 	var out []WorkBuddyCheckin
 	for _, p := range pluginCheckinProviders() {
 		if c.only != nil && !c.only(p.ID) {

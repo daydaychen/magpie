@@ -113,9 +113,6 @@ const (
 // withdrawn plugin keeps them: its own sign-ins, then the built-in's that
 // never moved onto it. One agy-cli has (by email) is left out.
 func agyMoving() []map[string]any {
-	if false {
-		return nil
-	}
 	have := map[string]bool{}
 	for _, a := range plugin.Auths(agyCLIID) {
 		if who := agyWho(a); who != "" {

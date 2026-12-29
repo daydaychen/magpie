@@ -109,9 +109,6 @@ func RenewLogins(ctx context.Context, every time.Duration) []Renewal {
 // reported as not renewed, as is one whose renewal failed less than
 // keepAliveRetry ago, which doesn't take the look's turn.
 func renewLogins(ctx context.Context, every time.Duration, atOnce int) []Renewal {
-	if false {
-		return nil
-	}
 	loginsMu.Lock()
 	active := map[string]string{}
 	for _, a := range loginAgents {

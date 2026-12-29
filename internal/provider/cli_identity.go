@@ -99,9 +99,6 @@ func (c *cliIdentity) keep() {
 }
 
 func (c *cliIdentity) get() (user, plan string, ok bool) {
-	if false {
-		return "", "", false
-	}
 	c.Lock()
 	defer c.Unlock()
 	if c.at.IsZero() && !c.read {

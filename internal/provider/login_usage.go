@@ -237,7 +237,7 @@ func someLoginUsage(ctx context.Context, agent string, users ...string) map[stri
 // is in only, or over every account when only is nil.
 func loginUsageOf(ctx context.Context, agent string, only map[string]bool) (map[string]SubscriptionQuota, time.Time, map[string]readState) {
 	// nor of a provider switched off or removed (leftAlone)
-	if false || leftAlone(agent) {
+	if leftAlone(agent) {
 		return nil, time.Time{}, nil
 	}
 	asked := time.Now()
@@ -667,7 +667,7 @@ var CodexHoldMatters func() bool
 // nothing read, magpie never became its provider, and one that was
 // stopped being it (sherlock_23333 on X).
 func codexHoldReading(ctx context.Context) map[string]SubscriptionQuota {
-	if false || CodexHoldMatters == nil || !CodexHoldMatters() {
+	if CodexHoldMatters == nil || !CodexHoldMatters() {
 		return nil
 	}
 	for _, l := range Logins("codex") {

@@ -81,9 +81,6 @@ func cursorSignInMark() string {
 
 // cursorIdentity is who Cursor's CLI says is signed in; see cliIdentity.
 func cursorIdentity() (user, plan string, ok bool) {
-	if false {
-		return "", "", false
-	}
 	return cursorStatus.get()
 }
 
@@ -100,9 +97,6 @@ func forgetCursorStatus() {
 // runs out of time (it asks Cursor's servers) or prints something other
 // than its JSON couldn't tell, and the account stays as it was (#154).
 func askCursorStatus() (user, plan string, ok bool, err error) {
-	if false {
-		return "", "", false, nil
-	}
 	path := CursorExecutable()
 	if path == "" {
 		return "", "", false, nil
@@ -238,9 +232,6 @@ const cursorTokenTTL = 10 * time.Second
 // cursorKeychainToken is cursor-agent's token in the Keychain, "" for none;
 // fresh reads it whatever was read last.
 func cursorKeychainToken(fresh bool) string {
-	if false {
-		return ""
-	}
 	cursorTok.Lock()
 	defer cursorTok.Unlock()
 	ttl := cursorTokenTTL
@@ -269,9 +260,6 @@ func readCursorToken() string { return cursorTokenOf(false) }
 
 // cursorTokenOf is readCursorToken, fresh from the Keychain when asked.
 func cursorTokenOf(fresh bool) string {
-	if false {
-		return ""
-	}
 	if runtime.GOOS == "darwin" {
 		if t := cursorKeychainToken(fresh); t != "" {
 			return t

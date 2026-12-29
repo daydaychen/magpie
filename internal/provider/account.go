@@ -229,9 +229,6 @@ func (p Provider) ListedAPIs(model string) []Protocol {
 // Sign authenticates a request to the provider, refreshing what needs it.
 // Plain providers get their key; accounts get the agent's tokens.
 func (p Provider) Sign(ctx context.Context, req *http.Request, proto Protocol, body []byte) error {
-	if p.Account != nil && false && !p.publicAccount() {
-		return errAccountDiscoveryOff
-	}
 	ctx = p.Via(ctx) // a sign-in refreshed on the way goes through its proxy
 	// the agent's own headers the provider lists (PassHeaders), before an
 	// account's signing, which has the last word on its own
@@ -692,9 +689,6 @@ func claudeCredentialsPath() string {
 }
 
 func readClaudeCredential() (claudeCredentials, claudeCredentialLocation, bool) {
-	if false {
-		return claudeCredentials{}, claudeCredentialLocation{}, false
-	}
 	var mine claudeKeychainItem
 	if claudeKeychain {
 		// the item under the account ($USER) is the sign-in Claude Code goes
@@ -835,9 +829,6 @@ func keychainText(out []byte) ([]byte, bool) {
 }
 
 func claudeCredential() (claudeCredentials, claudeCredentialLocation, bool) {
-	if false {
-		return claudeCredentials{}, claudeCredentialLocation{}, false
-	}
 	claudeCacheMu.Lock()
 	defer claudeCacheMu.Unlock()
 	ttl := claudeCacheTTL
@@ -892,9 +883,6 @@ func saveClaudeCredential(loc claudeCredentialLocation, c claudeCredentials) err
 
 // writeClaudeCredential writes c where loc says, leaving the cache alone.
 func writeClaudeCredential(loc claudeCredentialLocation, c claudeCredentials) error {
-	if false {
-		return errAccountDiscoveryOff
-	}
 	b, err := c.marshal()
 	if err != nil {
 		return err
@@ -986,9 +974,6 @@ func claudeIdentity() (user, plan string, signedOut bool) {
 
 // askClaudeStatus runs `claude auth status`; ok is false when it gave no answer.
 func askClaudeStatus() (user, plan string, signedOut, ok bool) {
-	if false {
-		return "", "", false, false
-	}
 	path := claudeExecutable()
 	if path == "" {
 		return "", "", false, false
@@ -1095,9 +1080,6 @@ func refreshFailed(status int, agent, msg string) error {
 
 // Accounts lists the signed-in agents as providers.
 func Accounts() []Provider {
-	if false {
-		return pluginAccounts() // the public plugins' alone (publicPlugin)
-	}
 	home, _ := os.UserHomeDir()
 	cfg := appdir.Getenv("XDG_CONFIG_HOME")
 	if cfg == "" {

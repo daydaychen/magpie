@@ -149,38 +149,32 @@ func serveGatewayLocked() *gateway.Server {
 	if pausedNow() {
 		return nil
 	}
-	// handing over, the one there is this one's predecessor, which lets go
-	// once this one listens beside it
-	// so is the one that handed this one its socket, still finishing its
-	// requests on it (gui/handover.go)
-	if !gateway.Handover && !gateway.Inherited() {
-		// the Codex relay a magpie quitting left at the port (codexrelay)
-		// lets go of it, finishing the turns it streams
-		codexrelay.Leave()
-		// another magpie serving it: said on the page when its version
-		// isn't this one's, and quit when it is an older copy of the app
-		// with nothing in flight (gateway_older.go)
-		if o := gateway.ServedBy(); o.Running {
-			if !otherServes(o) {
-				return nil
-			}
-			// the relay the one quit may have left at the port
-			codexrelay.Leave()
-		}
-		// a magpie too busy to answer the question in time (a small
-		// server, one starting), or another program, has the port: a
-		// second listen only fails (K.Liu on Discord: magpie web beside
-		// the service logged "bind: address already in use")
-		if gateway.Taken() {
-			if !takenSaid.Swap(true) {
-				log.Printf("gateway: %s is taken but doesn't answer as magpie yet; this magpie serves the gateway once it is free", gateway.URL())
-				// who has it, when that can be read: the page says it too
-				if h, ok := gateway.NoteHeld(); ok {
-					log.Printf("gateway: %s", h.Sentence())
-				}
-			}
+	// the Codex relay a magpie quitting left at the port (codexrelay)
+	// lets go of it, finishing the turns it streams
+	codexrelay.Leave()
+	// another magpie serving it: said on the page when its version
+	// isn't this one's, and quit when it is an older copy of the app
+	// with nothing in flight (gateway_older.go)
+	if o := gateway.ServedBy(); o.Running {
+		if !otherServes(o) {
 			return nil
 		}
+		// the relay the one quit may have left at the port
+		codexrelay.Leave()
+	}
+	// a magpie too busy to answer the question in time (a small
+	// server, one starting), or another program, has the port: a
+	// second listen only fails (K.Liu on Discord: magpie web beside
+	// the service logged "bind: address already in use")
+	if gateway.Taken() {
+		if !takenSaid.Swap(true) {
+			log.Printf("gateway: %s is taken but doesn't answer as magpie yet; this magpie serves the gateway once it is free", gateway.URL())
+			// who has it, when that can be read: the page says it too
+			if h, ok := gateway.NoteHeld(); ok {
+				log.Printf("gateway: %s", h.Sentence())
+			}
+		}
+		return nil
 	}
 	takenSaid.Store(false)
 	gatewayOther.Store(nil)

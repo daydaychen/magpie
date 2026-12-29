@@ -82,9 +82,6 @@ func devinSignInMark() string {
 
 // devinIdentity is who Devin's CLI says is signed in; see cliIdentity.
 func devinIdentity() (user, plan string, ok bool) {
-	if false {
-		return "", "", false
-	}
 	return devinStatus.get()
 }
 
@@ -105,9 +102,6 @@ func askDevinStatus() (user, plan string, ok bool, err error) {
 // askDevinStatusAt asks the CLI who is signed in in home ("" for its own),
 // through the proxy ctx names, else the account's (devinCommand).
 func askDevinStatusAt(ctx context.Context, home string) (user, plan string, ok bool, err error) {
-	if false {
-		return "", "", false, nil
-	}
 	path := DevinExecutable()
 	if path == "" {
 		return "", "", false, nil

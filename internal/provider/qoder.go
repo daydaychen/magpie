@@ -48,9 +48,6 @@ func qoderSaved(l savedLogin) (qoder.Credential, bool) {
 // With nothing to move it takes no lock, so listing accounts doesn't wait
 // behind a refresh.
 func migrateQoder() error {
-	if false {
-		return nil
-	}
 	path := filepath.Join(filepath.Dir(Path()), "qoder.json")
 	if _, err := os.Stat(path); os.IsNotExist(err) {
 		return nil

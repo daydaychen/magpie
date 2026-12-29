@@ -27,15 +27,12 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"sync"
 	"time"
 
-	"github.com/yetone/magpie/internal/edit"
-	"github.com/yetone/magpie/internal/filememo"
 	"github.com/yetone/magpie/internal/proc"
 )
 
@@ -196,38 +193,6 @@ func readCodexStoreSetting(home string) (codexStoreSetting, error) {
 	return codexStoreSetting{Mode: "file"}, nil
 }
 
-func readCodexStoreSettingOld(home string) (codexStoreSetting, error) {
-	path := filepath.Join(home, "config.toml")
-	s, err := filememo.Read("codex credential store", path, func(b []byte) (codexStoreSetting, error) {
-		var c struct {
-			Store    string         `toml:"cli_auth_credentials_store"`
-			Features map[string]any `toml:"features"`
-		}
-		if err := edit.UnmarshalTOML(edit.TOMLWithout(b, "projects"), &c); err != nil {
-			return codexStoreSetting{}, fmt.Errorf("%s doesn't read as TOML", path)
-		}
-		s := codexStoreSetting{Mode: c.Store, Secrets: secretAuthStorageDefault}
-		if v, ok := c.Features["secret_auth_storage"].(bool); ok {
-			s.Secrets = v
-		}
-		return s, nil
-	})
-	if errors.Is(err, fs.ErrNotExist) {
-		return codexStoreSetting{Mode: "file", Secrets: secretAuthStorageDefault}, nil
-	}
-	if err != nil {
-		return codexStoreSetting{}, err
-	}
-	switch s.Mode {
-	case "":
-		s.Mode = "file"
-	case "file", "keyring", "auto", "ephemeral":
-	default:
-		return codexStoreSetting{}, fmt.Errorf("cli_auth_credentials_store = %q in %s isn't one Codex knows", s.Mode, path)
-	}
-	return s, nil
-}
-
 // keychainItem: the store is the keychain item magpie reads.
 func (s codexStoreSetting) keychainItem() bool {
 	return (s.Mode == "keyring" || s.Mode == "auto") && !s.Secrets && codexKeychainHere
@@ -325,56 +290,6 @@ var keychainHold = 5 * time.Second
 // for a read whose tokens will be spent or saved, and asks again after a
 // refusal.
 func findCodexKeychain(home string, fresh bool) ([]byte, error) { return nil, fs.ErrNotExist }
-
-func findCodexKeychainOld(home string, fresh bool) ([]byte, error) {
-	account := codexKeychainAccount(home)
-	now := time.Now()
-	codexKeychainMu.Lock()
-	r, kept := codexKeychainCache[account]
-	switch {
-	case !kept:
-	case r.err == nil:
-		if !fresh && now.Sub(r.checked) < codexKeychainCheck {
-			codexKeychainMu.Unlock()
-			return r.b, nil
-		}
-		if !fresh {
-			// others go by it while this reader looks
-			r.checked = now
-			codexKeychainCache[account] = r
-		}
-	case errors.Is(r.err, fs.ErrNotExist):
-		if !fresh && now.Sub(r.at) < codexKeychainCheck {
-			codexKeychainMu.Unlock()
-			return nil, r.err
-		}
-		kept = false
-	default:
-		if !fresh && now.Sub(r.at) < codexKeychainRefused {
-			codexKeychainMu.Unlock()
-			return nil, r.err
-		}
-		kept = false
-	}
-	gen := codexKeychainGen
-	codexKeychainMu.Unlock()
-	if kept {
-		mdat, err := codexKeychain.Stat(codexKeychainService, account)
-		switch {
-		case err == nil && r.mdat != "" && mdat == r.mdat:
-			keepCodexKeychainRead(account, gen, r.at, codexKeychainRead{b: r.b, mdat: r.mdat, at: r.at, checked: time.Now()})
-			return r.b, nil
-		case errors.Is(err, fs.ErrNotExist):
-			keepCodexKeychainRead(account, gen, r.at, codexKeychainRead{err: err, at: time.Now()})
-			return nil, err
-		case err != nil && !fresh:
-			// not known whether it changed: the last read stands
-			return r.b, nil
-		}
-		// changed, or not known for a read that will be spent
-	}
-	return askCodexKeychain(account)
-}
 
 // keepCodexKeychainRead keeps r for account unless the keychain was reset,
 // or a newer read kept, since the one it replaces (read at was).
@@ -497,75 +412,11 @@ func readCodexLogin(home string, fresh bool) ([]byte, codexStore, error) {
 	st := codexStore{home: home}
 	return nil, st, errAccountDiscoveryOff
 }
-func readCodexLoginOld(home string, fresh bool) ([]byte, codexStore, error) {
-	st := codexStore{home: home}
-	s, err := readCodexStoreSetting(home)
-	if err != nil {
-		b, err := readAccountFile(st.file())
-		return b, st, err
-	}
-	cfg := filepath.Join(home, "config.toml")
-	switch {
-	case s.Mode == "ephemeral":
-		return nil, st, &codexStoreError{Setting: s, Config: cfg}
-	case s.keychainItem():
-		b, kerr := findCodexKeychain(home, fresh)
-		if kerr == nil {
-			st.keychain = true
-			return b, st, nil
-		}
-		if s.Mode == "keyring" {
-			if errors.Is(kerr, fs.ErrNotExist) {
-				return nil, st, kerr
-			}
-			return nil, st, &codexStoreError{Setting: s, Config: cfg, Cause: kerr}
-		}
-		// auto: the file, as Codex falls back to it on no item and on an
-		// item it couldn't load
-		b, err := readAccountFile(st.file())
-		if err != nil && !errors.Is(kerr, fs.ErrNotExist) {
-			// Codex, which the item lets in, may well be signed in
-			return nil, st, &codexStoreError{Setting: s, Config: cfg, Cause: kerr}
-		}
-		return b, st, err
-	case s.Mode == "keyring":
-		return nil, st, &codexStoreError{Setting: s, Config: cfg}
-	case s.Mode == "auto":
-		// a store magpie doesn't read: auth.json is there only when Codex
-		// is on its fallback (a save to the store removes it)
-		b, err := readAccountFile(st.file())
-		if errors.Is(err, fs.ErrNotExist) {
-			return nil, st, &codexStoreError{Setting: s, Config: cfg}
-		}
-		return b, st, err
-	}
-	b, err := readAccountFile(st.file())
-	return b, st, err
-}
 
 // write puts a sign-in back where it was read from: rotated tokens, every
 // other field as it was. The keychain item takes it on one line, as Codex
 // writes it; `security -w` prints one with a newline as hex (#70).
 func (s codexStore) write(b []byte) error { return nil }
-
-func (s codexStore) writeOld(b []byte) error {
-	if !s.keychain {
-		// the user's own sign-in, which Codex CLI and the Codex app
-		// read: written beside it, flushed and renamed in, never
-		// truncated in place (#2239, #1505)
-		return writePrivate(s.file(), append(bytes.TrimSpace(b), '\n'))
-	}
-	var one bytes.Buffer
-	if err := json.Compact(&one, b); err != nil {
-		return errors.New("the Codex sign-in to save isn't JSON")
-	}
-	if err := codexKeychain.Put(codexKeychainService, codexKeychainAccount(s.home), one.Bytes()); err != nil {
-		forgetCodexKeychain()
-		return err
-	}
-	keepCodexKeychain(s.home, one.Bytes())
-	return nil
-}
 
 // saveCodexLogin makes b the sign-in Codex goes by (a switch, or the
 // first sign-in in magpie), in the store its config.toml names. The
@@ -575,72 +426,10 @@ func (s codexStore) writeOld(b []byte) error {
 // next save; the item goes first when it reads.
 func saveCodexLogin(home string, b []byte) error { return nil }
 
-func saveCodexLoginOld(home string, b []byte) error {
-	s, err := readCodexStoreSetting(home)
-	if err != nil {
-		return fmt.Errorf("where Codex keeps its sign-in isn't known (%v); nothing was changed", err)
-	}
-	st := codexStore{home: home}
-	cfg := filepath.Join(home, "config.toml")
-	switch {
-	case s.Mode == "ephemeral":
-		return &codexStoreError{Setting: s, Config: cfg}
-	case s.keychainItem():
-		_, kerr := findCodexKeychain(home, true)
-		if kerr != nil && !errors.Is(kerr, fs.ErrNotExist) {
-			return &codexStoreError{Setting: s, Config: cfg, Cause: kerr}
-		}
-		st.keychain = true
-		werr := st.write(b)
-		if werr == nil || s.Mode == "keyring" || kerr == nil {
-			// an item that is there goes first with Codex: a file beside
-			// it would be passed over
-			return werr
-		}
-		// auto with no item, and the keychain not taking one: Codex
-		// saves to the file then, and loads it
-		st.keychain = false
-	case s.Mode == "keyring":
-		return &codexStoreError{Setting: s, Config: cfg}
-	case s.Mode == "auto":
-		// a store magpie doesn't read: only a Codex on its file fallback
-		// goes by auth.json
-		if _, err := os.Stat(st.file()); err != nil {
-			return &codexStoreError{Setting: s, Config: cfg}
-		}
-	}
-	return st.write(b)
-}
-
 // deleteCodexLogin signs Codex out, as `codex logout` does: the item
 // for this home and auth.json both go (auto would fall back to the file).
 // The item not removed, the file is left too.
 func deleteCodexLogin(home string) error { return nil }
-
-func deleteCodexLoginOld(home string) error {
-	s, err := readCodexStoreSetting(home)
-	if err != nil {
-		return fmt.Errorf("where Codex keeps its sign-in isn't known (%v); nothing was changed", err)
-	}
-	cfg := filepath.Join(home, "config.toml")
-	switch {
-	case s.Mode == "ephemeral":
-		return &codexStoreError{Setting: s, Config: cfg}
-	case s.keychainItem():
-		err := codexKeychain.Remove(codexKeychainService, codexKeychainAccount(home))
-		forgetCodexKeychain()
-		if err != nil {
-			return err
-		}
-	case s.Mode == "keyring":
-		return &codexStoreError{Setting: s, Config: cfg}
-	}
-	defer filememo.Forget()
-	if err := os.Remove(filepath.Join(home, "auth.json")); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-	return nil
-}
 
 // CodexSignIn is the sign-in Codex goes by under its home dir, from
 // wherever its config.toml has it kept (readCodexLogin); ok is false for

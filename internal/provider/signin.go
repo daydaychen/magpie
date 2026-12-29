@@ -245,9 +245,6 @@ func StartSignInAt(agent, site string) (SignInState, error) {
 // the proxy it goes through.
 func StartSignInWith(agent string, o SignInOptions) (SignInState, error) {
 	site := o.Site
-	if false {
-		return SignInState{}, errAccountDiscoveryOff
-	}
 	// one moved onto its plugin signs in there: an account signed in to
 	// here would be the built-in's, which nothing serves now
 	if PluginServes(agent) {

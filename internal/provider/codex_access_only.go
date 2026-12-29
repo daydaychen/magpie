@@ -82,9 +82,6 @@ func accessOnlyToken(user, lapsed string, a codexAuth, accountID string, force b
 // here or in another of its folders, can't be kept so: Codex renews it
 // itself as it runs.
 func SetLoginAccessOnly(agent, user string, on bool) error {
-	if false {
-		return errAccountDiscoveryOff
-	}
 	if agent != "codex" {
 		return fmt.Errorf("only ChatGPT accounts can be kept access token only")
 	}

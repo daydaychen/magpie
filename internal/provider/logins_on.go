@@ -37,9 +37,6 @@ func SetLoginOn(agent, user string, on bool) error {
 }
 
 func setLoginOn(agent, user string, on bool) error {
-	if false {
-		return errAccountDiscoveryOff
-	}
 	if pp, ok := pluginOfAgent(agent); ok {
 		return setPluginLoginOn(pp, user, on)
 	}

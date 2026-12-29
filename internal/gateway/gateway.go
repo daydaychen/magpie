@@ -726,21 +726,11 @@ type Server struct {
 	// front is Front's handler, built once
 	frontOnce sync.Once
 	front     http.Handler
-	// handedOff: another magpie serves the port now, and this one's end
-	// waits for its requests in flight to finish (handover.go)
-	handedOff atomic.Bool
 	// draining and grace: the gateway was told to end and finish what it
 	// has (Drain): GET / answers 503, and its end waits grace for the
 	// requests in flight
 	draining atomic.Bool
 	grace    atomic.Int64
-	// notAccepting: this one let its listener go, for the magpie serving
-	// the port after it to take every connection (stopAccepting); its
-	// Serve ending then waits for the drain
-	notAccepting atomic.Bool
-	// the connections taken whose first request isn't read yet, which a
-	// handover's end waits for (handover.go)
-	unread unreadConns
 	// sockets are the Responses WebSockets being served (responses_ws.go)
 	sockets clientSockets
 	// realtimes are the Realtime API sessions being served (realtime.go)
@@ -990,9 +980,7 @@ func (s *Server) ListenAndServe(ctx context.Context) error {
 	s.lnMu.Unlock()
 	// the Codex relay a magpie quitting left at the port (codexrelay)
 	// lets go of it, finishing the turns it streams
-	if !Handover && !Inherited() {
-		codexrelay.Leave()
-	}
+	codexrelay.Leave()
 	ln, err := s.listen(listenAddr())
 	if err != nil {
 		// say who has it, when that can be read, or that Windows keeps
@@ -1015,11 +1003,6 @@ func (s *Server) ListenAndServe(ctx context.Context) error {
 	// and the rate limits and quotas still shown on their rows
 	// (limit_notice.go)
 	loadNotices()
-	// a socket handed over (handover.go): the magpie that had it stops
-	// accepting once told this one serves on it
-	if ack := takeAck(); ack != nil {
-		go ack()
-	}
 	// the observers plugins registered (usage.Observer) run while this
 	// process serves, and plugins turned on or off elsewhere (the window,
 	// `magpie plugin builtin`) come and go here too
@@ -1075,7 +1058,7 @@ func (s *Server) ListenAndServe(ctx context.Context) error {
 	// model lists, as a save in the window does (sarosaka1023 on X)
 	bg.Go("provider.FollowEdits", provider.FollowEdits(freshCtx, filememo.OthersEvery))
 	defer stopFresh()
-	srv := &http.Server{Handler: s.closesWhenHandedOff(s.Front()), ReadHeaderTimeout: 30 * time.Second, IdleTimeout: 5 * time.Minute, ConnState: s.unread.note}
+	srv := &http.Server{Handler: s.closesOnDrain(s.Front()), ReadHeaderTimeout: 30 * time.Second, IdleTimeout: 5 * time.Minute}
 	// what the magpie serving the gateway does, and only it: at once, or
 	// once another magpie on this config folder lets go of it (serving.go:
 	// a Kubernetes rolling update's old pod, draining)
@@ -1155,14 +1138,6 @@ func (s *Server) ListenAndServe(ctx context.Context) error {
 		s.endStreams()
 		c, cancel := context.WithTimeout(context.Background(), s.drainFor())
 		defer cancel()
-		if s.handingOver() {
-			// another magpie takes every connection from here: this one
-			// stops taking them, and each one it took, new or kept alive,
-			// has its next request read before Shutdown, which closes one
-			// it reads after it began unanswered (#3568, #3451)
-			s.stopAccepting()
-			s.unread.wait(c)
-		}
 		// a socket's connection was taken from the server (hijacked), so
 		// Shutdown doesn't wait for it: each ends after its turn in flight
 		sockets := make(chan struct{})
@@ -1184,9 +1159,7 @@ func (s *Server) ListenAndServe(ctx context.Context) error {
 	}()
 	for {
 		err := srv.Serve(ln)
-		// or stopAccepting closed it: what this one took finishes once ctx ends
-		if err == nil || errors.Is(err, http.ErrServerClosed) || s.notAccepting.Load() {
-			s.unread.stop()
+		if err == nil || errors.Is(err, http.ErrServerClosed) {
 			<-drained
 			// ctx has ended, and with it every loop started beside the
 			// server: none writes into the config folder once this returns
@@ -5934,14 +5907,6 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 				other = &Try{Status: call.Status, Error: call.Error, errType: call.Usage.ErrType}
 			}
 			try.Fail = failOffline
-			s.trace.update(tr, func(t *Route) { t.Tries[len(t.Tries)-1] = try })
-			skipped = append(skipped, c.label()+": "+call.Error)
-			continue
-		}
-		if !last && hw.failed() && false {
-			if other == nil {
-				other = &Try{Status: call.Status, Error: call.Error, errType: call.Usage.ErrType}
-			}
 			s.trace.update(tr, func(t *Route) { t.Tries[len(t.Tries)-1] = try })
 			skipped = append(skipped, c.label()+": "+call.Error)
 			continue

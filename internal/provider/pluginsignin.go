@@ -28,9 +28,6 @@ func StartPluginSignIn(id string, method int, inputs map[string]string) (SignInS
 // StartPluginSignInWith is StartPluginSignIn through the proxy o picks,
 // else the one the provider's requests go through (#1663).
 func StartPluginSignInWith(id string, method int, inputs map[string]string, o SignInOptions) (SignInState, error) {
-	if false {
-		return SignInState{}, errAccountDiscoveryOff
-	}
 	s := &signInFlow{done: make(chan struct{})}
 	if err := s.pickProxy(PluginID(id), o); err != nil {
 		return SignInState{}, err
@@ -253,11 +250,6 @@ func PluginAPIKey(ctx context.Context, id string, method int, inputs map[string]
 	// with subscription accounts off, a key is refused as a browser
 	// sign-in is (StartPluginSignInWith), but for a public plugin's: one
 	// saved would be signed in and listed nowhere
-	if false {
-		if pp, ok := PluginOf(PluginID(id)); !ok || !publicPlugin(pp) {
-			return "", errAccountDiscoveryOff
-		}
-	}
 	if strings.TrimSpace(key) == "" {
 		pp, ok := PluginOf(PluginID(id))
 		if !ok || method < 0 || method >= len(pp.Methods) || pp.Methods[method].Type != "api" || !pp.Methods[method].NoKey() {
@@ -285,9 +277,6 @@ func PluginImportable(id string) bool {
 // each with its vendor as a sign-in does, and keeps the ones it takes,
 // through the proxy the subscription's requests go through (#1663).
 func ImportPluginFiles(ctx context.Context, id string, texts []string) ([]ImportedAccount, error) {
-	if false {
-		return nil, errAccountDiscoveryOff
-	}
 	pp, ok := PluginOf(id)
 	if !ok || !pp.Importable {
 		return nil, errors.New("this subscription takes no accounts from a file")

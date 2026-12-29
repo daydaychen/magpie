@@ -85,7 +85,7 @@ func (s *sseWriter) begin() {
 	h := s.w.Header()
 	h.Set("Content-Type", "text/event-stream; charset=utf-8")
 	h.Set("Cache-Control", "no-cache")
-	if h.Get("Connection") == "" { // a handed-off gateway's close stays (closesWhenHandedOff)
+	if h.Get("Connection") == "" { // a draining gateway's close stays (closesOnDrain)
 		h.Set("Connection", "keep-alive")
 	}
 	h.Set("X-Accel-Buffering", "no")

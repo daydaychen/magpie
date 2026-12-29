@@ -314,9 +314,6 @@ func (c relayCheckiner) checkinBys() []string {
 }
 
 func (c relayCheckiner) checkinNow(ctx context.Context, soon bool) []WorkBuddyCheckin {
-	if false {
-		return nil
-	}
 	var out []WorkBuddyCheckin
 	for _, p := range relayCheckinProviders() {
 		if c.only != nil && !c.only(p.ID) {

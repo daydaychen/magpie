@@ -161,9 +161,6 @@ func claudeCodeFiles() []string {
 }
 
 func listClaudeCodeFiles() []string {
-	if false {
-		return nil
-	}
 	out := []string{claudeProfilePath()}
 	saved, _ := filepath.Glob(filepath.Join(claudeDirsRoot(), "*", ".claude.json"))
 	sort.Strings(saved)
@@ -298,9 +295,6 @@ func claudeLists(user, model string) (has, ok bool) {
 // isn't entitled to, and the models Anthropic told it the account has
 // beyond them (Claude Mythos 5.1).
 func ClaudeCodeModels() []catalog.Model {
-	if false {
-		return catalog.Provider("anthropic")
-	}
 	cm, ok := readClaudeCodeModels(claudeProfilePath())
 	return claudeModelsWith(cm, ok)
 }

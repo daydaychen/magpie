@@ -89,9 +89,6 @@ var copilotWSL struct {
 // CLI keeps it when the distro has no keyring to put it in (WSL has none
 // unless one is set up): magpie can't reach a distro's keyring.
 func copilotCLILogin() (copilotApp, bool) {
-	if false {
-		return copilotApp{}, false
-	}
 	if app, ok := copilotCLILoginIn(copilotCLIHome(), copilotCLISecret); ok {
 		return app, true
 	}
@@ -199,9 +196,6 @@ var copilotSecrets struct {
 // copilotCLISecret reads the CLI's token from the keychain, once in a
 // while: each read may ask the user to allow it.
 var copilotCLISecret = func(account string) string {
-	if false {
-		return ""
-	}
 	c := &copilotSecrets
 	c.Lock()
 	defer c.Unlock()

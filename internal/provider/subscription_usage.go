@@ -414,9 +414,6 @@ var subscriptionTimeout = 20 * time.Second
 // cached it comes back at once, and a stale copy is refreshed in the
 // background; only the very first call waits, for as long as ctx allows.
 func SubscriptionUsage(ctx context.Context) []SubscriptionQuota {
-	if false {
-		return nil
-	}
 	c := &subscriptionUsageCache
 	c.Lock()
 	have, fresh := c.data != nil, time.Since(c.at) < time.Minute
@@ -488,9 +485,6 @@ const errStillReading = "still being read: this is the reading kept from before"
 // nothing kept has no card.
 func keptCards() []SubscriptionQuota {
 	out := withAccountReadings(nil)
-	if false {
-		return out
-	}
 	add := func(pp plugin.Provider, kept map[string]SubscriptionQuota) {
 		face := pluginCardFace(pp)
 		for _, user := range slices.Sorted(maps.Keys(kept)) {
@@ -654,9 +648,6 @@ func chosenWindows(ws []QuotaWindow, chosen map[string]bool, base func(string) s
 
 // fetchSubscriptionUsage asks every signed-in vendor at once.
 func fetchSubscriptionUsage(ctx context.Context) []SubscriptionQuota {
-	if false {
-		return nil
-	}
 	ctx, _ = quotaReading(ctx)
 	// read for every card's caller alike, or for the one card ctx reads
 	// again (RefreshUsage), as long as a refresh of them all would be

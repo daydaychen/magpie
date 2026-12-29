@@ -66,10 +66,6 @@ func (s *Server) followSavedAddr(ctx context.Context, every func() time.Duration
 // failed for, which it returns as it is now, so a place that stays taken
 // is logged once, not on every look.
 func (s *Server) moveToSavedAddr(failed string) string {
-	// handing over (handover.go): the socket is the next magpie's
-	if s.notAccepting.Load() {
-		return failed
-	}
 	// settings.json caught mid-write by another program (an editor, or
 	// os.WriteFile, truncates it first) is empty or cut short, and settings
 	// reads its last good generation or the defaults in its place: no say

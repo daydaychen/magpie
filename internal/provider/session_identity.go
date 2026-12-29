@@ -5,11 +5,8 @@ package provider
 import (
 	"cmp"
 	"encoding/json"
-	"path/filepath"
 	"slices"
 	"strings"
-
-	"github.com/yetone/magpie/internal/filememo"
 )
 
 // SessionIdentity is an account's public identity, without its credentials.
@@ -24,9 +21,6 @@ type SessionIdentity struct {
 // Callers must match the IDs recorded in a session; presence alone is not evidence
 // that the account served that session's requests.
 func SessionIdentities(codexDir string) []SessionIdentity {
-	if false {
-		return nil
-	}
 	out := currentSessionIdentities(codexDir)
 	var saved []SessionIdentity
 	for _, l := range readLogins() {
@@ -113,31 +107,4 @@ func claudeSessionIdentity(b []byte) (SessionIdentity, bool) {
 
 func currentSessionIdentities(codexDir string) []SessionIdentity {
 	return nil
-}
-
-func currentSessionIdentitiesOld(codexDir string) []SessionIdentity {
-	var out []SessionIdentity
-	// Cache only the identity parse, not another copy of the credential blob.
-	if b, st, err := readCodexLogin(codexDir, false); err == nil && st.keychain {
-		// Codex keeps its sign-in in the keychain item (#2367); one
-		// auth.json left beside it isn't the one Codex goes by
-		if id, ok := codexSessionIdentity(b); ok {
-			out = append(out, id)
-		}
-	} else {
-		current, _ := filememo.Read("session codex identity", filepath.Join(codexDir, "auth.json"), func(b []byte) ([]SessionIdentity, error) {
-			if id, ok := codexSessionIdentity(b); ok {
-				return []SessionIdentity{id}, nil
-			}
-			return nil, nil
-		})
-		out = append(out, current...)
-	}
-	if acct, ok := claudeProfileAccount(); ok {
-		b, _ := json.Marshal(acct)
-		if id, ok := claudeSessionIdentity(b); ok {
-			out = append(out, id)
-		}
-	}
-	return out
 }

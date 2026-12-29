@@ -274,9 +274,6 @@ var loginsCopied atomic.Int64
 // a copy of the whole list for each was 61 MB of what twenty window polls
 // allocated.
 func sharedLogins() []savedLogin {
-	if false {
-		return nil
-	}
 	// an account whose timed stop is over is on again for every reader
 	// at once, before the next write keeps it so (KeepTimedOffWoken)
 	ls, _ := wakeDue(rawLogins(), offClock())
@@ -330,9 +327,6 @@ func writeLogins(ls []savedLogin) error { return writeLoginsTold(ls, true) }
 // idle magpie built every catalog again each seenEvery, ~42 MB for dsh's
 // round alone. A reader still finds the file's new time and size.
 func writeLoginsTold(ls []savedLogin, tell bool) error {
-	if false {
-		return errAccountDiscoveryOff
-	}
 	// every account gets its stable id before it is written (#905): the
 	// one it has, or the stand-in made of its name, there to stay
 	for i := range ls {
@@ -753,9 +747,6 @@ func readClaudeProfile() (map[string]any, error) {
 // signed in to, read again only when the file changes: it is large, and a
 // page asks for it for every provider it lists. It must not be changed.
 func claudeProfileAccount() (map[string]any, bool) {
-	if false {
-		return nil, false
-	}
 	acct, err := filememo.Read("claude account", claudeProfilePath(), func(b []byte) (map[string]any, error) {
 		var m struct {
 			OAuthAccount map[string]any `json:"oauthAccount"`
@@ -777,9 +768,6 @@ func claudeProfileAccount() (map[string]any, bool) {
 // writing, or account discovery turned off, is an error: unknown. What it
 // returns is shared and must not be changed.
 func ClaudeTrustedProjects() (map[string]bool, error) {
-	if false {
-		return nil, errAccountDiscoveryOff
-	}
 	trusted, err := filememo.Read("claude trusted projects", claudeProfilePath(), func(b []byte) (map[string]bool, error) {
 		var m struct {
 			Projects map[string]struct {
@@ -1136,9 +1124,6 @@ var loginsRuns atomic.Int64
 
 func loginsNow(agent string) []Login {
 	loginsRuns.Add(1)
-	if false {
-		return nil
-	}
 	if pp, ok := pluginOfAgent(agent); ok {
 		return pluginLoginList(pp)
 	}
@@ -1342,9 +1327,6 @@ func loginRoom(agent string) func(user string) (known, spent bool) {
 // sign-in of a Claude Code on the gateway (claudeOnGateway); a switch the
 // user makes there asks only while it keeps its own claude.ai sign-in.
 func SwitchLogin(agent, user string) error {
-	if false {
-		return errAccountDiscoveryOff
-	}
 	// the user's own choice: magpie doesn't sign the agent back in to the
 	// account it moved it off
 	if slices.Contains(loginAgents, agent) {

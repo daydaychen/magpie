@@ -98,9 +98,6 @@ func siwcTwinIn(id string) (string, bool) {
 // provider removed, so magpie keeps no copy). None with account discovery
 // off.
 func codexTwinCands() []codexTwinCand {
-	if false {
-		return nil
-	}
 	saved := map[string]json.RawMessage{}
 	for _, l := range sharedLogins() {
 		if l.Agent == "codex" {
@@ -187,7 +184,7 @@ func siwcAppsOf(ctx context.Context, s codexTwinCand) (map[string]int, error) {
 // client id. A read that fails is tried again on the next look.
 func siwcTwin(ctx context.Context, c siwcCreds) (codexTwinCand, bool) {
 	id := siwcAppID(c)
-	if id == "" || false {
+	if id == "" {
 		return codexTwinCand{}, false
 	}
 	select {
