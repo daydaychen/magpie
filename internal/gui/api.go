@@ -3014,13 +3014,6 @@ func fail(rw http.ResponseWriter, err error) {
 			out["code"] = "signed_in_only"
 		}
 	}
-	// a text that isn't a group to import (laincatx on X), said in the
-	// reader's language
-	var share *provider.ShareError
-	if errors.As(err, &share) {
-		out["code"], out["share"] = "share", share.Why
-		out["format"], out["models"] = strconv.Itoa(share.Format), strings.Join(share.Models, ", ")
-	}
 	// a bun this Windows or processor can't run at all: said, with what
 	// to do, in the reader's language (zgcwkj on Discord)
 	var bun *plugin.BunUnstartableError

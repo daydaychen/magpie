@@ -51,12 +51,6 @@ type groupsJSON struct {
 	// zone beside its hours when the two differ (gaubeebangeel on X: magpie
 	// on a server in UTC, its user in Beijing)
 	Clock clockJSON `json:"clock"`
-	// Shared: share's answer, the group as text to paste into another
-	// magpie (provider.ShareGroup)
-	Shared string `json:"shared,omitempty"`
-	// Imported: import's answer, the group added and what of the text
-	// this magpie has none of (provider.ImportGroup)
-	Imported *provider.Imported `json:"imported,omitempty"`
 	// Accounts: by provider id, the accounts and keys a group may be held
 	// to (Group.Accounts), as a gateway key's list has them (#905): each
 	// provider with more than one, or one a group names already
@@ -735,11 +729,6 @@ func groupRoutes(mux *http.ServeMux) {
 			// template: which one, saved under the group's name
 			// (provider.AddTemplate)
 			Kind string `json:"kind"`
-			// import: a group shared as text (provider.ShareGroup)
-			Text string `json:"text"`
-			// Replace: the text's id, when it is a group of the user's,
-			// replaces that group (provider.ImportGroupOver)
-			Replace bool `json:"replace"`
 			// restore: the version of the group's history it goes back to
 			// (provider.RestoreGroup)
 			Version int `json:"version"`
@@ -760,7 +749,6 @@ func groupRoutes(mux *http.ServeMux) {
 			return
 		}
 		var err error
-		var shared string
 		switch r.PathValue("action") {
 		case "found":
 			// off, a request naming a found group goes to its model from
@@ -800,9 +788,6 @@ func groupRoutes(mux *http.ServeMux) {
 		case "copy":
 			// a group as it is, under name (provider.CopyGroup)
 			_, err = provider.CopyGroup(in.ID, in.Name)
-		case "share":
-			// the group as text for another magpie: no key goes with it
-			shared, err = provider.ShareGroup(in.ID)
 		case "template":
 			_, err = provider.AddTemplate(body.Kind, in.Name)
 		case "switch":
@@ -829,9 +814,7 @@ func groupRoutes(mux *http.ServeMux) {
 			fail(rw, err)
 			return
 		}
-		st := groupsState()
-		st.Shared = shared
-		writeJSON(rw, st)
+		writeJSON(rw, groupsState())
 	})
 }
 
