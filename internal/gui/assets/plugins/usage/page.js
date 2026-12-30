@@ -6138,26 +6138,6 @@ function sessionDetail(s) {
   return d;
 }
 
-// All sessions: the Sessions page, on the agent picked here if one is
-$("#sessAll").onclick = (e) => magpie.call("sessions", "reveal", sessAgent === "all" ? {} : { agent: sessAgent }, e);
-// Search filters once typing pauses, at Enter, and never while an input
-// method is still composing its words (suetfungsit on X: pinyin filtered
-// a long history before its characters were picked)
-{
-  const q = $("#sessQ");
-  let typing = 0, composing = false;
-  const by = () => { clearTimeout(typing); if (sessQuery === q.value) return; sessQuery = q.value; if (sessions) renderSessions(); };
-  const later = () => { clearTimeout(typing); typing = setTimeout(by, 200); };
-  q.oninput = (e) => { if (e.isComposing || composing) clearTimeout(typing); else later(); };
-  q.addEventListener("compositionstart", () => { composing = true; clearTimeout(typing); });
-  q.addEventListener("compositionend", () => { composing = false; later(); });
-  q.onkeydown = (e) => {
-    if (e.isComposing || e.keyCode === 229) return; // the input method's own Enter or Escape
-    if (e.key === "Enter") by();
-    else if (e.key === "Escape" && q.value) { e.stopPropagation(); q.value = ""; by(); }
-  };
-}
-
 // ---------- settings ----------
 //
 // Three choices (palette, language, what the tray icon opens) and the facts
