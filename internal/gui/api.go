@@ -1081,6 +1081,23 @@ func Handler(w Windows, gw *gateway.Server) http.Handler {
 		rw.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 		rw.Header().Set("Cache-Control", "no-store")
 		out := append(append([]byte("window.bootPrefs = "), b...), ";\n"...)
+		// a page served under a path prefix (MAGPIE_WEB_BASE, e.g. behind
+		// Tailscale Serve at /magpie/web) keeps its root-relative API and
+		// asset URLs under that prefix: fetch, XHR and the element
+		// properties the page sets from scripts are rewritten here.
+		if base := reqBase(r); base != "" && isWeb(w) {
+			q, _ := json.Marshal(base)
+			out = append(out, fmt.Sprintf(`(function(){
+var b=%s;window.__MAGPIE_BASE=b;
+function fix(u){if(typeof u!=="string"||!b)return u;if(u===b||u.indexOf(b+"/")===0)return u;if(u.charAt(0)==="/"&&u.charAt(1)!=="/")return b+u;return u}
+var f=window.fetch;
+if(f)window.fetch=function(i,o){if(typeof i==="string")i=fix(i);return f.call(this,i,o)};
+var xo=window.XMLHttpRequest&&XMLHttpRequest.prototype&&XMLHttpRequest.prototype.open;
+if(xo)XMLHttpRequest.prototype.open=function(){var a=Array.prototype.slice.call(arguments);if(typeof a[1]==="string")a[1]=fix(a[1]);return xo.apply(this,a)};
+function patch(C,p){var o=C&&C.prototype;while(o){var d=Object.getOwnPropertyDescriptor(o,p);if(d&&d.set&&d.get){Object.defineProperty(o,p,{configurable:true,enumerable:d.enumerable,get:d.get,set:function(v){return d.set.call(this,fix(v))}});return}o=Object.getPrototypeOf(o)}}
+patch(window.HTMLImageElement,"src");patch(window.HTMLIFrameElement,"src");patch(window.HTMLAnchorElement,"href");patch(window.HTMLScriptElement,"src");patch(window.HTMLLinkElement,"href");
+})();`, q)+"\n"...)
+		}
 		// a browser tab's title says the name from the first paint, set
 		// here so app.js's core carries no code for it (applyPrefs keeps
 		// it current); the app's windows keep "magpie"

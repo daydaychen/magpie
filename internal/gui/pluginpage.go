@@ -180,7 +180,7 @@ func windowParts() (pages []pluginPage, panels []pluginPanel) {
 			tok := pageToken(e.Spec)
 			rel, _ := filepath.Rel(spec.Dir, spec.File)
 			p := pluginPage{Spec: e.Spec, Name: name, Key: key, Title: spec.Title, Titles: spec.Titles, Reads: reads, token: tok, dir: spec.Dir,
-				URL: pluginPagePrefix + tok + "/" + filepath.ToSlash(rel), file: filepath.ToSlash(rel), hosted: !only, options: e.Options, KeepAlive: spec.KeepAlive}
+				URL: webURL(pluginPagePrefix + tok + "/" + filepath.ToSlash(rel)), file: filepath.ToSlash(rel), hosted: !only, options: e.Options, KeepAlive: spec.KeepAlive}
 			if !only {
 				p.service = spec.Service
 			}
@@ -188,7 +188,7 @@ func windowParts() (pages []pluginPage, panels []pluginPanel) {
 				p.Title = cmp.Or(plugin.InstalledName(e.Spec), plugin.ShortName(name))
 			}
 			if spec.Icon != "" {
-				p.Icon = pluginPagePrefix + tok + "/" + spec.Icon
+				p.Icon = webURL(pluginPagePrefix + tok + "/" + spec.Icon)
 			}
 			if r := spec.Replaces; r != "" && !replaced[r] {
 				replaced[r] = true
@@ -208,7 +208,7 @@ func windowParts() (pages []pluginPage, panels []pluginPanel) {
 			tok := pageToken(e.Spec + "\x00panel\x00" + strconv.Itoa(i))
 			rel, _ := filepath.Rel(spec.Dir, spec.File)
 			p := pluginPanel{Spec: e.Spec, Name: name, Key: fmt.Sprintf("%s-%d", key, i), Slot: spec.Slot, Title: spec.Title, Titles: spec.Titles, Reads: reads,
-				token: tok, dir: spec.Dir, URL: pluginPagePrefix + tok + "/" + filepath.ToSlash(rel), file: filepath.ToSlash(rel), hosted: !only}
+				token: tok, dir: spec.Dir, URL: webURL(pluginPagePrefix + tok + "/" + filepath.ToSlash(rel)), file: filepath.ToSlash(rel), hosted: !only}
 			if p.Title == "" {
 				p.Title = cmp.Or(plugin.InstalledName(e.Spec), plugin.ShortName(name))
 			}
@@ -252,7 +252,7 @@ func pagePolicy(r *http.Request, tok string, hashes ...string) string {
 	own := "'self'"
 	if r.Host != "" {
 		// the page's own folder: not the window's files, nor /api
-		own = strings.Join(ownSources(r, pluginPagePrefix+tok+"/"), " ")
+		own = strings.Join(ownSources(r, webURL(pluginPagePrefix+tok+"/")), " ")
 	}
 	return strings.Join([]string{
 		"sandbox allow-scripts",

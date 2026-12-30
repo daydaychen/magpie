@@ -269,11 +269,11 @@ func webGuard(cookie, key, where string, box boxSignIn, next http.Handler) http.
 		// browser sends the key in the clear to any plain-HTTP port of
 		// this host, where whoever sits on the network (what --tls-cert
 		// is against) reads it
-		rw.Header().Add("Set-Cookie", (&http.Cookie{Name: cookie, Value: key, Path: "/", HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteLaxMode, MaxAge: int(webCookieAge / time.Second)}).String()+"; Priority=High")
+		rw.Header().Add("Set-Cookie", (&http.Cookie{Name: cookie, Value: key, Path: cookiePathFor(reqBase(r)), HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteLaxMode, MaxAge: int(webCookieAge / time.Second)}).String()+"; Priority=High")
 	}
 	signIn := func(rw http.ResponseWriter, r *http.Request, back string) {
 		setCookie(rw, r)
-		http.Redirect(rw, r, back, http.StatusSeeOther)
+		http.Redirect(rw, r, webURLFor(reqBase(r), back), http.StatusSeeOther)
 	}
 	// passkeys sign in to the key as pasting it does (passkey.go)
 	pk := &passkeyPage{key: key}
@@ -346,7 +346,7 @@ func webGuard(cookie, key, where string, box boxSignIn, next http.Handler) http.
 			}
 			log.Printf("magpie web: %s signed in with the passkey %q", gateway.PeerText(r), c.Name)
 			setCookie(rw, r)
-			writeJSON(rw, map[string]string{"back": back})
+			writeJSON(rw, map[string]string{"back": webURLFor(reqBase(r), back)})
 			return
 		}
 		// A browser can hold more than one cookie of this name (one set
@@ -423,7 +423,17 @@ const (
 // return address never leads to another site, nor to the form's own.
 func localPath(back string) string {
 	u, err := url.Parse(back)
-	if err != nil || u.Scheme != "" || u.Host != "" || !strings.HasPrefix(back, "/") || strings.HasPrefix(back, "//") || strings.HasPrefix(back, "/\\") || u.Path == webSignInPath {
+	if err != nil || u.Scheme != "" || u.Host != "" || !strings.HasPrefix(back, "/") || strings.HasPrefix(back, "//") || strings.HasPrefix(back, "/\\") {
+		return "/"
+	}
+	p := u.Path
+	if b := webBase(); b != "" && (p == b || strings.HasPrefix(p, b+"/")) {
+		p = strings.TrimPrefix(p, b)
+		if p == "" {
+			p = "/"
+		}
+	}
+	if p == webSignInPath {
 		return "/"
 	}
 	return back
@@ -444,11 +454,16 @@ func webTurnedAwayAt(rw http.ResponseWriter, r *http.Request, back, why, where s
 	rw.Header().Set("Content-Type", "text/html; charset=utf-8")
 	rw.Header().Set("Cache-Control", "no-store")
 	rw.WriteHeader(http.StatusUnauthorized)
+	base := reqBase(r)
 	passkey := ""
 	if pk != nil && pk.hasAny() {
 		passkey = webPasskeyPart
+		if base != "" {
+			passkey = strings.ReplaceAll(passkey, "'"+passkeyOptionsPath+"'", "'"+webURLFor(base, passkeyOptionsPath)+"'")
+			passkey = strings.ReplaceAll(passkey, "'"+passkeySignInPath+"'", "'"+webURLFor(base, passkeySignInPath)+"'")
+		}
 	}
-	fmt.Fprintf(rw, webTurnedAwayPage, webLogo(), html.EscapeString(why), webSignInPath, html.EscapeString(where), html.EscapeString(back), passkey)
+	fmt.Fprintf(rw, webTurnedAwayPage, webLogo(), html.EscapeString(why), webURLFor(base, webSignInPath), html.EscapeString(where), html.EscapeString(webURLFor(base, back)), passkey)
 }
 
 // webPasskeyPart is the sign-in page's passkey button, hidden until its
@@ -604,7 +619,7 @@ func closesWhenDraining(h http.Handler) http.Handler {
 // webHandler is what `magpie web` on port serves: the page and its API
 // behind the key, or box's sign-in, compressed for the browser.
 func webHandler(port, key, where string, box boxSignIn, page http.Handler) http.Handler {
-	return webCompressed(webGuard("magpie_web_"+port, key, where, box, webOwnPage(page)))
+	return webCompressed(stripWebBase(webGuard("magpie_web_"+port, key, where, box, webOwnPage(page))))
 }
 
 // webOwnPage turns away a request for /api that another page sent with
