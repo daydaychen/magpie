@@ -296,6 +296,10 @@ func (b *backend) findWith(ctx context.Context, texts []string, classify func([]
 			}
 			b.cache.mu.Unlock()
 			release()
+			for _, p := range parts[0] {
+				k := sha256.Sum256([]byte(p.s))
+				b.noteFound(k, got[k])
+			}
 			b.saveSoon()
 			miss = b.still(texts, miss, got, out)
 		}

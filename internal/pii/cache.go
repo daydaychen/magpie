@@ -34,17 +34,27 @@ const cacheMagic1 = "pfound01"
 
 func cachePath() string { return filepath.Join(dir(), "found-"+modelSHA[:12]+".bin") }
 
-// saveAfter is how long after an answer the file is written: one write
+// saveAfter is how long after an answer changes are flushed: one write
 // for a burst of requests.
-var saveAfter = 2 * time.Second
+var saveAfter = 5 * time.Second
+
+// cacheCompactBytes is how big the journal grows before the next flush
+// folds it into the snapshot file.
+var cacheCompactBytes int64 = 4 << 20
+
+const maxCacheJournalBlock = 1 << 28
+
+func cacheJournalPath(p string) string { return p + ".journal" }
 
 // diskState is a backend's cache file: read once, written saveAfter
 // after an answer.
 type diskState struct {
-	mu     sync.Mutex
-	loaded string // the file read into cache, once
-	timer  *time.Timer
-	saving sync.Mutex
+	mu           sync.Mutex
+	loaded       string // the file read into cache, once
+	timer        *time.Timer
+	pending      map[[32]byte][]redact.Found
+	journalBytes int64
+	saving       sync.Mutex
 	// saves counts a timer's write from when it is set until it is
 	// done, so a test's cleanup can wait for one under way.
 	saves sync.WaitGroup
@@ -52,7 +62,7 @@ type diskState struct {
 
 var disk diskState
 
-// loadCache reads the file into cache, the first time Find is asked.
+// loadCache reads the snapshot and journal into cache, the first time Find is asked.
 func (bk *backend) loadCache() {
 	disk, cache := bk.disk, bk.cache
 	disk.mu.Lock()
@@ -62,24 +72,61 @@ func (bk *backend) loadCache() {
 		return
 	}
 	disk.loaded = p
-	b, err := os.ReadFile(p)
-	if err != nil {
-		return
+	var snap []entry
+	if b, err := os.ReadFile(p); err == nil {
+		if es, err := decodeCache(b); err == nil {
+			snap = es
+		}
 	}
-	es, err := decodeCache(b)
-	if err != nil {
-		return // a file cut short or not ours: nothing is kept, the model asked again
+	var journalEntries []entry
+	journalBytes := readCacheJournal(cacheJournalPath(p), func(es []entry) {
+		journalEntries = append(journalEntries, es...)
+	})
+	disk.journalBytes = journalBytes
+	if len(snap) == 0 && len(journalEntries) == 0 {
+		return
 	}
 	cache.mu.Lock()
 	defer cache.mu.Unlock()
-	for _, e := range es {
-		if _, ok := cache.m[e.k]; !ok {
+	preExisting := make(map[[32]byte]bool, len(cache.m))
+	for k := range cache.m {
+		preExisting[k] = true
+	}
+	for _, e := range snap {
+		if !preExisting[e.k] {
+			cache.put(e.k, e.fs)
+		}
+	}
+	for _, e := range journalEntries {
+		if !preExisting[e.k] {
 			cache.put(e.k, e.fs)
 		}
 	}
 }
 
-// saveSoon writes the file saveAfter from now, unless a write is due.
+// noteFound records a newly found entry to be flushed to the cache journal.
+func (bk *backend) noteFound(k [32]byte, fs []redact.Found) {
+	disk := bk.disk
+	disk.mu.Lock()
+	if disk.pending == nil {
+		disk.pending = map[[32]byte][]redact.Found{}
+	}
+	disk.pending[k] = fs
+	disk.mu.Unlock()
+}
+
+// stopTimerLocked cancels a pending flush timer under d.mu and balances
+// the saves WaitGroup when the timer had not fired yet.
+func (d *diskState) stopTimerLocked() {
+	if d.timer != nil {
+		if d.timer.Stop() {
+			d.saves.Done()
+		}
+		d.timer = nil
+	}
+}
+
+// saveSoon flushes pending entries saveAfter from now, unless a flush is due.
 func (bk *backend) saveSoon() {
 	disk := bk.disk
 	disk.mu.Lock()
@@ -91,9 +138,114 @@ func (bk *backend) saveSoon() {
 			disk.mu.Lock()
 			disk.timer = nil
 			disk.mu.Unlock()
-			bk.saveCache()
+			_ = bk.flushCache()
 		})
 	}
+}
+
+// FlushCache flushes pending privacy cache entries for all local backends.
+func FlushCache() {
+	_ = pf.flushCache()
+	_ = guardBackend.flushCache()
+}
+
+func (bk *backend) flushCache() error {
+	disk := bk.disk
+	disk.saving.Lock()
+	defer disk.saving.Unlock()
+	disk.mu.Lock()
+	disk.stopTimerLocked()
+	pending := disk.pending
+	disk.pending = nil
+	journalBytes := disk.journalBytes
+	disk.mu.Unlock()
+	if len(pending) == 0 {
+		return nil
+	}
+	p := bk.path()
+	es := make([]entry, 0, len(pending))
+	for k, fs := range pending {
+		es = append(es, entry{k: k, fs: fs})
+	}
+	block := encodeCacheEntries(es)
+	var lenBuf [binary.MaxVarintLen64]byte
+	w := binary.PutUvarint(lenBuf[:], uint64(len(block)))
+	frameLen := int64(w + len(block))
+	if _, err := os.Stat(p); err != nil || journalBytes+frameLen >= cacheCompactBytes {
+		if err := bk.writeSnapshotLocked(p); err != nil {
+			bk.restorePending(pending)
+			return err
+		}
+		return nil
+	}
+	if err := appendCacheJournal(cacheJournalPath(p), lenBuf[:w], block); err != nil {
+		bk.restorePending(pending)
+		return err
+	}
+	disk.mu.Lock()
+	disk.journalBytes = journalBytes + frameLen
+	disk.mu.Unlock()
+	return nil
+}
+
+func (bk *backend) restorePending(pending map[[32]byte][]redact.Found) {
+	disk := bk.disk
+	disk.mu.Lock()
+	if disk.pending == nil {
+		disk.pending = map[[32]byte][]redact.Found{}
+	}
+	for k, fs := range pending {
+		if _, ok := disk.pending[k]; !ok {
+			disk.pending[k] = fs
+		}
+	}
+	disk.mu.Unlock()
+}
+
+func appendCacheJournal(path string, lenPrefix, block []byte) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+	if err != nil {
+		return err
+	}
+	buf := make([]byte, len(lenPrefix)+len(block))
+	copy(buf, lenPrefix)
+	copy(buf[len(lenPrefix):], block)
+	_, err = f.Write(buf)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	return err
+}
+
+func readCacheJournal(path string, merge func([]entry)) int64 {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return 0
+	}
+	pos := 0
+	for pos < len(b) {
+		n, w := binary.Uvarint(b[pos:])
+		if w <= 0 || n == 0 || n > maxCacheJournalBlock {
+			break
+		}
+		start := pos + w
+		if n > uint64(len(b)-start) {
+			break
+		}
+		es, err := decodeCache(b[start : start+int(n)])
+		if err != nil {
+			break
+		}
+		merge(es)
+		pos = start + int(n)
+	}
+	if pos < len(b) {
+		_ = os.Truncate(path, int64(pos))
+	}
+	return int64(pos)
 }
 
 // saveCache writes what cache holds, oldest first, to a file beside the
@@ -101,13 +253,24 @@ func (bk *backend) saveSoon() {
 func saveCache() error { return pf.saveCache() }
 
 func (bk *backend) saveCache() error {
-	disk, cache := bk.disk, bk.cache
+	disk := bk.disk
 	disk.saving.Lock()
 	defer disk.saving.Unlock()
+	disk.mu.Lock()
+	disk.stopTimerLocked()
+	disk.pending = nil
+	disk.mu.Unlock()
+	return bk.writeSnapshotLocked(bk.path())
+}
+
+func (bk *backend) writeSnapshotLocked(p string) error {
+	cache := bk.cache
 	cache.mu.Lock()
 	b := encodeCache(cache)
 	cache.mu.Unlock()
-	p := bk.path()
+	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+		return err
+	}
 	f, err := os.CreateTemp(filepath.Dir(p), "found-*.tmp")
 	if err != nil {
 		return err
@@ -124,17 +287,29 @@ func (bk *backend) saveCache() error {
 	}
 	if err != nil {
 		os.Remove(f.Name())
+		return err
 	}
-	return err
+	_ = os.Remove(cacheJournalPath(p))
+	bk.disk.mu.Lock()
+	bk.disk.journalBytes = 0
+	bk.disk.mu.Unlock()
+	return nil
 }
 
 // encodeCache is c, oldest first: the magic, a count, then each entry's
 // hash, its spans' count and each span's start, end, score (a float32)
 // and label.
 func encodeCache(c *lru) []byte {
-	size := len(cacheMagic) + 4
+	es := make([]entry, 0, c.ll.Len())
 	for e := c.ll.Back(); e != nil; e = e.Prev() {
-		en := e.Value.(*entry)
+		es = append(es, *e.Value.(*entry))
+	}
+	return encodeCacheEntries(es)
+}
+
+func encodeCacheEntries(es []entry) []byte {
+	size := len(cacheMagic) + 4
+	for _, en := range es {
 		size += 34
 		for _, f := range en.fs {
 			size += 13 + min(len(f.Label), 255)
@@ -142,9 +317,8 @@ func encodeCache(c *lru) []byte {
 	}
 	b := make([]byte, 0, size)
 	b = append(b, cacheMagic...)
-	b = binary.LittleEndian.AppendUint32(b, uint32(c.ll.Len()))
-	for e := c.ll.Back(); e != nil; e = e.Prev() {
-		en := e.Value.(*entry)
+	b = binary.LittleEndian.AppendUint32(b, uint32(len(es)))
+	for _, en := range es {
 		b = append(b, en.k[:]...)
 		b = binary.LittleEndian.AppendUint16(b, uint16(len(en.fs)))
 		for _, f := range en.fs {

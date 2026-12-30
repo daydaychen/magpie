@@ -19,9 +19,19 @@ import (
 // read for sigKeep is removed; its call then goes to Gemini as unsigned
 // history, which Gemini takes.
 const (
-	sigKeyBytes = 12 // 16 base64url characters in the id
-	sigKeep     = 90 * 24 * time.Hour
+	sigKeyBytes   = 12 // 16 base64url characters in the id
+	sigKeep       = 90 * 24 * time.Hour
+	sigTouchAfter = 24 * time.Hour
 )
+
+func touchSignature(path string) {
+	fi, err := os.Stat(path)
+	if err != nil || time.Since(fi.ModTime()) < sigTouchAfter {
+		return
+	}
+	now := time.Now()
+	os.Chtimes(path, now, now)
+}
 
 var (
 	sigDir = func() string { return filepath.Join(settings.Dir(), "gemini-signatures") }
@@ -42,8 +52,7 @@ func keepSignature(sig string) string {
 	key, dir := sigKey(sig), sigDir()
 	path := filepath.Join(dir, key)
 	if b, err := os.ReadFile(path); err == nil && string(b) == sig {
-		now := time.Now()
-		os.Chtimes(path, now, now)
+		touchSignature(path)
 		return key
 	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -77,8 +86,7 @@ func keptSignature(key string) string {
 	if err != nil || len(b) == 0 || sigKey(string(b)) != key {
 		return ""
 	}
-	now := time.Now()
-	os.Chtimes(path, now, now)
+	touchSignature(path)
 	return string(b)
 }
 
@@ -128,8 +136,7 @@ func noteSigner(sig, by string) {
 	dir := sigDir()
 	path := filepath.Join(dir, sigKey(sig)+signerExt)
 	if b, err := os.ReadFile(path); err == nil && string(b) == by {
-		now := time.Now()
-		os.Chtimes(path, now, now)
+		touchSignature(path)
 		return
 	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -160,8 +167,7 @@ func signerOf(sig string) string {
 	if err != nil {
 		return ""
 	}
-	now := time.Now()
-	os.Chtimes(path, now, now)
+	touchSignature(path)
 	return string(b)
 }
 

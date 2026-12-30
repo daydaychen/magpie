@@ -1982,11 +1982,22 @@ body.masked :hover > .acct-eye, body.masked .pq-card:hover .acct-eye, body.maske
   .led-vias .blk:first-child { border-radius: 11px 11px 0 0; }
   .led-vias .blk:last-child { border-radius: 0 0 11px 11px; }
 }
+/* shared toggle switch (restored after library.css removal) */
+.lib-switch { display: inline-block; flex: none; position: relative; width: 32px; height: 19px; padding: 0; border: 0; border-radius: 10px; background: var(--line); vertical-align: middle; transition: background .2s var(--ease); }
+/* an empty line of text at the switch's middle: its baseline is a text
+   line's, so a form row's name sits level with it */
+.lib-switch::before { content: "\200b"; font-size: 12px; line-height: 19px; }
+.lib-switch i { position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .25); transition: transform .22s var(--ease); }
+.lib-switch.on { background: var(--mark); }
+.lib-switch.on i { transform: translateX(13px); background: var(--card); }
+:root[data-theme="dark"] .lib-switch.on i { background: var(--bg); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .lib-switch.on i { background: var(--bg); } }
 .led-arch { display: inline-flex; align-items: center; gap: 8px; flex: none; margin-left: auto; }
 .led-arch-sw { display: inline-flex; align-items: center; gap: 7px; padding: 2px 0; background: none; border: 0; font: inherit; font-size: 11.5px; color: var(--muted); cursor: pointer; }
 .led-arch-sw:hover, .led-arch-sw.on { color: var(--fg); }
 .led-arch-sw:disabled { opacity: .6; cursor: default; }
 .led-arch-sw .lib-switch { width: 28px; height: 16px; }
+.led-arch-sw .lib-switch::before { line-height: 16px; }
 .led-arch-sw .lib-switch i { width: 12px; height: 12px; }
 .led-arch-sw .lib-switch.on i { transform: translateX(12px); }
 .led-arch-err { font-size: 11px; color: var(--red); cursor: default; }

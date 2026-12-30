@@ -163,12 +163,18 @@ func TestQueuedRequestReadsWhatTheOneAheadLearned(t *testing.T) {
 func restart(t *testing.T) {
 	t.Helper()
 	Stop()
+	disk.mu.Lock()
+	disk.stopTimerLocked()
+	disk.mu.Unlock()
+	disk.saves.Wait()
 	cache.mu.Lock()
 	cache.ll.Init()
 	clear(cache.m)
 	cache.mu.Unlock()
 	disk.mu.Lock()
 	disk.loaded = ""
+	disk.pending = nil
+	disk.journalBytes = 0
 	disk.mu.Unlock()
 }
 
@@ -177,8 +183,9 @@ func restart(t *testing.T) {
 // is kept on disk, by hash, without the text, and read back.
 func TestRestartReadsWhatWasFound(t *testing.T) {
 	log := fakeInstall(t, "ok", false)
+	prevSaveAfter := saveAfter
 	saveAfter = 10 * time.Millisecond
-	t.Cleanup(func() { saveAfter = 2 * time.Second })
+	t.Cleanup(func() { saveAfter = prevSaveAfter })
 	history := []string{"hi Alice", "nothing here", "Bob, Alice and Alice"}
 	want, err := Find(history)
 	if err != nil {

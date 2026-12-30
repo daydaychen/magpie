@@ -299,7 +299,6 @@ func upload(j archiveJob) {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)
-	enc.SetIndent("", "  ")
 	err := enc.Encode(a)
 	if err == nil {
 		// a minute, and a second more for each 256 KB a slow link takes

@@ -73,13 +73,19 @@ func (w *captureResponseWriter) Write(p []byte) (int, error) {
 	return w.ResponseWriter.Write(p)
 }
 
+// spoolMemLimit is how much a spool holds in memory before spilling to a
+// temporary file on disk. Most calls stay well under it and avoid temp-file I/O.
+const spoolMemLimit = 512 << 10
+
 // spool keeps a body whole for the request archive, beyond the first 256
-// KiB Recent calls holds: in a temporary file, not in memory, up to limit
-// bytes; past that only its size is counted. A negative limit keeps every
-// byte (#538). A file that can't be written leaves what was kept so far, cut.
+// KiB Recent calls holds: in memory up to spoolMemLimit, then in a temporary
+// file, up to limit bytes; past that only its size is counted. A negative
+// limit keeps every byte (#538). A file that can't be written leaves what was
+// kept so far, cut.
 type spool struct {
 	pattern string // empty uses the request archive
 
+	buf         []byte
 	f           *os.File
 	limit, kept int64
 	size        int64 // every byte that came, kept or not
@@ -89,6 +95,15 @@ type spool struct {
 func (s *spool) add(p []byte) {
 	s.size += int64(len(p))
 	if s.failed || (s.limit >= 0 && s.kept >= s.limit) || len(p) == 0 {
+		return
+	}
+	n := int64(len(p))
+	if s.limit >= 0 {
+		n = min(n, s.limit-s.kept)
+	}
+	if s.f == nil && int64(len(s.buf))+n <= spoolMemLimit {
+		s.buf = append(s.buf, p[:n]...)
+		s.kept += n
 		return
 	}
 	if s.f == nil {
@@ -102,10 +117,14 @@ func (s *spool) add(p []byte) {
 			return
 		}
 		s.f = f
-	}
-	n := int64(len(p))
-	if s.limit >= 0 {
-		n = min(n, s.limit-s.kept)
+		if len(s.buf) > 0 {
+			if _, err := s.f.Write(s.buf); err != nil {
+				s.buf = nil
+				s.failed = true
+				return
+			}
+			s.buf = nil
+		}
 	}
 	if _, err := s.f.Write(p[:n]); err != nil {
 		s.failed = true
@@ -120,7 +139,9 @@ func (s *spool) cut() bool { return s.kept < s.size }
 // read is what was kept, the file gone after.
 func (s *spool) read() ([]byte, error) {
 	if s.f == nil {
-		return nil, nil
+		b := s.buf
+		s.buf = nil
+		return b, nil
 	}
 	defer s.discard()
 	if _, err := s.f.Seek(0, io.SeekStart); err != nil {
@@ -131,6 +152,7 @@ func (s *spool) read() ([]byte, error) {
 
 // discard removes the file: nothing is kept.
 func (s *spool) discard() {
+	s.buf = nil
 	if s.f != nil {
 		s.f.Close()
 		os.Remove(s.f.Name())

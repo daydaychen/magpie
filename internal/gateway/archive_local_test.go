@@ -216,3 +216,36 @@ func TestLocalArchiveCap(t *testing.T) {
 		t.Errorf("5 MiB: %d", got)
 	}
 }
+
+func TestSpoolMemBeforeDisk(t *testing.T) {
+	tmp := t.TempDir()
+	t.Setenv("TMPDIR", tmp)
+
+	// Small body stays in memory without creating any temporary file.
+	s := &spool{limit: 2 << 20}
+	small := []byte(strings.Repeat("a", 64<<10))
+	s.add(small)
+	if entries, _ := os.ReadDir(tmp); len(entries) != 0 {
+		t.Fatalf("unexpected temp files for small spool: %v", entries)
+	}
+	got, err := s.read()
+	if err != nil || string(got) != string(small) {
+		t.Fatalf("small read: len=%d err=%v", len(got), err)
+	}
+
+	// Body exceeding spoolMemLimit spills to a temp file and cleans up on read.
+	s2 := &spool{limit: 2 << 20}
+	s2.add(small)
+	big := []byte(strings.Repeat("b", spoolMemLimit))
+	s2.add(big)
+	if entries, _ := os.ReadDir(tmp); len(entries) != 1 {
+		t.Fatalf("expected 1 temp file after spill, got %v", entries)
+	}
+	got2, err := s2.read()
+	if err != nil || len(got2) != len(small)+len(big) {
+		t.Fatalf("spilled read: len=%d err=%v", len(got2), err)
+	}
+	if entries, _ := os.ReadDir(tmp); len(entries) != 0 {
+		t.Fatalf("temp file not cleaned up after read: %v", entries)
+	}
+}
