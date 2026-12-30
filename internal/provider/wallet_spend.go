@@ -104,7 +104,7 @@ func noteWalletSpend(key string, w QuotaWindow, now time.Time) walletSpend {
 	}
 	if raw, err := json.Marshal(c.m); err == nil {
 		os.MkdirAll(filepath.Dir(path), 0o700)
-		writeFileAtomic(path, raw)
+		writeFileEphemeral(path, raw)
 	}
 	return s
 }

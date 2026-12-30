@@ -233,7 +233,12 @@ var sticksFlushAfter = func() time.Duration {
 	if testing.Testing() {
 		return 0
 	}
-	return 2 * time.Second
+	// 60 seconds, not 2: the file is up to ~27KB (512 conversations) and
+	// rewritten whole, so at a few requests a second it is tens of MB a
+	// day of writes for a hint that only the next start needs. A crash
+	// loses a minute's answerers, which only costs a re-route, never data;
+	// a clean shutdown flushes the last one anyway.
+	return 60 * time.Second
 }()
 
 // sticksFlush is the write noteSticks has waiting, for the file at path.

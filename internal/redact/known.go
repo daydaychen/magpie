@@ -377,8 +377,9 @@ func sentSpans(what byte, s string, o Options, find func() []span) []span {
 	}
 	sp = find()
 	sentMemo.Lock()
-	sentAdd(k, slices.Clone(sp))
-	sentChanged() // a text new to the file, written for the next start
+	cloned := slices.Clone(sp)
+	sentAdd(k, cloned)
+	sentChanged(k, cloned) // a text new to the file, written for the next start
 	sentMemo.Unlock()
 	return sp
 }

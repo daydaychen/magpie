@@ -126,6 +126,58 @@ func TestSentMaskingOutlivesARestart(t *testing.T) {
 	}
 }
 
+// The journal holds the blocks added since the snapshot; a block a crash
+// cut part way is dropped (and the journal truncated there) so the next
+// append is read, and a later restart still reads the whole ones.
+func TestSentJournalKeepsNewTexts(t *testing.T) {
+	dir := t.TempDir()
+	journal := sentJournalPath(filepath.Join(dir, "redact-sent"))
+	first := encodeSent(map[[32]byte][]span{{1}: {{start: 3, end: 9, kind: "SECRET", by: ByRule}}})
+	second := encodeSent(map[[32]byte][]span{{2}: nil})
+	if err := appendSentJournal(journal, first); err != nil {
+		t.Fatal(err)
+	}
+	if err := appendSentJournal(journal, second); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(journal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	whole := len(b)
+	if err := os.WriteFile(journal, b[:whole-3], 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got := map[[32]byte][]span{}
+	n := readSentJournal(journal, func(m map[[32]byte][]span) {
+		for k, sp := range m {
+			got[k] = sp
+		}
+	})
+	if _, ok := got[[32]byte{1}]; !ok || got[[32]byte{1}][0].kind != "SECRET" {
+		t.Fatalf("the whole block wasn't read: %v", got)
+	}
+	if _, ok := got[[32]byte{2}]; ok {
+		t.Fatalf("a block cut part way was read: %v", got)
+	}
+	if fi, err := os.Stat(journal); err != nil || fi.Size() != n {
+		t.Fatalf("the cut tail wasn't truncated: %v %v", fi, err)
+	}
+	// the next block after the truncation is read again
+	if err := appendSentJournal(journal, second); err != nil {
+		t.Fatal(err)
+	}
+	got = map[[32]byte][]span{}
+	readSentJournal(journal, func(m map[[32]byte][]span) {
+		for k, sp := range m {
+			got[k] = sp
+		}
+	})
+	if _, ok := got[[32]byte{2}]; !ok {
+		t.Fatalf("a block after the truncation wasn't read: %v", got)
+	}
+}
+
 // A file cut short or not one of ours is not read: what it held is
 // unknown, and the texts are masked as with nothing remembered.
 func TestSentFileCutShortIsNotRead(t *testing.T) {

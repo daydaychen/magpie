@@ -56,7 +56,7 @@ func writeSeatsLocked() {
 		return
 	}
 	_ = os.MkdirAll(filepath.Dir(seatMemo.path), 0o700)
-	_ = writeFileAtomic(seatMemo.path, b)
+	_ = writeFileEphemeral(seatMemo.path, b)
 }
 
 // seatMatch says whether a key's plan a and the account's card b are one

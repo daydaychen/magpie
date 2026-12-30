@@ -129,7 +129,7 @@ func saveKeyRatesLocked() {
 		return
 	}
 	_ = os.MkdirAll(filepath.Dir(keyRatesPath()), 0o700)
-	_ = writeFileAtomic(keyRatesPath(), b)
+	_ = writeFileEphemeral(keyRatesPath(), b)
 }
 
 // readKeyRate is the group rate last read for the key keyID of the

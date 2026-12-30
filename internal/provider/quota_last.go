@@ -107,7 +107,7 @@ func keepLast(q SubscriptionQuota, user string) SubscriptionQuota {
 		c.m[key] = e
 		if b, err := json.Marshal(c.m); err == nil {
 			os.MkdirAll(filepath.Dir(lastQuotasPath()), 0o700)
-			writeFileAtomic(lastQuotasPath(), b)
+			writeFileEphemeral(lastQuotasPath(), b)
 		}
 		return q
 	}

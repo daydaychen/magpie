@@ -384,7 +384,7 @@ func noteDailyCredits(qs []SubscriptionQuota, now time.Time) {
 		return
 	}
 	_ = os.MkdirAll(filepath.Dir(path), 0o700)
-	_ = writeFileAtomic(path, b)
+	_ = writeFileEphemeral(path, b)
 }
 
 // poolsOfWhole are the windows set aside that a counted window is the

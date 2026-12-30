@@ -34,6 +34,16 @@ import (
 // written, so that a turn's many texts are one write.
 const sentSaveAfter = 5 * time.Second
 
+// sentCompactBytes is how big the journal grows before the next flush
+// folds it into the snapshot file: a few days at a few thousand requests
+// a day. The journal is appended to (no rewrite, no fsync), so a flush
+// costs one small write; only the rare compaction rewrites the whole
+// file, instead of every five seconds as it did.
+const sentCompactBytes = 4 << 20
+
+// maxSentJournalBlock bounds a block length read from the journal.
+const maxSentJournalBlock = 1 << 28
+
 const sentMagic = "magpie-sent 1\n"
 
 var sentFile struct {
@@ -42,7 +52,17 @@ var sentFile struct {
 	loaded     bool // path's entries are in sentMemo
 	dirty      bool // sentMemo has entries path hasn't
 	timer      *time.Timer
+	// pending are the entries added since the last flush, waiting to be
+	// appended to the journal (or written in the snapshot when there is
+	// none, or when the journal is due for compaction).
+	pending map[[32]byte][]span
+	// journalBytes is the journal's size on disk, to know when to compact.
+	journalBytes int64
 }
+
+// sentJournalPath is where entries added since the last snapshot are
+// appended: a sequence of length-prefixed blocks in sentMagic's format.
+func sentJournalPath(path string) string { return path + ".journal" }
 
 // SetSentPath chooses where what was sent is remembered across restarts;
 // "" keeps it in memory only. The gateway's owner sets it, beside
@@ -52,14 +72,18 @@ func SetSentPath(path string) {
 	defer sentFile.Unlock()
 	if sentFile.path != path {
 		sentFile.path, sentFile.loaded = path, false
+		sentFile.dirty = false
+		sentFile.pending = nil
+		sentFile.journalBytes = 0
 	}
 }
 
-// loadSent brings what the file remembers into sentMemo, once for its
+// loadSent brings what the files remember into sentMemo, once for its
 // path. It is called with sentMemo held. What is remembered in memory
-// already wins over the file: it is newer. A file that can't be read
+// already wins over the files: it is newer. A snapshot that can't be read
 // whole is not read at all: what it held is unknown, and the texts are
-// masked as they were before the file was kept.
+// masked as they were before the file was kept; the journal is replayed
+// regardless, as each block stands on its own.
 func loadSent() {
 	sentFile.Lock()
 	path, loaded := sentFile.path, sentFile.loaded
@@ -68,42 +92,88 @@ func loadSent() {
 	if loaded || path == "" {
 		return
 	}
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return
-	}
-	m, err := decodeSent(b)
-	if err != nil || len(m) == 0 {
-		return
-	}
 	// the older generation: what is used again moves to the newer one
 	// (sentSpans), and what isn't goes at the next turnover
 	if sentMemo.old == nil {
-		sentMemo.old = make(map[[32]byte][]span, len(m))
+		sentMemo.old = map[[32]byte][]span{}
 	}
 	if sentMemo.cur == nil {
 		// a nil newer generation is a turnover at the next sentAdd, which
 		// would let go of what was just read
-		sentMemo.cur = make(map[[32]byte][]span)
+		sentMemo.cur = map[[32]byte][]span{}
 	}
-	for k, sp := range m {
-		if _, ok := sentMemo.cur[k]; ok {
-			continue
-		}
-		if _, ok := sentMemo.old[k]; !ok {
-			sentMemo.old[k] = sp
+	if b, err := os.ReadFile(path); err == nil {
+		if m, err := decodeSent(b); err == nil {
+			for k, sp := range m {
+				if _, ok := sentMemo.cur[k]; ok {
+					continue
+				}
+				if _, ok := sentMemo.old[k]; !ok {
+					sentMemo.old[k] = sp
+				}
+			}
 		}
 	}
+	journal := sentJournalPath(path)
+	journalBytes := readSentJournal(journal, func(m map[[32]byte][]span) {
+		for k, sp := range m {
+			sentAdd(k, sp)
+		}
+	})
+	sentFile.Lock()
+	if sentFile.path == path {
+		sentFile.journalBytes = journalBytes
+	}
+	sentFile.Unlock()
 }
 
-// sentChanged says sentMemo has an entry the file hasn't; called with
-// sentMemo held. The write comes sentSaveAfter later, off the request.
-func sentChanged() {
+// readSentJournal replays each whole block of the journal through merge,
+// and gives how many bytes of it are whole. A tail a crash cut off part
+// way is dropped (truncated) so later appends stay readable; a block that
+// doesn't parse stops the replay there, as what follows can't be trusted.
+func readSentJournal(path string, merge func(map[[32]byte][]span)) int64 {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return 0
+	}
+	pos := 0
+	for pos < len(b) {
+		n, w := binary.Uvarint(b[pos:])
+		if w <= 0 || n == 0 || n > maxSentJournalBlock {
+			break
+		}
+		// Only a whole block moves pos: a cut tail is dropped entirely,
+		// header and all, so the next append starts on a record boundary.
+		start := pos + w
+		if n > uint64(len(b)-start) {
+			break
+		}
+		m, err := decodeSent(b[start : start+int(n)])
+		if err != nil {
+			break
+		}
+		merge(m)
+		pos = start + int(n)
+	}
+	if pos < len(b) {
+		_ = os.Truncate(path, int64(pos))
+	}
+	return int64(pos)
+}
+
+// sentChanged says sentMemo has a new entry the file hasn't, and keeps
+// it for the next flush; called with sentMemo held. The write comes
+// sentSaveAfter later, off the request.
+func sentChanged(k [32]byte, sp []span) {
 	sentFile.Lock()
 	defer sentFile.Unlock()
 	if sentFile.path == "" {
 		return
 	}
+	if sentFile.pending == nil {
+		sentFile.pending = map[[32]byte][]span{}
+	}
+	sentFile.pending[k] = sp
 	sentFile.dirty = true
 	if sentFile.timer == nil {
 		sentFile.timer = time.AfterFunc(sentSaveAfter, func() { FlushSent() })
@@ -112,7 +182,9 @@ func sentChanged() {
 
 // FlushSent writes what is remembered of the texts sent, if anything
 // changed since the last write: the gateway calls it as it ends, for the
-// next start.
+// next start. New entries are appended to the journal; only when there
+// is no snapshot yet, or the journal has grown past sentCompactBytes, is
+// the snapshot rewritten whole.
 func FlushSent() {
 	sentSaving.Lock()
 	defer sentSaving.Unlock()
@@ -122,11 +194,55 @@ func FlushSent() {
 		sentFile.timer = nil
 	}
 	path, dirty := sentFile.path, sentFile.dirty
+	pending := sentFile.pending
+	sentFile.pending = nil
 	sentFile.dirty = false
+	journalBytes := sentFile.journalBytes
 	sentFile.Unlock()
-	if !dirty || path == "" {
+	if path == "" || !dirty || len(pending) == 0 {
 		return
 	}
+	block := encodeSent(pending)
+	if _, err := os.Stat(path); err != nil || journalBytes+int64(len(block)) >= sentCompactBytes {
+		if err := writeSentSnapshot(path); err != nil {
+			restoreSentPending(path, pending)
+		}
+		return
+	}
+	if err := appendSentJournal(sentJournalPath(path), block); err != nil {
+		restoreSentPending(path, pending)
+		return
+	}
+	sentFile.Lock()
+	if sentFile.path == path {
+		sentFile.journalBytes = journalBytes + int64(len(block))
+	}
+	sentFile.Unlock()
+}
+
+// restoreSentPending puts back entries a failed flush didn't write, to be
+// tried again at the next change or end.
+func restoreSentPending(path string, pending map[[32]byte][]span) {
+	sentFile.Lock()
+	defer sentFile.Unlock()
+	if sentFile.path != path {
+		return
+	}
+	if sentFile.pending == nil {
+		sentFile.pending = map[[32]byte][]span{}
+	}
+	for k, sp := range pending {
+		if _, ok := sentFile.pending[k]; !ok {
+			sentFile.pending[k] = sp
+		}
+	}
+	sentFile.dirty = true
+}
+
+// writeSentSnapshot writes everything remembered as the snapshot file,
+// then drops the journal it folds in. The snapshot is flushed to the disk
+// before it is renamed in, as it was when it was written every time.
+func writeSentSnapshot(path string) error {
 	sentMemo.Lock()
 	all := make(map[[32]byte][]span, len(sentMemo.cur)+len(sentMemo.old))
 	for k, sp := range sentMemo.old {
@@ -137,10 +253,32 @@ func FlushSent() {
 	}
 	sentMemo.Unlock()
 	if err := writeSent(path, encodeSent(all)); err != nil {
-		sentFile.Lock()
-		sentFile.dirty = true // tried again at the next change or end
-		sentFile.Unlock()
+		return err
 	}
+	os.Remove(sentJournalPath(path))
+	sentFile.Lock()
+	if sentFile.path == path {
+		sentFile.journalBytes = 0
+	}
+	sentFile.Unlock()
+	return nil
+}
+
+// appendSentJournal appends one block to the journal in a single write,
+// without flushing it to the disk: what is lost in a crash is a block the
+// next flush writes again, never data.
+func appendSentJournal(path string, block []byte) error {
+	rec := binary.AppendUvarint(nil, uint64(len(block)))
+	rec = append(rec, block...)
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = f.Write(rec)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	return err
 }
 
 // sentSaving keeps two writes of the file from crossing.

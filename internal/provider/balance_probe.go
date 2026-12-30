@@ -91,7 +91,7 @@ func saveProbedLocked() {
 		return
 	}
 	_ = os.MkdirAll(filepath.Dir(probesPath()), 0o700)
-	_ = writeFileAtomic(probesPath(), b)
+	_ = writeFileEphemeral(probesPath(), b)
 }
 
 // ForgetBalanceProbe drops what was found for p, so its balance is looked

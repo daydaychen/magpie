@@ -154,7 +154,7 @@ func writeClaudeSaid(m map[string]claudeSaid) {
 		return
 	}
 	os.MkdirAll(filepath.Dir(claudeSaidOutPath()), 0o700)
-	writeFileAtomic(claudeSaidOutPath(), b) // temp, then renamed over
+	writeFileEphemeral(claudeSaidOutPath(), b) // temp, then renamed over
 	claudeSaidCache.Lock()
 	claudeSaidCache.at = time.Time{} // read again on the next ask
 	claudeSaidCache.Unlock()

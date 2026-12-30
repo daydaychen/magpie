@@ -10,6 +10,7 @@ import (
 	"github.com/yetone/magpie/internal/appdir"
 	"github.com/yetone/magpie/internal/edit"
 	"github.com/yetone/magpie/internal/lazyre"
+	"github.com/yetone/magpie/internal/steady"
 )
 
 // writeFileAtomic writes b to path through a temp file renamed over it.
@@ -19,6 +20,38 @@ func writeFileAtomic(path string, b []byte) error {
 		return err
 	}
 	return writeChanged(path, b, 0o600) // on the disk before it is renamed in (#1505)
+}
+
+// writeFileEphemeral is writeFileAtomic without the flush to the disk
+// first: for state that is only a hint read again after a restart (who
+// answered last, say), where losing the last moment's in a crash costs a
+// look-up and not data. A rename still shows a reader either the old or
+// the new file, never half of one.
+func writeFileEphemeral(path string, b []byte) error {
+	path, err := edit.Target(path) // a symlink stays, its target written
+	if err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*")
+	if err != nil {
+		return err
+	}
+	_, err = tmp.Write(b)
+	if err == nil {
+		err = tmp.Chmod(0o600)
+	}
+	if cerr := tmp.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = steady.Rename(tmp.Name(), path)
+	}
+	if err != nil {
+		os.Remove(tmp.Name())
+		return err
+	}
+	steady.RemoveStaleTemps(path)
+	return nil
 }
 
 func str(v any) string {

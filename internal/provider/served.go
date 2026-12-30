@@ -91,7 +91,7 @@ func ServedID(p Provider) string {
 // nothing. In a test binary it is 0, the file written at once, as it
 // was: a write waiting outlived the test that noted it and wrote into its
 // temp folder as the folder was being removed ("directory not empty").
-var servedFlushAfter = writeBehind(2 * time.Second)
+var servedFlushAfter = writeBehind(30 * time.Second)
 
 // writeBehind is d, or 0 in a test binary: no timer outlives a test.
 func writeBehind(d time.Duration) time.Duration {
@@ -179,7 +179,11 @@ func flushServed(path string) {
 		}
 	}
 	if b, err := json.Marshal(m); err == nil && os.MkdirAll(filepath.Dir(path), 0o700) == nil {
-		writeFileAtomic(path, b)
+		// no fsync: served.json only says who answered last, which is a
+		// hint the next start reads; a crash losing the last moment's
+		// costs a look-up, not data, and fsyncing it every answer was
+		// thousands of flushes a day.
+		writeFileEphemeral(path, b)
 		servedFlush.writes++
 	}
 }

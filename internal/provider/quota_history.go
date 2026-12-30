@@ -147,7 +147,9 @@ func writeQuotaHist(h quotaHist) {
 	}
 	quotaHistOwn = quotaHistMine{}
 	_ = os.MkdirAll(filepath.Dir(path), 0o700)
-	if writeFileAtomic(path, b) != nil {
+	// no fsync: the history is a chart of readings, and losing the last
+	// point in a crash costs a dot, not data
+	if writeFileEphemeral(path, b) != nil {
 		return
 	}
 	if fi, err := os.Stat(path); err == nil {

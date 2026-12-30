@@ -120,7 +120,7 @@ func writeBalanceHist(h balanceHist) {
 		return
 	}
 	_ = os.MkdirAll(filepath.Dir(path), 0o700)
-	_ = writeFileAtomic(path, b)
+	_ = writeFileEphemeral(path, b)
 }
 
 // addBalancePoint puts n after pts, the last moved to it when near, or in
