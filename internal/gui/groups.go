@@ -57,8 +57,7 @@ type groupsJSON struct {
 	Accounts map[string][]keyModelJSON `json:"accounts"`
 	// GatewayKeys: the gateway keys a group may be bound to (Group.Keys),
 	// each a key of the user's that may ask for models: one issued under
-	// another follows its issuer, and a read-only or browser key asks for
-	// none
+	// another follows its issuer, and a read-only key asks for none
 	GatewayKeys []groupKeyJSON `json:"gatewayKeys"`
 	// Defaults: what every group follows when it sets no value of its own
 	// (settings.GroupSink, GroupFirstToken, GroupPatience)
@@ -89,7 +88,7 @@ func groupKeys() []groupKeyJSON {
 	}
 	out := []groupKeyJSON{}
 	for _, k := range keys {
-		if k.Issuer != "" || k.Browser || k.ReadOnly {
+		if k.Issuer != "" || k.ReadOnly {
 			continue
 		}
 		out = append(out, groupKeyJSON{ID: k.ID, Name: k.Name, Masked: k.Masked, Off: k.Off})

@@ -70,11 +70,11 @@ func (s *Server) ownMCPList(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, out)
 }
 
-// OwnMCPTools are magpie's own MCP servers that are on now, Magpie
-// Browser beside them, each with the names of its tools, for the picker
-// of the servers and tools a gateway key may use (wakaka on Discord). The
-// plugin tools' server is listed with no tools when they can't be read:
-// it can still be given whole.
+// OwnMCPTools are magpie's own MCP servers that are on now, each with
+// the names of its tools, for the picker of the servers and tools a
+// gateway key may use (wakaka on Discord). The plugin tools' server is
+// listed with no tools when they can't be read: it can still be given
+// whole.
 func OwnMCPTools(ctx context.Context) []OwnMCPServer {
 	out := []OwnMCPServer{}
 	for _, o := range ownMCP() {
@@ -96,7 +96,7 @@ func OwnMCPTools(ctx context.Context) []OwnMCPServer {
 		}
 		out = append(out, s)
 	}
-	return append(out, OwnMCPServer{Name: "magpie-browser", Title: "Magpie Browser", Tools: []string{"browser"}})
+	return out
 }
 
 // OwnMCPServer is one of magpie's own MCP servers with its tools' names.

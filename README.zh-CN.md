@@ -21,7 +21,7 @@ make build      # 本机构建
 ```
 
 - 默认监听 `http://127.0.0.1:3425`（可用 `MAGPIE_ADDR` 或设置修改）。
-- 回环请求免 key；非回环监听（Docker、`MAGPIE_ADDR=0.0.0.0:3425`）和浏览器扩展需用 `magpie gateway-key add <name>` 创建网关 key。
+- 回环请求免 key；非回环监听（Docker、`MAGPIE_ADDR=0.0.0.0:3425`）需用 `magpie gateway-key add <name>` 创建网关 key。
 - `MAGPIE_WEB_KEY` 可在重启间保留 Web UI key。
 
 ## 供应商与路由
@@ -55,7 +55,7 @@ make build      # 本机构建
 
 ## 保留的附加功能
 
-隐私脱敏（设置 → 隐私）、用量/成本/预算/提醒、浏览器扩展、Omarchy 主题、保持唤醒、Docker 与 Termux 构建，以及 CLI（`magpie --help`）。
+隐私脱敏（设置 → 隐私）、用量/成本/预算/提醒、Omarchy 主题、保持唤醒、Docker 与 Termux 构建，以及 CLI（`magpie --help`）。
 
 ## 许可
 

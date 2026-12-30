@@ -1,29 +1,22 @@
-// Package browsermcp is `magpie mcp browser`: the browser MCP server
-// (gateway.BrowserMCPPath) over stdio, for an agent that starts its MCP
-// servers as commands. Each message is passed to the running gateway and
-// its answer back; the process is one agent session, which goes on in the
-// tab it was working in.
+// Package mcprelay bridges magpie's stdio MCP servers to the running
+// gateway: each message is passed to the gateway's MCP server and its
+// answer comes back a line.
 //
 // `magpie mcp search` is the web search MCP server (gateway.SearchMCPPath)
-// passed on the same way, with no session: the Library's Magpie Web
-// Search, which an agent is given as a command as it is Magpie Browser
-// (lutra_fs on Discord: the search was an address in Settings alone).
+// passed on that way: the Library's Magpie Web Search, which an agent is
+// given as a command (lutra_fs on Discord: the search was an address in
+// Settings alone).
 // `magpie mcp vision` is image recognition's (gateway.VisionMCPPath), the
 // Library's Magpie Image Recognition (matrix0487 on Discord, #4653).
 // `magpie mcp memory` is memory's (gateway.MemoryMCPPath), sent with the
 // folder the agent started it in, for the project its memories are kept
 // for, and the client name the agent gave at initialize, for which agent
 // it is.
-// sent as memory's is, with the folder the agent started it in, which a
-// page's relative file_path is read from, and the agent's client name,
-// which its versions are recorded under.
-package browsermcp
+package mcprelay
 
 import (
 	"bufio"
 	"bytes"
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -37,14 +30,6 @@ import (
 	"github.com/yetone/magpie/internal/gateway"
 	"github.com/yetone/magpie/internal/memory"
 )
-
-// Run serves stdin and stdout until stdin ends.
-func Run(args []string) error {
-	if len(args) > 0 {
-		return fmt.Errorf("magpie mcp browser takes no arguments")
-	}
-	return serve(os.Stdin, os.Stdout, gatewayBase())
-}
 
 // RunSearch serves the web search MCP server on stdin and stdout until
 // stdin ends.
@@ -82,19 +67,9 @@ func gatewayBase() string {
 	return base
 }
 
-func session() string {
-	b := make([]byte, 8)
-	rand.Read(b)
-	return "stdio-" + hex.EncodeToString(b)
-}
-
 type message struct {
 	ID     json.RawMessage `json:"id,omitempty"`
 	Method string          `json:"method,omitempty"`
-}
-
-func serve(in io.Reader, out io.Writer, base string) error {
-	return relay(in, &bridge{base: base, path: gateway.BrowserMCPPath, title: "Magpie Browser", session: session(), client: &http.Client{Timeout: 2 * time.Minute}, out: out})
 }
 
 // serveSearch passes each line to the gateway's web search server. A
@@ -211,28 +186,6 @@ func imageFrom(b []byte, wd string) []byte {
 	return out
 }
 
-// callerSession is the browser session a message goes on in: the hub's
-// caller's, which magpie's MCP router names in a call's _meta
-// (gateway.HubSessionMeta) since it runs this one process for every agent
-// behind it, else this process's own. Two agents behind the router then
-// work in tabs of their own, as two given this server directly do.
-func callerSession(b []byte, own string) string {
-	var m struct {
-		Method string `json:"method"`
-		Params struct {
-			Meta map[string]json.RawMessage `json:"_meta"`
-		} `json:"params"`
-	}
-	var v string
-	if json.Unmarshal(b, &m) != nil || m.Method != "tools/call" || json.Unmarshal(m.Params.Meta[gateway.HubSessionMeta], &v) != nil {
-		return own
-	}
-	if v = strings.TrimSpace(v); v == "" {
-		return own
-	}
-	return "hub:" + v
-}
-
 func relay(in io.Reader, s *bridge) error {
 	sc := bufio.NewScanner(in)
 	sc.Buffer(make([]byte, 64<<10), max(s.most, 16<<20))
@@ -263,18 +216,18 @@ func relay(in io.Reader, s *bridge) error {
 }
 
 // bridge passes one stdio session's messages to the gateway's server at
-// path, title naming it when the gateway can't be reached; a session ""
-// sends no session header. most is the longest line it reads (16 MiB when
-// 0), and fix, when set, makes each message what the gateway is sent;
-// header, when set, adds to each request's headers.
+// path, title naming it when the gateway can't be reached. most is the
+// longest line it reads (16 MiB when 0), and fix, when set, makes each
+// message what the gateway is sent; header, when set, adds to each
+// request's headers.
 type bridge struct {
-	base, path, title, session string
-	client                     *http.Client
-	mu                         sync.Mutex
-	out                        io.Writer
-	most                       int
-	fix                        func([]byte) []byte
-	header                     func(http.Header)
+	base, path, title string
+	client            *http.Client
+	mu                sync.Mutex
+	out               io.Writer
+	most              int
+	fix               func([]byte) []byte
+	header            func(http.Header)
 }
 
 func (s *bridge) write(b []byte) {
@@ -305,9 +258,6 @@ func (s *bridge) pass(m message, body []byte) {
 	// this computer's own gateway gets the key: MAGPIE_GATEWAY naming
 	// another computer is never handed it (agent.ClientKeyAt)
 	r.Header.Set("Authorization", "Bearer "+gateway.Token)
-	if s.session != "" {
-		r.Header.Set(gateway.BrowserSessionHeader, callerSession(body, s.session))
-	}
 	if s.header != nil {
 		s.header(r.Header)
 	}

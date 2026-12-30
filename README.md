@@ -21,7 +21,7 @@ make build      # native build (same flags)
 ```
 
 - Gateway address: `http://127.0.0.1:3425` by default (`MAGPIE_ADDR` or Settings to change).
-- Loopback requests need no key. Set a gateway key with `magpie gateway-key add <name>` for non-loopback binding (Docker, `MAGPIE_ADDR=0.0.0.0:3425`) and the browser extension.
+- Loopback requests need no key. Set a gateway key with `magpie gateway-key add <name>` for non-loopback binding (Docker, `MAGPIE_ADDR=0.0.0.0:3425`).
 - `MAGPIE_WEB_KEY` keeps the Web UI key across restarts.
 
 ## Providers and routing
@@ -55,7 +55,7 @@ The gateway exposes Memory, web search (`web_fetch`) and image/video tools over 
 
 ## Retained extras
 
-Privacy masking (Settings → Privacy), usage/cost/budgets/alerts, the browser extension, Omarchy theme, keep-awake, Docker and Termux builds, and the CLI (`magpie --help`).
+Privacy masking (Settings → Privacy), usage/cost/budgets/alerts, Omarchy theme, keep-awake, Docker and Termux builds, and the CLI (`magpie --help`).
 
 ## License
 

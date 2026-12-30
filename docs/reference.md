@@ -19,13 +19,13 @@
 
 - Config/cache: `$XDG_CONFIG_HOME/magpie`, `$XDG_CACHE_HOME/magpie` (or `~/.config/magpie`, `~/.cache/magpie`).
 - Gateway address: `MAGPIE_ADDR` or Settings.
-- Gateway keys: `magpie gateway-key list|add|rotate|remove|limit|models|accounts|...` (loopback needs no key; non-loopback and the browser extension use keys).
+- Gateway keys: `magpie gateway-key list|add|rotate|remove|limit|models|accounts|...` (loopback needs no key; non-loopback clients use keys).
 - Web UI key: `MAGPIE_WEB_KEY` or the one-time link printed by `magpie web`.
 
 ## Retained surfaces
 
 - Providers/accounts (API keys and magpie's own subscription sign-in), plugin runtime (npm/Bun) and read-only Discover catalog, routing/fallback/routing groups.
-- Usage and cost, budgets, alerts; privacy masking; Memory; web search; image/video tools; browser extension.
+- Usage and cost, budgets, alerts; privacy masking; Memory; web search; image/video tools.
 - CLI and browser Web UI, Omarchy theme, keep-awake, Docker/Termux builds.
 
 ## Not in this fork

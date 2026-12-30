@@ -18,11 +18,11 @@ import (
 	"github.com/yetone/magpie/internal/androiddns"
 	"github.com/yetone/magpie/internal/appdir"
 	"github.com/yetone/magpie/internal/applog"
-	"github.com/yetone/magpie/internal/browsermcp"
 	"github.com/yetone/magpie/internal/catalog"
 	"github.com/yetone/magpie/internal/codexrelay"
 	"github.com/yetone/magpie/internal/gateway"
 	"github.com/yetone/magpie/internal/imagemcp"
+	"github.com/yetone/magpie/internal/mcprelay"
 	"github.com/yetone/magpie/internal/netproxy"
 	"github.com/yetone/magpie/internal/notices"
 	"github.com/yetone/magpie/internal/plugin"
@@ -347,17 +347,14 @@ func run(args []string) error {
 	if len(args) > 0 {
 		switch args[0] {
 		case "mcp":
-			if len(args) > 1 && args[1] == "browser" {
-				return browsermcp.Run(args[2:])
-			}
 			if len(args) > 1 && args[1] == "search" {
-				return browsermcp.RunSearch(args[2:])
+				return mcprelay.RunSearch(args[2:])
 			}
 			if len(args) > 1 && args[1] == "vision" {
-				return browsermcp.RunVision(args[2:])
+				return mcprelay.RunVision(args[2:])
 			}
 			if len(args) > 1 && args[1] == "memory" {
-				return browsermcp.RunMemory(args[2:])
+				return mcprelay.RunMemory(args[2:])
 			}
 			return imagemcp.Run(args[1:])
 		case "statusline":

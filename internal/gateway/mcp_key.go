@@ -13,7 +13,7 @@ import (
 // wakaka on Discord) is held to them on every route that reaches one:
 //
 //   - magpie's own servers (web search, image recognition, image
-//     generation, Magpie Browser, the plugin tools) and the hub all answer
+//     generation, the plugin tools) and the hub all answer
 //     through serveMCP, which refuses a server the key may not use, leaves
 //     the tools it may not use out of tools/list and refuses a tools/call
 //     of one (mcpKeyServe);

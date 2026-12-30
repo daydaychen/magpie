@@ -167,19 +167,10 @@ type Key struct {
 	// readOnlyRoutes and refuses it every other, every model, MCP and
 	// write route among them. Off, the key may do what its other limits let it.
 	ReadOnly bool `json:"readOnly,omitempty"`
-	// Browser holds the key to connecting the Magpie Browser extension
-	// (GET /v1/magpie/browser/extension) and nothing else: the key the
-	// GUI writes into the extension's zip (gui's browserKey), which lands
-	// in Downloads, where anyone who reads it has it. The gateway refuses
-	// it every other route, every model and MCP server among them
-	// (readOnlyGuard). Such a key is ReadOnly too, so a magpie from before
-	// this field, which reads it as any other key, holds it to reading
-	// stats rather than handing it every model.
-	Browser bool `json:"browser,omitempty"`
 	// Admin lets the key use the management API (/v1/magpie/admin/, ljayic
 	// on X): AdminLocal from this computer only, AdminAny from the network
 	// too; "" for none. Only a key the user made themselves can have it:
-	// not a read-only, browser, issued or expiring key, nor the default
+	// not a read-only, issued or expiring key, nor the default
 	// sharing key, which magpie hands to agents.
 	Admin string `json:"admin,omitempty"`
 	// Memory lets the key's agents on another computer use Magpie Memory
@@ -328,9 +319,6 @@ type Identity struct {
 	MCP      []string
 	Quotas   bool
 	ReadOnly bool
-	// Browser: the key may connect the Magpie Browser extension and do
-	// nothing else (Key.Browser).
-	Browser bool
 	// Admin is Key.Admin, "" for a key that can't have it (adminOf).
 	Admin string
 	// Memory is Key.Memory, false for a key that can't have it (memoryOf).
@@ -513,9 +501,6 @@ type Change struct {
 	// ReadOnly is what "access-key" sets, and "add-key" gives the new key:
 	// it may read stats and use no model (Key.ReadOnly).
 	ReadOnly bool `json:"readOnly,omitempty"`
-	// Browser is what "add-key" gives the new key: it may connect the
-	// Magpie Browser extension alone (Key.Browser).
-	Browser bool `json:"browser,omitempty"`
 	// Admin is what "admin-key" sets (CleanAdmin's AdminLocal, AdminAny or "").
 	Admin string `json:"admin,omitempty"`
 	// Memory is what "memory-key" sets (Key.Memory).
@@ -577,7 +562,7 @@ func Update(action string, in Change) (string, error) {
 			}
 			secret = Prefix + token
 		}
-		keys = append(keys, Key{ID: id, Name: name, Secret: secret, ReadOnly: in.ReadOnly || in.Browser, Browser: in.Browser})
+		keys = append(keys, Key{ID: id, Name: name, Secret: secret, ReadOnly: in.ReadOnly})
 	} else {
 		i := slices.IndexFunc(keys, func(k Key) bool { return k.ID == in.Key })
 		if i < 0 {
@@ -738,19 +723,11 @@ func Update(action string, in Change) (string, error) {
 			keys[i].Redact = mode
 		case "issuer-key":
 			// may issue short-lived keys under itself (POST /v1/magpie/keys)
-			if in.Issues && keys[i].Browser {
-				return "", errors.New("This key is the Magpie Browser extension's, which can't issue keys: let another key of yours issue them")
-			}
 			if in.Issues && (keys[i].Issuer != "" || !keys[i].Expires.IsZero()) {
 				return "", errors.New("An issued key can't issue keys of its own: let a key of yours issue them")
 			}
 			keys[i].Issues = in.Issues
 		case "access-key":
-			// the extension's key is in a zip in Downloads: it connects the
-			// extension and nothing else, whatever access is asked
-			if keys[i].Browser {
-				return "", errors.New("This key is the Magpie Browser extension's: it connects the extension and nothing else. Add another key for models or stats")
-			}
 			keys[i].ReadOnly = in.ReadOnly
 			if in.ReadOnly {
 				keys[i].Admin = ""
@@ -765,8 +742,8 @@ func Update(action string, in Change) (string, error) {
 			}
 			if level != "" {
 				switch {
-				case keys[i].Browser || keys[i].ReadOnly:
-					return "", errors.New("A read-only key, or the Magpie Browser extension's, can't manage magpie: add another key for that")
+				case keys[i].ReadOnly:
+					return "", errors.New("A read-only key can't manage magpie: add another key for that")
 				case keys[i].Issuer != "" || !keys[i].Expires.IsZero():
 					return "", errors.New("An issued key can't manage magpie: let a key of yours do it")
 				}
@@ -778,8 +755,8 @@ func Update(action string, in Change) (string, error) {
 			// read and write it, never one handed to others
 			if in.Memory {
 				switch {
-				case keys[i].Browser || keys[i].ReadOnly:
-					return "", errors.New("A read-only key, or the Magpie Browser extension's, can't use Magpie Memory: add another key for that")
+				case keys[i].ReadOnly:
+					return "", errors.New("A read-only key can't use Magpie Memory: add another key for that")
 				case keys[i].Issuer != "" || !keys[i].Expires.IsZero():
 					return "", errors.New("An issued key can't use Magpie Memory from another computer: let a key of yours do it")
 				}
@@ -885,7 +862,7 @@ func CleanAdmin(v string) (string, error) {
 // adminOf is the management level a key really has: none for a key that
 // can't hold it, whatever the file says.
 func adminOf(k Key) string {
-	if k.Issuer != "" || k.ReadOnly || k.Browser || !k.Expires.IsZero() {
+	if k.Issuer != "" || k.ReadOnly || !k.Expires.IsZero() {
 		return ""
 	}
 	return k.Admin
@@ -894,5 +871,5 @@ func adminOf(k Key) string {
 // memoryOf is whether a key really may use Magpie Memory from another
 // computer: never one that can't hold it, whatever the file says.
 func memoryOf(k Key) bool {
-	return k.Memory && k.Issuer == "" && !k.ReadOnly && !k.Browser && k.Expires.IsZero()
+	return k.Memory && k.Issuer == "" && !k.ReadOnly && k.Expires.IsZero()
 }

@@ -1,4 +1,4 @@
-package browsermcp
+package mcprelay
 
 import (
 	"bytes"
@@ -16,68 +16,11 @@ import (
 	"github.com/yetone/magpie/internal/gateway"
 )
 
-// Each line goes to the gateway's browser server with this process's
-// session, and its answer comes back a line; a notification is answered
-// nothing, and a gateway that can't be reached is said so, by id.
-func TestBridgePassesLinesWithItsSession(t *testing.T) {
-	var mu sync.Mutex
-	var sessions []string
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != gateway.BrowserMCPPath || r.Header.Get("Authorization") != "Bearer "+gateway.Token {
-			http.Error(w, "wrong", 400)
-			return
-		}
-		mu.Lock()
-		sessions = append(sessions, r.Header.Get(gateway.BrowserSessionHeader))
-		mu.Unlock()
-		b, _ := io.ReadAll(r.Body)
-		var m struct {
-			ID     json.RawMessage
-			Method string
-		}
-		json.Unmarshal(b, &m)
-		if len(m.ID) == 0 {
-			w.WriteHeader(http.StatusAccepted)
-			return
-		}
-		json.NewEncoder(w).Encode(map[string]any{"jsonrpc": "2.0", "id": m.ID, "result": map[string]any{"method": m.Method}})
-	}))
-	defer srv.Close()
-	in := strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"initialize"}` + "\n" +
-		`{"jsonrpc":"2.0","method":"notifications/initialized"}` + "\n\n" +
-		`{"jsonrpc":"2.0","id":"b","method":"tools/list"}` + "\n")
-	var out bytes.Buffer
-	if err := serve(in, &out, srv.URL); err != nil {
-		t.Fatal(err)
-	}
-	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
-	if len(lines) != 2 || !strings.Contains(out.String(), `"method":"initialize"`) || !strings.Contains(out.String(), `"id":"b"`) {
-		t.Fatalf("out: %q", out.String())
-	}
-	if len(sessions) != 3 || sessions[0] == "" || sessions[0] != sessions[1] || sessions[1] != sessions[2] {
-		t.Fatalf("sessions: %q", sessions)
-	}
-
-	out.Reset()
-	srv.Close()
-	if err := serve(strings.NewReader(`{"jsonrpc":"2.0","id":7,"method":"tools/list"}`+"\n"), &out, srv.URL); err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(out.String(), `"id":7`) || !strings.Contains(out.String(), "magpie isn't running") {
-		t.Fatalf("gateway gone: %q", out.String())
-	}
-}
-
-type roundTripperFunc func(*http.Request) (*http.Response, error)
-
-func (f roundTripperFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
-
 // `magpie mcp search` passes each line to the gateway's web search server,
-// with no browser session, and a gateway that can't be reached names
-// Magpie Web Search.
+// and a gateway that can't be reached names Magpie Web Search.
 func TestSearchBridgePassesLines(t *testing.T) {
 	var mu sync.Mutex
-	var paths, sessions []string
+	var paths []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer "+gateway.Token {
 			http.Error(w, "wrong", 400)
@@ -85,7 +28,6 @@ func TestSearchBridgePassesLines(t *testing.T) {
 		}
 		mu.Lock()
 		paths = append(paths, r.URL.Path)
-		sessions = append(sessions, r.Header.Get(gateway.BrowserSessionHeader))
 		mu.Unlock()
 		b, _ := io.ReadAll(r.Body)
 		var m struct {
@@ -110,8 +52,8 @@ func TestSearchBridgePassesLines(t *testing.T) {
 	if lines := strings.Split(strings.TrimSpace(out.String()), "\n"); len(lines) != 2 || !strings.Contains(out.String(), `"method":"tools/call"`) {
 		t.Fatalf("out: %q", out.String())
 	}
-	if len(paths) != 3 || paths[0] != gateway.SearchMCPPath || paths[2] != gateway.SearchMCPPath || strings.Join(sessions, "") != "" {
-		t.Fatalf("paths %q, sessions %q", paths, sessions)
+	if len(paths) != 3 || paths[0] != gateway.SearchMCPPath || paths[2] != gateway.SearchMCPPath {
+		t.Fatalf("paths %q", paths)
 	}
 
 	out.Reset()
@@ -224,25 +166,6 @@ func TestImageFromLeavesTheRest(t *testing.T) {
 	}
 	if err := json.Unmarshal(got, &m); err != nil || m.ID != "x-1" || m.Params.Arguments.Image != filepath.Join(wd, "a.png") {
 		t.Fatalf("relative: %s", got)
-	}
-}
-
-// Behind magpie's MCP router this one process serves every agent, so a
-// call that names its caller's session in _meta goes on in that session,
-// each caller in a tab of its own; every other message, and a call with
-// no such session, goes in this process's own.
-func TestBridgeTakesTheRoutersCaller(t *testing.T) {
-	own := "stdio-abc"
-	for _, c := range []struct{ body, want string }{
-		{`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"browser_tabs","_meta":{"magpie/session":"hub-claude-1"}}}`, "hub:hub-claude-1"},
-		{`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"browser_tabs","_meta":{"magpie/session":" "}}}`, own},
-		{`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"browser_tabs"}}`, own},
-		{`{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{"_meta":{"magpie/session":"hub-claude-1"}}}`, own},
-		{`not json`, own},
-	} {
-		if got := callerSession([]byte(c.body), own); got != c.want {
-			t.Errorf("%s: %q, want %q", c.body, got, c.want)
-		}
 	}
 }
 
