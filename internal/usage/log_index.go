@@ -63,6 +63,9 @@ type logSnapshot struct {
 	hosts map[string]string
 	// full is where the full blocks end, for log-v1.bin
 	full logFull
+	// archives is the signature of the archive files this snapshot
+	// includes before the log's own blocks
+	archives string
 }
 
 var logIndex struct {
@@ -105,6 +108,7 @@ func readLogSnapshot() *logSnapshot {
 	// the clients the user counts as agents, read once for the pass the
 	// snapshot is read for (#1958)
 	readClientAgents()
+	archSig, arch := archivesSnapshot()
 	logIndex.Lock()
 	defer logIndex.Unlock()
 	path := Path()
@@ -118,7 +122,7 @@ func readLogSnapshot() *logSnapshot {
 		// every page reads an empty ledger until the next good stat.
 		return old
 	}
-	unchanged := old != nil && old.path == path && (err != nil && old.info == nil || err == nil && sameLogInfo(old.info, info))
+	unchanged := old != nil && old.path == path && old.archives == archSig && (err != nil && old.info == nil || err == nil && sameLogInfo(old.info, info))
 	if unchanged && info != nil {
 		if !old.settled && !settled && old.hash != "" && logChangeStamp(info) != "" {
 			// Still in the stamp's tick: hashing the log again proves nothing
@@ -145,7 +149,14 @@ func readLogSnapshot() *logSnapshot {
 		logIndex.version++
 	}
 
-	next := &logSnapshot{path: path, info: info, settled: settled, version: logIndex.version, keyProviders: map[string]bool{}, hosts: map[string]string{}}
+	next := &logSnapshot{path: path, info: info, settled: settled, version: logIndex.version, keyProviders: map[string]bool{}, hosts: map[string]string{}, archives: archSig}
+	if arch != nil {
+		next.blocks = append(next.blocks, arch.blocks...)
+		next.probes = append(next.probes, arch.probes...)
+		next.first, next.firstOwn = arch.first, arch.firstOwn
+		next.keyProviders = maps.Clone(arch.keyProviders)
+		next.hosts = maps.Clone(arch.hosts)
+	}
 	if err != nil {
 		logIndex.snapshot = next
 		return next
@@ -154,7 +165,7 @@ func readLogSnapshot() *logSnapshot {
 	notePath, noteBase, noteLast := logAppends.path, logAppends.base, logAppends.last
 	logAppends.Unlock()
 	trusted := old != nil && old.settled && logChangeStamp(info) != "" && notePath == path && sameLogInfo(oldInfo(old), noteBase) && sameLogInfo(info, noteLast)
-	continued := old != nil && old.path == path && old.info != nil && sameLogFile(old.info, info) && info.Size() > old.info.Size() && (trusted || old.hash != "" && logRecordHash(path, old.off) == old.hash)
+	continued := old != nil && old.path == path && old.archives == archSig && old.info != nil && sameLogFile(old.info, info) && info.Size() > old.info.Size() && (trusted || old.hash != "" && logRecordHash(path, old.off) == old.hash)
 	// The parse is the fingerprint: it hashes the lines it reads, continuing
 	// the old snapshot's hash when it continues its blocks.
 	sum := sha256.New()
@@ -167,7 +178,7 @@ func readLogSnapshot() *logSnapshot {
 		next.full = old.full
 	} else if old == nil {
 		// a start: the blocks kept, and the lines after them
-		if d := logDiskRead(path, info.Size()); d != nil && resumeLogHash(sum, d.full.digest) {
+		if d := logDiskRead(path, info.Size()); d != nil && d.full.archives == archSig && resumeLogHash(sum, d.full.digest) {
 			next.full = d.full
 			next.off, next.first, next.firstOwn = d.full.off, d.full.first, d.full.firstOwn
 			next.blocks, next.probes = d.blocks, d.probes
@@ -214,7 +225,7 @@ func readLogSnapshot() *logSnapshot {
 			n++
 		}
 		next.full = logFull{n: len(next.blocks), probes: n, off: next.off, hash: fmt.Sprintf("%x", sum.Sum(nil)), digest: marshalLogHash(sum),
-			first: next.first, firstOwn: next.firstOwn, keyProviders: maps.Clone(next.keyProviders), hosts: maps.Clone(next.hosts)}
+			first: next.first, firstOwn: next.firstOwn, keyProviders: maps.Clone(next.keyProviders), hosts: maps.Clone(next.hosts), archives: archSig}
 	}
 	rd := bufio.NewReaderSize(io.LimitReader(f, info.Size()-next.off), 64<<10)
 	// one record and the reader's own buffer for every line: a Record a

@@ -22,7 +22,7 @@ import (
 // start reads the blocks from it and parses only the lines after them, as
 // a parse continues the snapshot before it.
 
-const logDiskMagic = "magpie-log-v2\n"
+const logDiskMagic = "magpie-log-v3\n"
 
 func logDiskPath() string {
 	return filepath.Join(filepath.Dir(sessions.CachePath()), "log-v1.bin")
@@ -43,6 +43,8 @@ type logFull struct {
 	first, firstOwn time.Time
 	keyProviders    map[string]bool
 	hosts           map[string]string
+	// archives is the archive files' signature the blocks include
+	archives string
 }
 
 // logDiskEvery bounds how often the file is written again: a block fills
@@ -126,6 +128,7 @@ func logDiskOf(b []byte, m *diskMapping, path string, size int64) *logDisk {
 	}
 	d := &logDisk{full: logFull{keyProviders: map[string]bool{}, hosts: map[string]string{}}}
 	d.full.hash, d.full.digest = text(), []byte(text())
+	d.full.archives = text()
 	d.full.off, d.full.n, d.full.probes = int64(take()), int(take()), int(take())
 	for _, t := range []*time.Time{&d.full.first, &d.full.firstOwn} {
 		if s := text(); s != "" && t.UnmarshalText([]byte(s)) != nil {
@@ -212,7 +215,7 @@ func logDiskWrite(s *logSnapshot) {
 
 func logDiskSave(s *logSnapshot) error {
 	var h []byte
-	for _, t := range []string{logDiskMagic, logDiskBinary(), s.path, s.full.hash, string(s.full.digest)} {
+	for _, t := range []string{logDiskMagic, logDiskBinary(), s.path, s.full.hash, string(s.full.digest), s.full.archives} {
 		h = appendDiskString(h, t)
 	}
 	h = binary.AppendUvarint(h, uint64(s.full.off))

@@ -112,27 +112,29 @@ func writeOutsideMarks(m map[string]time.Time) error {
 // after it: the plugin's own calls are left out only from the version that
 // knows them, so one sent before could be read as made outside.
 func lastThrough(id string) time.Time {
-	f, err := os.Open(Path())
-	if err != nil {
-		return time.Time{}
-	}
-	defer f.Close()
 	mark := []byte(`"provider":` + quoted(id))
 	var last time.Time
-	sc := bufio.NewScanner(f)
-	sc.Buffer(make([]byte, 64<<10), 16<<20)
-	for sc.Scan() {
-		line := sc.Bytes()
-		if !bytes.Contains(line, mark) || bytes.Contains(line, reportedMark) {
+	for _, path := range ledgerSources() {
+		rc, err := openLedgerFile(path)
+		if err != nil {
 			continue
 		}
-		var r struct {
-			T        time.Time `json:"t"`
-			Provider string    `json:"provider"`
+		sc := bufio.NewScanner(rc)
+		sc.Buffer(make([]byte, 64<<10), 16<<20)
+		for sc.Scan() {
+			line := sc.Bytes()
+			if !bytes.Contains(line, mark) || bytes.Contains(line, reportedMark) {
+				continue
+			}
+			var r struct {
+				T        time.Time `json:"t"`
+				Provider string    `json:"provider"`
+			}
+			if json.Unmarshal(line, &r) == nil && r.Provider == id && r.T.After(last) {
+				last = r.T
+			}
 		}
-		if json.Unmarshal(line, &r) == nil && r.Provider == id && r.T.After(last) {
-			last = r.T
-		}
+		rc.Close()
 	}
 	return last
 }

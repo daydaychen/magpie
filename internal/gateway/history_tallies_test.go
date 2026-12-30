@@ -69,7 +69,7 @@ func TestDayTalliesFoldOnlyWhatWasAdded(t *testing.T) {
 	// until its end is there, and then counted once
 	b, _ := json.Marshal(route(102, "B", 200))
 	path := filepath.Join(HistoryDir(), now.Format(dayForm)+".jsonl")
-	f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0o600)
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -202,8 +202,8 @@ sequenceDiagram
 flowchart TB
   subgraph CFG["~/.config/magpie · 配置与运行状态"]
     DUR["持久配置<br/>settings.json · providers.json · logins.json<br/>plugins.json · caller-keys.json · redact.key<br/>写入：writeFileAtomic（临时文件 + fsync + rename）"]
-    HOT["热路径提示状态<br/>affinity.json · served.json<br/>quota-history.json · balance-history.json<br/>credits-daily.json · quotas.json · key-rates.json<br/>account-seats.json · claude-said-out.json<br/>写入：writeFileEphemeral（rename，无 fsync）或合并窗口"]
-    LOG["追加日志<br/>usage.jsonl · masking/YYYY-MM-DD.jsonl<br/>redact-sent.journal · routing/YYYY-MM-DD.jsonl<br/>写入：追加，无 fsync"]
+    HOT["热路径提示状态<br/>affinity.json · served.json<br/>quota-history.json + .journal · balance-history.json<br/>credits-daily.json · quotas.json · key-rates.json<br/>account-seats.json · claude-said-out.json<br/>写入：writeFileEphemeral（rename，无 fsync）或合并窗口"]
+    LOG["追加日志<br/>usage.jsonl + usage-archive/YYYY-MM.jsonl.gz<br/>masking/YYYY-MM-DD.jsonl<br/>redact-sent.journal · routing/YYYY-MM-DD.jsonl.zst + .idx<br/>写入：追加/压缩块，无 fsync"]
     SNAP["脱敏快照<br/>redact-sent<br/>首次或 journal >= 4MB 时压缩重写"]
     DATA["较大数据目录<br/>kept-calls/ · routing/ · plugins/ · icons/<br/>masking/ · agnes-browser/ · inkstone-browser/"]
     BAK["恢复与锁<br/>*.bak · auto-backups/ · *.lock"]
@@ -238,8 +238,9 @@ flowchart TB
 | `~/.config/magpie/plugins/` | 11 MB | 外部插件安装目录（`node_modules` / `dist`） |
 | `~/.config/magpie/kept-calls/` | 10 MB | 保留的请求样本 |
 | `~/.config/magpie/masking/` | 3 MB | 脱敏命中记录（按日 jsonl + checked 索引） |
-| `~/.config/magpie/routing/` | 2.7 MB | 路由轨迹（按日 jsonl / gz） |
-| `~/.config/magpie/usage.jsonl` | 2 MB | 调用账本（每请求追加一行） |
+| `~/.config/magpie/routing/` | 2.7 MB | 路由轨迹（新格式按日 `.jsonl.zst` 块压缩 + `.idx` 索引；旧 `.jsonl`/`.jsonl.gz` 仍可读） |
+| `~/.config/magpie/usage.jsonl` | 2 MB | 调用账本热区（每请求追加一行；7 天前记录轮转到 `usage-archive/`） |
+| `~/.config/magpie/usage-archive/` | 按需 | 调用账本月度 gzip 归档（`YYYY-MM.jsonl.gz`） |
 | `~/.config/magpie/redact-sent` | 804 KB | 脱敏已发送文本快照 |
 | `~/.config/magpie/redact-sent.journal` | 48 KB | 增量追加日志（达到 4 MB 压缩进快照） |
 | `~/.config/magpie/affinity.json` | 29 KB | 会话→应答账号亲和提示，60s 合并写 |
@@ -256,8 +257,8 @@ flowchart TB
 | 类别 | 代表文件 | 写入方式 | fsync | 崩溃影响 |
 |---|---|---|---|---|
 | 持久配置 | `settings.json`、`providers.json`、`logins.json`、`plugins.json`、`caller-keys.json` | `writeFileAtomic`：临时文件 + fsync + rename，保留 `.bak` | 是 | 不丢已确认配置 |
-| 提示/缓存状态 | `served.json`（30s 合并）、`affinity.json`（60s 合并）、`quota-history.json`、`balance-history.json`、`credits-daily.json`、`wallet-spend.json`、`balance-probes.json`、`quota-last.json`、`key-rates.json`、`account-seats.json`、`claude-said-out.json` | `writeFileEphemeral`：临时文件 + rename，不 fsync；部分带时间合并 | 否 | 最多丢最后一次读数/提示，仅影响一次查找或路由 |
-| 账本追加 | `usage.jsonl`、`masking/*.jsonl`、`routing/*.jsonl` | 追加写，`usage.jsonl` 保持文件句柄常开 | 否 | 可能丢最后一行，读取方按行解析容错 |
+| 提示/缓存状态 | `served.json`（30s 合并）、`affinity.json`（60s 合并）、`quota-history.json`（快照 + `.journal` 追加，4MB 压缩）、`balance-history.json`、`credits-daily.json`、`wallet-spend.json`、`balance-probes.json`、`quota-last.json`、`key-rates.json`、`account-seats.json`、`claude-said-out.json` | `writeFileEphemeral`：临时文件 + rename，不 fsync；部分带时间合并；quota-history 只追加 journal | 否 | 最多丢最后一次读数/提示，仅影响一次查找或路由 |
+| 账本追加 | `usage.jsonl`（近 7 天）、`usage-archive/YYYY-MM.jsonl.gz`（更早按月 gzip 归档）、`masking/*.jsonl`、`routing/*.jsonl.zst` + `.idx` | 追加写；`usage.jsonl` 保持文件句柄常开；routing 按 64 条一块 zstd 压缩并写索引（2s 合并）；usage 轮转归档 | 否 | 可能丢最后一行/最后 2s 路由，读取方按行解析容错 |
 | 脱敏增量 | `redact-sent.journal` | 追加带长度前缀 block，5s flush 新增条目 | 否 | 尾部半截在读取时丢弃并截断 |
 | 脱敏快照 | `redact-sent` | journal ≥ 4 MB 或首次时全量重写 | 是 | 只在压缩时发生 |
 | 恢复与锁 | `*.bak`、`auto-backups/`、`*.lock` | `lastgood` 自动备份；运行期锁 | — | 用于配置损坏恢复与多进程互斥 |

@@ -272,6 +272,7 @@ func noteSticks() {
 func flushSticks() {
 	flushSticksAt(sticksPath())
 	flushRulesAt(rulesPath())
+	flushRouteBuf()
 }
 
 // FlushSticks is flushSticks, for magpie ending on a signal before the

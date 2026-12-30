@@ -64,9 +64,9 @@ func TestHistoryDaysInTheZoneSet(t *testing.T) {
 			if len(days) != 1 || days[0].Day != c.day || days[0].Requests != 1 {
 				t.Fatalf("days %+v, want the request on %s", days, c.day)
 			}
-			// today's file is still today's: written plain, not gzipped as
-			// a day that is over
-			if _, err := os.Stat(filepath.Join(HistoryDir(), c.day+".jsonl")); err != nil {
+			// today's file is still today's: its own compressed file, not
+			// gzipped as a day that is over
+			if _, err := os.Stat(filepath.Join(HistoryDir(), c.day+".jsonl.zst")); err != nil {
 				t.Errorf("today's file: %v", err)
 			}
 			if _, routes, _ := History(c.day); len(routes) != 1 || routes[0].ID != 1 {

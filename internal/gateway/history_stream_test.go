@@ -2,6 +2,7 @@ package gateway
 
 import (
 	"compress/gzip"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -75,10 +76,10 @@ func TestDayGoesOnInANumberedFile(t *testing.T) {
 		saveRoute(Route{ID: int64(i), Time: now, Model: strings.Repeat("m", 300), Done: true})
 	}
 	day := now.Local().Format(dayForm)
-	if _, err := os.Stat(filepath.Join(HistoryDir(), day+".1.jsonl")); err != nil {
+	if _, err := os.Stat(filepath.Join(HistoryDir(), day+".1.jsonl.zst")); err != nil {
 		t.Fatalf("no numbered file: %v", err)
 	}
-	if fi, _ := os.Stat(filepath.Join(HistoryDir(), day+".jsonl")); fi.Size() > 2000+400 {
+	if fi, _ := os.Stat(filepath.Join(HistoryDir(), day+".jsonl.zst")); fi.Size() > 2000+400 {
 		t.Fatalf("first file is %d bytes", fi.Size())
 	}
 	_, routes, _ := History(day)
@@ -106,5 +107,36 @@ func TestTodayCapped(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, day+".2.jsonl")); err != nil {
 		t.Fatal("the latest file is gone")
+	}
+}
+
+// A day's routes are written as zstd blocks with an index beside them, so
+// a busy day's file is a fraction of its JSONL size, and the day, its
+// latest routes and one route by id are read back the same.
+func TestHistoryCompressedDay(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	now := historyNoon(t)
+	raw := 0
+	for i := 1; i <= 130; i++ {
+		r := Route{ID: int64(i), Time: now.Add(time.Duration(i) * time.Second), Model: strings.Repeat("m", 200), Done: true}
+		saveRoute(r)
+		b, _ := json.Marshal(r)
+		raw += len(b) + 1
+	}
+	day := now.Format(dayForm)
+	path := filepath.Join(HistoryDir(), day+".jsonl.zst")
+	fi, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fi.Size() >= int64(raw)/2 {
+		t.Fatalf("the compressed day is %d bytes for %d bytes of JSONL", fi.Size(), raw)
+	}
+	days, routes, _ := History(day)
+	if len(days) != 1 || days[0].Requests != 130 || len(routes) != 130 || routes[0].ID != 1 || routes[129].ID != 130 {
+		t.Fatalf("days %+v routes %d", days, len(routes))
+	}
+	if r, ok := HistoryRoute(77, now); !ok || r.ID != 77 {
+		t.Fatalf("route 77: %+v %v", r, ok)
 	}
 }

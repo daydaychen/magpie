@@ -890,7 +890,8 @@ func dayStamp(day string) string {
 	base := filepath.Join(gateway.HistoryDir(), day+".jsonl")
 	// the day's numbered files (day.1.jsonl, past a size) are part of it
 	numbered, _ := filepath.Glob(filepath.Join(gateway.HistoryDir(), day+".*.jsonl*"))
-	for _, p := range append([]string{base, base + ".gz"}, numbered...) {
+	zst, _ := filepath.Glob(filepath.Join(gateway.HistoryDir(), day+"*.jsonl.zst*"))
+	for _, p := range append(append([]string{base, base + ".gz", base + ".zst", base + ".zst.idx"}, numbered...), zst...) {
 		if fi, err := os.Stat(p); err == nil {
 			fmt.Fprintf(&b, "%d/%d;", fi.Size(), fi.ModTime().UnixNano())
 		} else {

@@ -62,8 +62,8 @@ func TestHistoryKeepsDaysAndDropsOld(t *testing.T) {
 	if _, err := os.Stat(old); !os.IsNotExist(err) {
 		t.Fatal("a day older than the days kept is still there")
 	}
-	if _, err := os.Stat(filepath.Join(dir, yday.Format(dayForm)+".jsonl.gz")); err != nil {
-		t.Fatal("yesterday isn't gzipped:", err)
+	if _, err := os.Stat(filepath.Join(dir, yday.Format(dayForm)+".jsonl.zst")); err != nil {
+		t.Fatal("yesterday's file is gone:", err)
 	}
 	days, rs, _ := History(now.Format(dayForm))
 	if len(days) != 2 || days[0].Requests != 2 || days[1].Requests != 1 || len(rs) != 2 || rs[0].Model != "b" || rs[1].Model != "c" {
@@ -107,7 +107,7 @@ func TestHistoryTodayTakesNoRoomFromPastDays(t *testing.T) {
 	}
 	want = append(want, now.Format(dayForm))
 	// today's file past the whole budget (sparse: no bytes written)
-	if err := os.Truncate(filepath.Join(dir, now.Format(dayForm)+".jsonl"), historyBytes+1); err != nil {
+	if err := os.Truncate(filepath.Join(dir, now.Format(dayForm)+".jsonl.zst"), historyBytes+1); err != nil {
 		t.Fatal(err)
 	}
 	pruneHistory(dir, now)
@@ -133,7 +133,15 @@ func TestHistoryKeepsALateRouteWithItsDay(t *testing.T) {
 	yday := time.Date(y, m, d, 23, 59, 0, 0, time.Local)
 	before := yday.AddDate(0, 0, -1)
 	day, dir := yday.Format(dayForm), HistoryDir()
+	os.MkdirAll(dir, 0o700)
 	late := filepath.Join(dir, day+".jsonl")
+	line := func(id int64, at time.Time) []byte {
+		b, err := json.Marshal(Route{ID: id, Time: at, Model: "m", Done: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return append(b, '\n')
+	}
 	kept := func(when string, ids ...int64) {
 		t.Helper()
 		want := []HistoryDay{{day, len(ids)}, {before.Format(dayForm), 1}}
@@ -162,9 +170,9 @@ func TestHistoryKeepsALateRouteWithItsDay(t *testing.T) {
 		}
 	}
 	saveRoute(Route{ID: 9, Time: before, Model: "z", Done: true})
-	saveRoute(Route{ID: 1, Time: yday, Model: "a", Done: true})
+	os.WriteFile(late, line(1, yday), 0o600)
 	prune()
-	saveRoute(Route{ID: 2, Time: yday.Add(10 * time.Second), Model: "b", Done: true}) // done after the prune
+	os.WriteFile(late, line(2, yday.Add(10*time.Second)), 0o600) // done after the prune
 	kept("beside the day's .gz", 1, 2)
 	left, err := os.ReadFile(late)
 	if err != nil {
@@ -177,8 +185,7 @@ func TestHistoryKeepsALateRouteWithItsDay(t *testing.T) {
 	kept("left behind", 1, 2)
 	ids := []int64{1, 2, 3, 4}
 	for _, id := range ids[2:] {
-		os.WriteFile(late, left, 0o600)
-		saveRoute(Route{ID: id, Time: yday.Add(time.Duration(id) * 10 * time.Second), Model: "c", Done: true})
+		os.WriteFile(late, append(append([]byte{}, left...), line(id, yday.Add(time.Duration(id)*10*time.Second))...), 0o600)
 		if left, err = os.ReadFile(late); err != nil {
 			t.Fatal(err)
 		}
@@ -326,10 +333,18 @@ func TestHistoryDropsADayWhole(t *testing.T) {
 	y, m, d := now.AddDate(0, 0, -2).Date()
 	late := time.Date(y, m, d, 23, 59, 0, 0, time.Local)
 	day, dir := late.Format(dayForm), HistoryDir()
+	os.MkdirAll(dir, 0o700)
 	path := filepath.Join(dir, day+".jsonl")
-	saveRoute(Route{ID: 1, Time: late, Model: "a", Done: true})
-	pruneHistory(dir, now)
-	saveRoute(Route{ID: 2, Time: late.Add(10 * time.Second), Model: "b", Done: true}) // done after the prune
+	var dayGz bytes.Buffer
+	z := gzip.NewWriter(&dayGz)
+	z.Write([]byte(`{"id":1,"model":"a","done":true}` + "\n"))
+	z.Close()
+	if err := os.WriteFile(path+".gz", dayGz.Bytes(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(`{"id":2,"model":"b","done":true}`+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.Chmod(path+".gz", 0); err != nil {
 		t.Fatal(err)
 	}

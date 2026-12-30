@@ -366,6 +366,7 @@ func Append(r Record) {
 	}
 	after, _ := statLogHandle(f)
 	noteLogAppend(path, before, after)
+	maybeRotateLedgerLocked(Clock())
 }
 
 // heldLog is the log Append keeps open between calls, under mu: every
@@ -428,23 +429,25 @@ func (r Record) IsReported() bool { return r.Source == SourceReported }
 func Load(since time.Time) []Record {
 	mu.Lock()
 	loads++
-	f, err := os.Open(Path())
 	mu.Unlock()
-	if err != nil {
-		return nil
-	}
-	defer f.Close()
 	var out []Record
-	reader := bufio.NewReaderSize(f, 64<<10)
-	for {
-		b, err := reader.ReadBytes('\n')
+	for _, path := range ledgerSources() {
+		rc, err := openLedgerFile(path)
 		if err != nil {
-			break
-		} // an unfinished line is left for the next read
-		var r Record
-		if json.Unmarshal(b, &r) == nil && !r.IsProbe() && (since.IsZero() || !r.Time.Before(since)) {
-			out = append(out, r)
+			continue
 		}
+		reader := bufio.NewReaderSize(rc, 64<<10)
+		for {
+			b, err := reader.ReadBytes('\n')
+			if err != nil {
+				break
+			} // an unfinished line is left for the next read
+			var r Record
+			if json.Unmarshal(b, &r) == nil && !r.IsProbe() && (since.IsZero() || !r.Time.Before(since)) {
+				out = append(out, r)
+			}
+		}
+		rc.Close()
 	}
 	return out
 }

@@ -47,13 +47,13 @@ var (
 	historyDayBytes  int64 = 1 << 30
 )
 
-// dayAppendPath is the file a day's next route is written to: the first of
-// its numbered files with room.
+// dayAppendPath is the file a day's next block is written to: the first of
+// its numbered compressed files with room.
 func dayAppendPath(dir, day string) string {
 	for n := 0; ; n++ {
-		p := filepath.Join(dir, day+".jsonl")
+		p := filepath.Join(dir, day+zstSuffix)
 		if n > 0 {
-			p = filepath.Join(dir, day+"."+strconv.Itoa(n)+".jsonl")
+			p = filepath.Join(dir, day+"."+strconv.Itoa(n)+zstSuffix)
 		}
 		if fi, err := os.Stat(p); err != nil || fi.Size() < historyFileBytes {
 			return p
@@ -73,10 +73,13 @@ func capToday(dir, today string) {
 	var total int64
 	for _, d := range historyFiles(dir) {
 		name := filepath.Base(d.path)
-		if d.day != today || !strings.HasSuffix(name, ".jsonl") {
+		if d.day != today || strings.HasSuffix(name, ".jsonl.gz") {
 			continue
 		}
-		n, _ := strconv.Atoi(strings.TrimSuffix(strings.TrimPrefix(strings.TrimPrefix(name, today), "."), ".jsonl"))
+		rest := strings.TrimPrefix(strings.TrimPrefix(name, today), ".")
+		rest = strings.TrimSuffix(rest, zstSuffix)
+		rest = strings.TrimSuffix(rest, ".jsonl")
+		n, _ := strconv.Atoi(rest)
 		parts = append(parts, part{n, d.path, d.size})
 		total += d.size
 	}
@@ -84,6 +87,9 @@ func capToday(dir, today string) {
 	for i := 0; i < len(parts)-1 && total > historyDayBytes; i++ {
 		if os.Remove(parts[i].path) == nil {
 			total -= parts[i].size
+			if isZstPath(parts[i].path) {
+				os.Remove(zstIndexPath(parts[i].path))
+			}
 		}
 	}
 }
@@ -124,6 +130,8 @@ var history struct {
 type counted struct {
 	size int64
 	n    int
+	// zst: the day is kept compressed in blocks, its count from its index
+	zst bool
 	// a day's .jsonl, still written to: the bytes tallied, up to the end
 	// of its last whole line, and where each of its lines starts, so a
 	// look reads only what was added since and parses only the latest
@@ -167,12 +175,7 @@ func saveRoute(r Route) {
 	if os.MkdirAll(dir, 0o755) != nil {
 		return
 	}
-	f, err := os.OpenFile(dayAppendPath(dir, historyDay(r.Time)), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
-	if err != nil {
-		return
-	}
-	f.Write(append(b, '\n'))
-	f.Close()
+	bufferRoute(dayAppendPath(dir, historyDay(r.Time)), b)
 	if now := historyClock(); now.Sub(history.pruned) > time.Hour {
 		history.pruned = now
 		pruneHistory(dir, now)
@@ -199,7 +202,7 @@ func pruneHistory(dir string, now time.Time) {
 	}
 	today := historyDay(now)
 	for _, d := range historyFiles(dir) {
-		if d.day < today && !strings.HasSuffix(d.path, ".gz") {
+		if d.day < today && !strings.HasSuffix(d.path, ".gz") && !isZstPath(d.path) {
 			gzipFile(d.path)
 		}
 	}
@@ -225,6 +228,9 @@ func pruneHistory(dir string, now time.Time) {
 		drop = d.day
 		if os.Remove(d.path) == nil {
 			total -= d.size
+			if isZstPath(d.path) {
+				os.Remove(zstIndexPath(d.path))
+			}
 		}
 	}
 }
@@ -411,7 +417,7 @@ func historyFiles(dir string) []dayFile {
 	for _, e := range es {
 		name := e.Name()
 		day, _, _ := strings.Cut(name, ".")
-		if _, err := time.Parse(dayForm, day); err != nil || !(strings.HasSuffix(name, ".jsonl") || strings.HasSuffix(name, ".jsonl.gz")) {
+		if _, err := time.Parse(dayForm, day); err != nil || !(strings.HasSuffix(name, ".jsonl") || strings.HasSuffix(name, ".jsonl.gz") || strings.HasSuffix(name, zstSuffix)) {
 			continue
 		}
 		info, err := e.Info()
@@ -435,6 +441,7 @@ type HistoryDay struct {
 func History(day string) (days []HistoryDay, routes []Route, cut bool) {
 	history.mu.Lock()
 	defer history.mu.Unlock()
+	flushRouteBuf()
 	routes = []Route{}
 	if history.counts == nil {
 		history.counts = map[string]counted{}
@@ -445,6 +452,29 @@ func History(day string) (days []HistoryDay, routes []Route, cut bool) {
 		// changed since it was counted: thirty days gzipped are not read
 		// again at every look; a .jsonl only past what was tallied
 		c, ok := history.counts[d.path]
+		if isZstPath(d.path) {
+			if !ok || !c.zst || c.size != d.size {
+				c = tallyZst(d)
+			}
+			if d.day == day {
+				readZstDayTail(d.path, historyMax+historySlack, func(line []byte) bool {
+					routes = appendRoute(routes, line)
+					return true
+				})
+			}
+			history.counts[d.path] = c
+			if d.day == day {
+				total += c.n
+			}
+			if n := c.n; n > 0 {
+				if len(days) > 0 && days[0].Day == d.day {
+					days[0].Requests += n
+				} else {
+					days = append([]HistoryDay{{d.day, n}}, days...)
+				}
+			}
+			continue
+		}
 		if !strings.HasSuffix(d.path, ".gz") {
 			c = tally(d, c)
 			if d.day == day {
@@ -608,6 +638,10 @@ func readDay(path string, f func([]byte) bool) { readDayFrom(path, 0, f) }
 // readDayFrom calls f with each line of a day's file from byte off of a
 // .jsonl, a line's start.
 func readDayFrom(path string, off int64, f func([]byte) bool) {
+	if isZstPath(path) {
+		readZstDay(path, f)
+		return
+	}
 	file, err := os.Open(path)
 	if err != nil {
 		return
@@ -705,6 +739,7 @@ func DayTallies() map[string]Tally {
 	day := historyDay(historyClock())
 	history.mu.Lock()
 	defer history.mu.Unlock()
+	flushRouteBuf()
 	var files []dayFile
 	for _, d := range historyFiles(HistoryDir()) {
 		if d.day == day {
@@ -717,7 +752,7 @@ func DayTallies() map[string]Tally {
 		have[d.path] = true
 		// a file that shrank, or a .gz of today (a late route's day over
 		// once), is counted again from the start: everything of the day
-		if off, ok := history.talliedOff[d.path]; ok && (d.size < off || strings.HasSuffix(d.path, ".gz") && d.size != off) {
+		if off, ok := history.talliedOff[d.path]; ok && !isZstPath(d.path) && (d.size < off || strings.HasSuffix(d.path, ".gz") && d.size != off) {
 			reset = true
 		}
 	}
@@ -731,6 +766,23 @@ func DayTallies() map[string]Tally {
 	}
 	for _, d := range files {
 		off := history.talliedOff[d.path]
+		if isZstPath(d.path) {
+			ifi, err := os.Stat(zstIndexPath(d.path))
+			if err != nil {
+				continue
+			}
+			isize := ifi.Size()
+			if isize < off {
+				history.talliedOff[d.path], off = 0, 0
+			}
+			if off >= isize {
+				continue
+			}
+			blocks, end := readZstIndexFrom(d.path, off)
+			readZstBlocks(d.path, blocks, func(line []byte) bool { foldTally(history.tallies, line); return true })
+			history.talliedOff[d.path] = end
+			continue
+		}
 		if strings.HasSuffix(d.path, ".gz") {
 			if off == d.size {
 				continue
@@ -859,6 +911,7 @@ func foldTally(tallies map[string]*Tally, line []byte) {
 // HistoryRoute searches the request's day and its neighbours (the browser and
 // gateway may use different time zones), without holding up history writes.
 func HistoryRoute(id int64, day time.Time) (Route, bool) {
+	flushRouteBuf()
 	needle := []byte(`"id":` + strconv.FormatInt(id, 10) + `,`)
 	for _, offset := range []int{0, -1, 1} {
 		want := day.AddDate(0, 0, offset).Format(dayForm)

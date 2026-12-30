@@ -24,6 +24,7 @@ package provider
 // quotaHistSame of the next one dropped for it.
 
 import (
+	"bufio"
 	"encoding/json"
 	"maps"
 	"math"
@@ -35,7 +36,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/yetone/magpie/internal/filememo"
 	"github.com/yetone/magpie/internal/lastgood"
 	"github.com/yetone/magpie/internal/lazyre"
 )
@@ -97,9 +97,32 @@ var (
 
 func quotaHistPath() string { return filepath.Join(filepath.Dir(Path()), "quota-history.json") }
 
+// quotaHistJournalPath is where the points added since the snapshot was
+// last written are appended, one a line: a new reading costs a small
+// append, not writing the whole history again (with a dozen accounts over
+// 45 days it grows to hundreds of KB).
+func quotaHistJournalPath() string { return quotaHistPath() + ".journal" }
+
+// quotaHistJournalBytes is how big the journal grows before the next
+// write folds it into the snapshot: a few days of readings at a few
+// thousand a day, and one rewrite of the whole history then.
+const quotaHistJournalBytes = 4 << 20
+
+// quotaHistEntry is one point a reading added or moved, as the journal
+// holds it.
+type quotaHistEntry struct {
+	T time.Time  `json:"t"` // the batch's time, for pruning
+	K string     `json:"k"` // quotaHistKey
+	W string     `json:"w"` // window name
+	P QuotaPoint `json:"p"`
+}
+
 func parseQuotaHist(b []byte) (quotaHist, error) {
 	h := quotaHist{}
-	if err := json.Unmarshal(b, &h); err != nil || h == nil {
+	if err := json.Unmarshal(b, &h); err != nil {
+		return quotaHist{}, err
+	}
+	if h == nil {
 		return quotaHist{}, nil
 	}
 	h.monthStarts()
@@ -124,15 +147,118 @@ func (h quotaHist) monthStarts() {
 	}
 }
 
-// readQuotaHist is the history file's read; tests count the reads.
+// readQuotaHist is the history's read, its snapshot and journal; tests
+// count the reads.
 var readQuotaHist = func() quotaHist {
-	if b, err := os.ReadFile(quotaHistPath()); err == nil {
-		h, _ := parseQuotaHist(b)
-		return h
-	}
-	return quotaHist{}
+	h, _ := loadQuotaHist()
+	return h
 }
 
+// loadQuotaHist reads the snapshot and replays the journal over it. A
+// snapshot that doesn't parse is no history and is kept aside; the
+// journal's entries stand on their own.
+func loadQuotaHist() (quotaHist, bool) {
+	path := quotaHistPath()
+	h := quotaHist{}
+	valid := true
+	if b, err := os.ReadFile(path); err == nil {
+		hh, perr := parseQuotaHist(b)
+		if perr != nil {
+			lastgood.KeepUnparsed(path, lastgood.Into[quotaHist])
+			valid = false
+		}
+		h = hh
+	}
+	if n, last := replayQuotaHistJournal(quotaHistJournalPath(), h); n > 0 && !last.IsZero() {
+		h.prune(last)
+	}
+	return h, valid
+}
+
+// replayQuotaHistJournal applies the journal's whole lines to h in order,
+// giving how many it applied and the latest batch time.
+func replayQuotaHistJournal(path string, h quotaHist) (int, time.Time) {
+	f, err := os.Open(path)
+	if err != nil {
+		return 0, time.Time{}
+	}
+	defer f.Close()
+	rd := bufio.NewReaderSize(f, 64<<10)
+	n := 0
+	var last time.Time
+	for {
+		line, err := rd.ReadBytes('\n')
+		if err != nil {
+			break // a cut last line waits for its end
+		}
+		var e quotaHistEntry
+		if json.Unmarshal(line, &e) != nil || e.K == "" || e.W == "" {
+			continue
+		}
+		if h[e.K] == nil {
+			h[e.K] = map[string][]QuotaPoint{}
+		}
+		h[e.K][e.W] = addPoint(h[e.K][e.W], e.P)
+		if e.T.After(last) {
+			last = e.T
+		}
+		n++
+	}
+	return n, last
+}
+
+type quotaHistStamp struct {
+	ok   bool
+	size int64
+	mod  time.Time
+}
+
+func quotaHistFileStamp(path string) quotaHistStamp {
+	fi, err := os.Stat(path)
+	if err != nil {
+		return quotaHistStamp{}
+	}
+	return quotaHistStamp{true, fi.Size(), fi.ModTime()}
+}
+
+// quotaHistCache keeps what QuotaHistories read of the snapshot and its
+// journal until either changes.
+var quotaHistCache struct {
+	sync.Mutex
+	snap, journal quotaHistStamp
+	h             quotaHist
+	valid         bool
+}
+
+func quotaHistCacheSet(h quotaHist) {
+	quotaHistCache.Lock()
+	quotaHistCache.snap, quotaHistCache.journal = quotaHistFileStamp(quotaHistPath()), quotaHistFileStamp(quotaHistJournalPath())
+	quotaHistCache.h, quotaHistCache.valid = h, true
+	quotaHistCache.Unlock()
+}
+
+func quotaHistCached() quotaHist {
+	snap, journal := quotaHistFileStamp(quotaHistPath()), quotaHistFileStamp(quotaHistJournalPath())
+	quotaHistCache.Lock()
+	if quotaHistCache.valid && quotaHistCache.snap == snap && quotaHistCache.journal == journal {
+		h := quotaHistCache.h
+		quotaHistCache.Unlock()
+		return h
+	}
+	quotaHistCache.Unlock()
+	h := readQuotaHist()
+	quotaHistCache.Lock()
+	if quotaHistCache.valid && quotaHistCache.snap == snap && quotaHistCache.journal == journal {
+		h = quotaHistCache.h
+	} else {
+		quotaHistCache.snap, quotaHistCache.journal, quotaHistCache.h, quotaHistCache.valid = snap, journal, h, true
+	}
+	quotaHistCache.Unlock()
+	return h
+}
+
+// writeQuotaHist writes the whole history as the snapshot, folding in
+// what its journal held.
 func writeQuotaHist(h quotaHist) {
 	b, err := marshalQuotaHist(h)
 	if err != nil {
@@ -141,8 +267,8 @@ func writeQuotaHist(h quotaHist) {
 	path := quotaHistPath()
 	// parseQuotaHist reads a file that doesn't parse as no history: it is
 	// kept aside before it is written over, and not written over when it
-	// can't be. What this process wrote last parsed, and is still there.
-	if wrote, _ := quotaHistWrote(path); !wrote && lastgood.KeepUnparsed(path, lastgood.Into[quotaHist]) != nil {
+	// can't be.
+	if lastgood.KeepUnparsed(path, lastgood.Into[quotaHist]) != nil {
 		return
 	}
 	quotaHistOwn = quotaHistMine{}
@@ -152,9 +278,58 @@ func writeQuotaHist(h quotaHist) {
 	if writeFileEphemeral(path, b) != nil {
 		return
 	}
+	_ = os.Truncate(quotaHistJournalPath(), 0)
 	if fi, err := os.Stat(path); err == nil {
-		quotaHistOwn = quotaHistMine{path, fi, h}
+		quotaHistOwn = quotaHistMine{path, fi, quotaHistFileStamp(quotaHistJournalPath()), h}
 	}
+	quotaHistCacheSet(h)
+}
+
+// writeQuotaHistEntries appends the points a reading changed to the
+// journal, folding the whole history into the snapshot when the journal
+// is due for compaction or the snapshot isn't there yet.
+func writeQuotaHistEntries(h quotaHist, entries []quotaHistEntry) {
+	if len(entries) == 0 {
+		return
+	}
+	path := quotaHistPath()
+	if _, err := os.Stat(path); err != nil {
+		writeQuotaHist(h) // no snapshot yet: write it whole
+		return
+	}
+	var buf []byte
+	for _, e := range entries {
+		b, err := json.Marshal(e)
+		if err != nil {
+			return
+		}
+		buf = append(append(buf, b...), '\n')
+	}
+	jpath := quotaHistJournalPath()
+	var size int64
+	if fi, err := os.Stat(jpath); err == nil {
+		size = fi.Size()
+	}
+	if size+int64(len(buf)) > quotaHistJournalBytes {
+		writeQuotaHist(h)
+		return
+	}
+	_ = os.MkdirAll(filepath.Dir(jpath), 0o700)
+	f, err := os.OpenFile(jpath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		return
+	}
+	_, err = f.Write(buf)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return
+	}
+	if fi, err := os.Stat(path); err == nil {
+		quotaHistOwn = quotaHistMine{path, fi, quotaHistFileStamp(jpath), h}
+	}
+	quotaHistCacheSet(h)
 }
 
 // quotaHistOwn is the history as this process last wrote it, under
@@ -169,13 +344,14 @@ func writeQuotaHist(h quotaHist) {
 var quotaHistOwn quotaHistMine
 
 type quotaHistMine struct {
-	path string
-	fi   os.FileInfo
-	h    quotaHist
+	path    string
+	fi      os.FileInfo
+	journal quotaHistStamp
+	h       quotaHist
 }
 
-// quotaHistWrote reports whether path is still the file this process
-// wrote last, and gives what it wrote; called under quotaHistMu.
+// quotaHistWrote reports whether path and its journal are still what this
+// process wrote last, and gives what it wrote; called under quotaHistMu.
 func quotaHistWrote(path string) (bool, quotaHist) {
 	o := quotaHistOwn
 	if o.fi == nil || o.path != path {
@@ -183,6 +359,9 @@ func quotaHistWrote(path string) (bool, quotaHist) {
 	}
 	fi, err := os.Stat(path)
 	if err != nil || !os.SameFile(fi, o.fi) || fi.Size() != o.fi.Size() || !fi.ModTime().Equal(o.fi.ModTime()) {
+		return false, nil
+	}
+	if quotaHistFileStamp(quotaHistJournalPath()) != o.journal {
 		return false, nil
 	}
 	return true, o.h
@@ -370,6 +549,7 @@ func noteQuotaHistory(qs []SubscriptionQuota, now time.Time) {
 	}
 	var h quotaHist
 	changed := false
+	var entries []quotaHistEntry
 	for i, q := range qs {
 		if q.Error != "" || q.AsOf != nil || q.Provider == "" {
 			continue // a reading kept from before isn't a new one
@@ -415,6 +595,7 @@ func noteQuotaHistory(qs []SubscriptionQuota, now time.Time) {
 			after := addPoint(before, p)
 			if len(after) != k || k > 0 && after[k-1] != last {
 				changed = true
+				entries = append(entries, quotaHistEntry{T: now, K: key, W: name, P: p})
 			}
 			h[key][name] = after
 		}
@@ -426,7 +607,7 @@ func noteQuotaHistory(qs []SubscriptionQuota, now time.Time) {
 		return
 	}
 	h.prune(now)
-	writeQuotaHist(h)
+	writeQuotaHistEntries(h, entries)
 }
 
 // mergeQuotaHist puts b's points into a: the union of both, a point within
@@ -466,8 +647,12 @@ func samePoint(x, y QuotaPoint) bool {
 func QuotaHistoryData() []byte {
 	quotaHistMu.Lock()
 	defer quotaHistMu.Unlock()
-	b, _ := os.ReadFile(quotaHistPath())
-	return b
+	h := heldQuotaHist()
+	b, err := marshalQuotaHist(h)
+	if err != nil {
+		return nil
+	}
+	return append([]byte(nil), b...)
 }
 
 // MergeQuotaHistory merges another computer's history (as QuotaHistoryData
@@ -493,10 +678,7 @@ func MergeQuotaHistory(data []byte, now time.Time) error {
 // accounts and windows in name order; provider and user, when given, pick
 // one provider's, or one account's.
 func QuotaHistories(since time.Time, provider, user string) []QuotaHistory {
-	h, err := filememo.Read("quota-history", quotaHistPath(), parseQuotaHist)
-	if err != nil {
-		return []QuotaHistory{}
-	}
+	h := quotaHistCached()
 	out := []QuotaHistory{}
 	for _, key := range slices.Sorted(maps.Keys(h)) {
 		p, u, _ := strings.Cut(key, "|")

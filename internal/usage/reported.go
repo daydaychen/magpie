@@ -51,6 +51,7 @@ func catchUpReported(path string) error {
 	}
 	if reported.rids == nil || reported.path != path || reported.info == nil || !sameLogFile(reported.info, info) || info.Size() < reported.off {
 		reported.path, reported.off, reported.rids = path, 0, map[string]bool{}
+		scanArchivedReported()
 	}
 	reported.info = info
 	if _, err := f.Seek(reported.off, io.SeekStart); err != nil {
