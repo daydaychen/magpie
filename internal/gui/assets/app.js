@@ -2237,6 +2237,7 @@ function prefetchProviders() {
   const e = providersEarly = { read: api("providers") };
   e.read.then((s) => {
     e.got = s;
+    renderArchive();
   }, () => { if (providersEarly === e) providersEarly = null; });
 }
 
@@ -3220,10 +3221,11 @@ let archiveSaving = false;
 function renderArchive() {
   const box = $("#ledArchive");
   if (!box) return;
+  const gw = (providers || providersEarly?.got)?.gateway;
   // not said Off before the gateway's state is in
-  box.hidden = !providers?.gateway;
+  box.hidden = !gw;
   if (box.hidden) return;
-  const a = providers.gateway.archive || {};
+  const a = gw.archive || {};
   let b = box.querySelector(".led-arch-sw");
   if (!b) {
     b = el("button", "led-arch-sw");
@@ -3233,11 +3235,15 @@ function renderArchive() {
     sw.append(el("i"));
     b.append(el("span", "led-arch-name"), sw);
     b.onclick = () => {
-      if (archiveSaving) return;
+      const cur = (providers || providersEarly?.got)?.gateway;
+      if (archiveSaving || !cur) return;
       archiveSaving = true;
       renderArchive();
-      api("settings/archive", { on: !providers.gateway.archive?.on })
-        .then((na) => { providers.gateway.archive = na; })
+      api("settings/archive", { on: !cur.archive?.on })
+        .then((na) => {
+          if (providers?.gateway) providers.gateway.archive = na;
+          if (providersEarly?.got?.gateway) providersEarly.got.gateway.archive = na;
+        })
         .catch(statusTErr)
         .finally(() => { archiveSaving = false; renderArchive(); });
     };
