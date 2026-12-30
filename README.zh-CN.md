@@ -9,8 +9,8 @@ Agent 仅通过 base URL 手动接入。本分支不读写任何 agent 配置文
 需要 Go 1.26+。
 
 ```sh
-make cli        # CGO_ENABLED=0，产物 ./magpie
-make build      # 本机构建
+make build      # 本机构建（macOS 推荐，启用 CoreML 硬件加速）
+make cli        # CGO_ENABLED=0，产物 ./magpie（仅用于体积测量或无 CGO 构建）
 ```
 
 ## 运行

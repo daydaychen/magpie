@@ -45,6 +45,8 @@ OVERLAY = F=$$(sh build/footprint-overlay.sh .overlay) || exit 1;
 build: assets-pack
 	$(OVERLAY) go build $$F -tags "packedassets $(LEAN)" -trimpath -ldflags="$(LDFLAGS)" -o magpie .
 
+# CGO-disabled static build (for size/memory measurement or cross-builds without CGO).
+# Note: on Apple Silicon Macs, use `make build` so CoreML hardware acceleration is enabled.
 cli: assets-pack
 	$(OVERLAY) CGO_ENABLED=0 go build $$F -tags "packedassets $(LEAN)" -trimpath -ldflags="$(LDFLAGS)" -o magpie .
 

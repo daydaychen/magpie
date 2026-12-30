@@ -9,8 +9,8 @@ Agents connect by base URL only. This fork never reads or writes agent configura
 Requires Go 1.26+.
 
 ```sh
-make cli        # CGO_ENABLED=0 binary at ./magpie
-make build      # native build (same flags)
+make build      # native build (recommended on macOS: enables CoreML acceleration)
+make cli        # CGO_ENABLED=0 binary at ./magpie (for size measurement / non-CGO builds)
 ```
 
 ## Run

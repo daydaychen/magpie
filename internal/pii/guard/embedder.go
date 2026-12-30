@@ -59,13 +59,16 @@ func (e *Embedder) Embed(text string) []float32 {
 	n := len(ids)
 	procs := take(Cores())
 	defer give(procs)
-	x := e.net.hidden(e.net.embed(ids, 0), n, procs)
+	ws := getBertScratch()
+	ws.xA = e.net.embedInto(ws.xA, ids, 0)
+	x := e.net.hiddenWith(ws.xA, n, procs, ws)
 	out := make([]float32, hidden)
 	for t := 0; t < n; t++ {
 		for i, v := range x[t*hidden : t*hidden+hidden] {
 			out[i] += v
 		}
 	}
+	putBertScratch(ws)
 	var sq float64
 	for i := range out {
 		out[i] /= float32(n)

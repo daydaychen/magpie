@@ -224,7 +224,22 @@ func sealed(x map[string]any) bool {
 // under says path is in one of the objects at roots.
 func under(path string, roots []string) bool {
 	for _, r := range roots {
-		if r == "" || path == r || strings.HasPrefix(path, r+".") {
+		if r == "" || path == r || len(path) > len(r) && path[len(r)] == '.' && strings.HasPrefix(path, r) {
+			return true
+		}
+	}
+	return false
+}
+
+// mayReach says path is in one of roots, or is an ancestor of one of them.
+func mayReach(path string, roots []string) bool {
+	if path == "" {
+		return len(roots) > 0
+	}
+	for _, r := range roots {
+		if r == "" || path == r ||
+			len(path) > len(r) && path[len(r)] == '.' && strings.HasPrefix(path, r) ||
+			len(r) > len(path) && r[len(path)] == '.' && strings.HasPrefix(r, path) {
 			return true
 		}
 	}
@@ -236,7 +251,24 @@ func under(path string, roots []string) bool {
 // what fn returns in its place. Everything else is kept byte for byte, and
 // b comes back as it is if nothing changed; if it isn't JSON, ok is false.
 func walk(b []byte, fn func(path, key, s string) string) (out []byte, ok bool) {
-	w := walker{in: b, fn: fn}
+	return walkWith(b, walker{in: b, fn: fn})
+}
+
+// walkNoPath is walk without building dot-joined path strings.
+func walkNoPath(b []byte, fn func(key, s string) string) (out []byte, ok bool) {
+	return walkWith(b, walker{
+		in:     b,
+		noPath: true,
+		fn:     func(_, key, s string) string { return fn(key, s) },
+	})
+}
+
+// walkOnly is walk pruned to subtrees under or leading to roots.
+func walkOnly(b []byte, roots []string, fn func(path, key, s string) string) (out []byte, ok bool) {
+	return walkWith(b, walker{in: b, only: roots, fn: fn})
+}
+
+func walkWith(b []byte, w walker) (out []byte, ok bool) {
 	i, good := w.value(w.ws(0), "", "")
 	if !good || w.ws(i) != len(b) {
 		return b, false
@@ -255,11 +287,13 @@ func walk(b []byte, fn func(path, key, s string) string) (out []byte, ok bool) {
 }
 
 type walker struct {
-	in   []byte
-	out  bytes.Buffer
-	last int
-	fn   func(path, key, s string) string
-	bare func(path, key, raw string) // a number, true, false or null, when set
+	in     []byte
+	out    bytes.Buffer
+	last   int
+	noPath bool
+	only   []string
+	fn     func(path, key, s string) string
+	bare   func(path, key, raw string) // a number, true, false or null, when set
 }
 
 func (w *walker) ws(i int) int {
@@ -290,9 +324,85 @@ func (w *walker) str(i int) (end int, escaped, ok bool) {
 	return 0, false, false
 }
 
+func (w *walker) skip(i int) (int, bool) {
+	if i >= len(w.in) {
+		return i, false
+	}
+	switch w.in[i] {
+	case '{':
+		i = w.ws(i + 1)
+		if i < len(w.in) && w.in[i] == '}' {
+			return i + 1, true
+		}
+		for {
+			if i >= len(w.in) || w.in[i] != '"' {
+				return i, false
+			}
+			end, _, ok := w.str(i)
+			if !ok {
+				return i, false
+			}
+			i = w.ws(end)
+			if i >= len(w.in) || w.in[i] != ':' {
+				return i, false
+			}
+			if i, ok = w.skip(w.ws(i + 1)); !ok {
+				return i, false
+			}
+			i = w.ws(i)
+			if i < len(w.in) && w.in[i] == ',' {
+				i = w.ws(i + 1)
+				continue
+			}
+			if i < len(w.in) && w.in[i] == '}' {
+				return i + 1, true
+			}
+			return i, false
+		}
+	case '[':
+		i = w.ws(i + 1)
+		if i < len(w.in) && w.in[i] == ']' {
+			return i + 1, true
+		}
+		for {
+			var ok bool
+			if i, ok = w.skip(i); !ok {
+				return i, false
+			}
+			i = w.ws(i)
+			if i < len(w.in) && w.in[i] == ',' {
+				i = w.ws(i + 1)
+				continue
+			}
+			if i < len(w.in) && w.in[i] == ']' {
+				return i + 1, true
+			}
+			return i, false
+		}
+	case '"':
+		end, _, ok := w.str(i)
+		if !ok {
+			return i, false
+		}
+		return end, true
+	default:
+		j := i
+		for j < len(w.in) && !strings.ContainsRune(",]} \t\r\n", rune(w.in[j])) {
+			j++
+		}
+		if j == i {
+			return i, false
+		}
+		return j, true
+	}
+}
+
 func (w *walker) value(i int, path, key string) (int, bool) {
 	if i >= len(w.in) {
 		return i, false
+	}
+	if len(w.only) > 0 && !mayReach(path, w.only) {
+		return w.skip(i)
 	}
 	switch c := w.in[i]; c {
 	case '{':
@@ -318,7 +428,11 @@ func (w *walker) value(i int, path, key string) (int, bool) {
 			if i >= len(w.in) || w.in[i] != ':' {
 				return i, false
 			}
-			if i, ok = w.value(w.ws(i+1), join(path, k), k); !ok {
+			nextPath := ""
+			if !w.noPath {
+				nextPath = join(path, k)
+			}
+			if i, ok = w.value(w.ws(i+1), nextPath, k); !ok {
 				return i, false
 			}
 			i = w.ws(i)
@@ -339,7 +453,11 @@ func (w *walker) value(i int, path, key string) (int, bool) {
 		for n := 0; ; n++ {
 			var ok bool
 			// an array's strings are under the key the array is
-			if i, ok = w.value(i, join(path, strconv.Itoa(n)), key); !ok {
+			nextPath := ""
+			if !w.noPath {
+				nextPath = join(path, strconv.Itoa(n))
+			}
+			if i, ok = w.value(i, nextPath, key); !ok {
 				return i, false
 			}
 			i = w.ws(i)
@@ -473,25 +591,34 @@ func MaskJSON(body []byte, o Options) ([]byte, int) {
 	// the definitions after the rest, so a value the model found in what
 	// is said is masked in them too, as known
 	out, ok := walk(body, func(path, key, s string) string {
-		if strings.HasPrefix(s, "data:") || signed != nil && under(path, signed) {
+		if strings.HasPrefix(s, "data:") {
 			return s
 		}
-		if o.Secrets && under(path, args) && namedSecret(key, s) {
+		inSigned := signed != nil && under(path, signed)
+		if inSigned {
+			return s
+		}
+		inArgs := under(path, args)
+		if o.Secrets && inArgs && namedSecret(key, s) {
 			p := put("SECRET", s)
 			total++
 			return p
 		}
-		if !masked(path, key, s) || under(path, defs) {
+		inDefs := under(path, defs)
+		if inDefs {
+			return s
+		}
+		if !inArgs && (kept[key] || isID(key)) {
 			return s
 		}
 		so := o
-		so.args = under(path, args) || key == "arguments"
+		so.args = inArgs || key == "arguments"
 		t, n := mask(s, so, put, asJSON(key, ""))
 		total += n
 		return t
 	})
 	if ok && len(defs) > 0 {
-		out, ok = walk(out, func(path, key, s string) string {
+		out, ok = walkOnly(out, defs, func(path, key, s string) string {
 			if !masked(path, key, s) || !under(path, defs) {
 				return s
 			}
@@ -511,7 +638,7 @@ func MaskJSON(body []byte, o Options) ([]byte, int) {
 	if len(seen) > 0 {
 		remask = replacerOf(seen)
 	}
-	out, _ = walk(out, func(path, key, s string) string {
+	out, _ = walkOnly(out, signed, func(path, key, s string) string {
 		if keepIn(path, key, s, args, defs) || !under(path, signed) {
 			return s
 		}
@@ -570,7 +697,7 @@ func asJSON(key, eventType string) bool {
 // the agent put together were JSON no longer.
 func typeOf(data []byte) string {
 	typ := ""
-	walk(data, func(path, _, s string) string {
+	walkOnly(data, []string{"type"}, func(path, _, s string) string {
 		if path == "type" {
 			typ = s
 		}
@@ -591,7 +718,7 @@ func restoreJSON(body []byte, put map[string]int, unresolved *int) []byte {
 		return body
 	}
 	typ := typeOf(body)
-	out, ok := walk(body, func(path, key, s string) string {
+	out, ok := walkNoPath(body, func(key, s string) string {
 		return restore(s, asJSON(key, typ), put, unresolved)
 	})
 	if !ok {

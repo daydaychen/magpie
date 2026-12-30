@@ -187,9 +187,10 @@ func loadNet(path string) (*net, error) {
 	return nt, nil
 }
 
-// quant is DynamicQuantizeLinear: x as uint8 over its range (0 always in
-// it), with its scale and zero point, as ONNX Runtime computes them.
-func quant(x []float32) (q []uint8, scale float32, zp int32) {
+// quantInt8 is DynamicQuantizeLinear + int8 shift & row sum in one pass:
+// x as uint8 over its range (0 always in it), shifted to int8 (q-128) in s
+// with each row's uint8 sum in xsum, as ONNX Runtime computes them.
+func quantInt8(x []float32, rows, k int, s []int8, xsum []int32) (scale float32, zp int32) {
 	lo, hi := rangeOf(x)
 	scale = float32(1)
 	if hi != lo {
@@ -197,12 +198,54 @@ func quant(x []float32) (q []uint8, scale float32, zp int32) {
 	}
 	z := min(float32(255), max(float32(0), 0-lo/scale))
 	zp = int32(math.RoundToEven(float64(z)))
-	q = make([]uint8, len(x))
-	for i, v := range x {
-		r := int32(math.RoundToEven(float64(v/scale))) + zp
-		q[i] = uint8(min(255, max(0, r)))
+	for r := 0; r < rows; r++ {
+		var sum int32
+		base := r * k
+		xrow := x[base : base+k]
+		srow := s[base : base+k]
+		for i, v := range xrow {
+			qv := min(255, max(0, int32(math.RoundToEven(float64(v/scale)))+zp))
+			sum += qv
+			srow[i] = int8(qv - 128)
+		}
+		xsum[r] = sum
 	}
-	return q, scale, zp
+	return scale, zp
+}
+
+type bertScratch struct {
+	xA, xB []float32
+	qkv    []float32
+	ctx    []float32
+	up     []float32
+	attQ   []float32
+	attV   []float32
+	attKT  []float32
+	attP   []float32
+	s      []int8
+	xsum   []int32
+}
+
+var bertScratchPool = sync.Pool{
+	New: func() any { return &bertScratch{} },
+}
+
+func growSlice[T any](s []T, n int) []T {
+	if cap(s) < n {
+		return make([]T, n)
+	}
+	return s[:n]
+}
+
+func getBertScratch() *bertScratch {
+	return bertScratchPool.Get().(*bertScratch)
+}
+
+func putBertScratch(ws *bertScratch) {
+	if ws == nil || cap(ws.up) > maxPos*inter || cap(ws.s) > maxPos*inter || cap(ws.attKT) > maxPos*hidden {
+		return
+	}
+	bertScratchPool.Put(ws)
 }
 
 // matmul is x [rows, m.k] quantized, times m: float32(Σ (x-xz)(w-wz)) *
@@ -211,18 +254,19 @@ func quant(x []float32) (q []uint8, scale float32, zp int32) {
 // kernels take int8 on both sides, so x's uint8 q goes as q-128, and
 // Σ q·w = Σ (q-128)·w + 128·Σ w.
 func (m *qmat) matmul(x []float32, rows, t int) []float32 {
-	q, xs, xz := quant(x)
-	s := make([]int8, len(q))
-	xsum := make([]int32, rows)
-	for r := 0; r < rows; r++ {
-		var sum int32
-		for i, v := range q[r*m.k : r*m.k+m.k] {
-			sum += int32(v)
-			s[r*m.k+i] = int8(int32(v) - 128)
-		}
-		xsum[r] = sum
-	}
+	ws := getBertScratch()
+	defer putBertScratch(ws)
 	out := make([]float32, rows*m.n)
+	m.matmulInto(x, rows, t, out, ws)
+	return out
+}
+
+func (m *qmat) matmulInto(x []float32, rows, t int, out []float32, ws *bertScratch) {
+	ws.s = growSlice(ws.s, len(x))
+	ws.xsum = growSlice(ws.xsum, rows)
+	xs, xz := quantInt8(x, rows, m.k, ws.s, ws.xsum)
+	s := ws.s
+	xsum := ws.xsum
 	groups := (m.n + 3) / 4
 	parallel(t, groups, func(g0, g1 int) {
 		var acc [4]int32
@@ -247,27 +291,30 @@ func (m *qmat) matmul(x []float32, rows, t int) []float32 {
 			}
 		}
 	})
-	return out
 }
 
 // parallel calls f over [0, n) in t parts at once; a panic in one is
 // panicked again here once all have ended.
 func parallel(t, n int, f func(a, b int)) {
+	parallelIdx(t, n, func(_ int, a, b int) { f(a, b) })
+}
+
+func parallelIdx(t, n int, f func(worker, a, b int)) {
 	t = min(t, n)
 	if t <= 1 {
-		f(0, n)
+		f(0, 0, n)
 		return
 	}
 	var wg sync.WaitGroup
 	var c carried
 	step := (n + t - 1) / t
-	for a := 0; a < n; a += step {
+	for w, a := 0, 0; a < n; w, a = w+1, a+step {
 		wg.Add(1)
-		go func(a, b int) {
+		go func(worker, a, b int) {
 			defer wg.Done()
 			defer c.catch()
-			f(a, b)
-		}(a, min(n, a+step))
+			f(worker, a, b)
+		}(w, a, min(n, a+step))
 	}
 	wg.Wait()
 	c.rethrow()
@@ -299,14 +346,35 @@ func layerNorm(x []float32, rows int, w, b []float32) {
 // maxPos tokens with its <s> and </s>: [len(ids), labels], read over procs
 // goroutines.
 func (nt *net) logits(ids []int, procs int) []float32 {
-	return nt.encode(nt.embed(ids, 0), len(ids), procs)
+	ws := getBertScratch()
+	defer putBertScratch(ws)
+	n := len(ids)
+	ws.xA = nt.embedInto(ws.xA, ids, 0)
+	x := nt.hiddenWith(ws.xA, n, procs, ws)
+	out := make([]float32, n*nt.labels)
+	nt.cls.matmulInto(x, n, procs, out, ws)
+	for t := 0; t < n; t++ {
+		row := out[t*nt.labels : t*nt.labels+nt.labels]
+		for i := range row {
+			row[i] = nt.clsBias[i] + row[i]
+		}
+	}
+	return out
 }
 
 // embed is the layer-normed embeddings of ids, [len(ids), hidden], in a
 // slice of at least rows rows (the rest zero).
 func (nt *net) embed(ids []int, rows int) []float32 {
+	return nt.embedInto(nil, ids, rows)
+}
+
+func (nt *net) embedInto(dst []float32, ids []int, rows int) []float32 {
 	n := len(ids)
-	x := make([]float32, max(n, rows)*hidden)
+	need := max(n, rows) * hidden
+	x := growSlice(dst, need)
+	if need > n*hidden {
+		clear(x[n*hidden:])
+	}
 	for t, id := range ids {
 		row := x[t*hidden : t*hidden+hidden]
 		w := nt.word[id*hidden : id*hidden+hidden]
@@ -322,8 +390,13 @@ func (nt *net) embed(ids []int, rows int) []float32 {
 // encode is the classifier's scores for embeddings x of n tokens, over
 // procs goroutines.
 func (nt *net) encode(x []float32, n, procs int) []float32 {
-	x = nt.hidden(x, n, procs)
-	out := nt.cls.matmul(x, n, procs)
+	ws := getBertScratch()
+	defer putBertScratch(ws)
+	ws.xA = growSlice(ws.xA, n*hidden)
+	copy(ws.xA, x[:n*hidden])
+	h := nt.hiddenWith(ws.xA, n, procs, ws)
+	out := make([]float32, n*nt.labels)
+	nt.cls.matmulInto(h, n, procs, out, ws)
 	for t := 0; t < n; t++ {
 		row := out[t*nt.labels : t*nt.labels+nt.labels]
 		for i := range row {
@@ -336,27 +409,42 @@ func (nt *net) encode(x []float32, n, procs int) []float32 {
 // hidden is the encoder's last hidden state for embeddings x of n tokens,
 // [n, hidden], over procs goroutines.
 func (nt *net) hidden(x []float32, n, procs int) []float32 {
+	ws := getBertScratch()
+	defer putBertScratch(ws)
+	ws.xA = growSlice(ws.xA, n*hidden)
+	copy(ws.xA, x[:n*hidden])
+	h := nt.hiddenWith(ws.xA, n, procs, ws)
+	return slices.Clone(h)
+}
+
+func (nt *net) hiddenWith(x []float32, n, procs int, ws *bertScratch) []float32 {
+	spare := growSlice(ws.xB, n*hidden)
+	ws.xB = spare
+	qkv := growSlice(ws.qkv, n*3*hidden)
+	ws.qkv = qkv
+	up := growSlice(ws.up, n*inter)
+	ws.up = up
 	for i := range nt.layers {
 		l := &nt.layers[i]
-		qkv := l.qkv.matmul(x, n, procs)
+		l.qkv.matmulInto(x, n, procs, qkv, ws)
 		for t := 0; t < n; t++ {
 			row := qkv[t*3*hidden : t*3*hidden+3*hidden]
 			for i, b := range l.qkvBias {
 				row[i] += b
 			}
 		}
-		ctx := attention(qkv, n, procs)
-		a := l.attnOut.matmul(ctx, n, procs)
-		skipNorm(a, x, n, l.attnBias, l.ln1w, l.ln1b)
-		x = a
-		h := l.up.matmul(x, n, procs)
+		ctx := attentionInto(qkv, n, procs, ws)
+		l.attnOut.matmulInto(ctx, n, procs, spare, ws)
+		skipNorm(spare, x, n, l.attnBias, l.ln1w, l.ln1b)
+		x, spare = spare, x
+		l.up.matmulInto(x, n, procs, up, ws)
 		for t := 0; t < n; t++ {
-			row := h[t*inter : t*inter+inter]
+			row := up[t*inter : t*inter+inter]
 			geluRow(row, l.upBias, l.smooth)
 		}
-		o := l.down.matmul(h, n, procs)
-		skipNorm(o, x, n, l.downBias, l.ln2w, l.ln2b)
-		x = o
+		l.down.matmulInto(up, n, procs, spare, ws)
+		skipNorm(spare, x, n, l.downBias, l.ln2w, l.ln2b)
+		x, spare = spare, x
 	}
 	return x
 }
@@ -377,16 +465,27 @@ func skipNorm(out, skip []float32, rows int, bias, w, b []float32) {
 // side, each head's 32 columns together), every token seeing every other.
 // It runs over procs goroutines.
 func attention(qkv []float32, n, procs int) []float32 {
+	ws := getBertScratch()
+	defer putBertScratch(ws)
+	return slices.Clone(attentionInto(qkv, n, procs, ws))
+}
+
+func attentionInto(qkv []float32, n, procs int, ws *bertScratch) []float32 {
 	const d = hidden / heads
 	scale := float32(1 / math.Sqrt(d))
-	ctx := make([]float32, n*hidden)
+	ctx := growSlice(ws.ctx, n*hidden)
+	ws.ctx = ctx
 	// Each head's q and v laid out [n][d], and its k transposed, [d][np]
 	// with np = n rounded up to 16 (the rest zero), so the kernels read
 	// contiguous rows.
 	np := (n + 15) &^ 15
-	q := make([]float32, heads*n*d)
-	kt := make([]float32, heads*d*np)
-	v := make([]float32, heads*n*d)
+	q := growSlice(ws.attQ, heads*n*d)
+	ws.attQ = q
+	kt := growSlice(ws.attKT, heads*d*np)
+	ws.attKT = kt
+	clear(kt)
+	v := growSlice(ws.attV, heads*n*d)
+	ws.attV = v
 	for t := 0; t < n; t++ {
 		row := qkv[t*3*hidden : t*3*hidden+3*hidden]
 		for h := 0; h < heads; h++ {
@@ -398,8 +497,11 @@ func attention(qkv []float32, n, procs int) []float32 {
 			}
 		}
 	}
-	parallel(procs, heads*n, func(a, b int) {
-		p := make([]float32, np)
+	wcount := max(1, min(procs, heads*n))
+	attP := growSlice(ws.attP, wcount*np)
+	ws.attP = attP
+	parallelIdx(procs, heads*n, func(worker, a, b int) {
+		p := attP[worker*np : (worker+1)*np]
 		var qs, c [d]float32
 		for j := a; j < b; j++ {
 			h, t := j/n, j%n
