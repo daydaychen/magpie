@@ -243,7 +243,7 @@ func readLogSnapshot() *logSnapshot {
 		next.off += int64(len(b))
 		sum.Write(b)
 		r = Record{}
-		if json.Unmarshal(b, &r) != nil {
+		if json.Unmarshal(b, &r) != nil || r.IsReported() {
 			continue
 		}
 		next.sawHost(r)

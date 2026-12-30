@@ -114,34 +114,6 @@ magpie.plugin("usage", (ctx) => {
     <p class="usage-note" id="ledNote"></p>
   </div>
   <div class="usage-pane led-req" id="ledReqPane" hidden></div>
-  <div class="usage-pane ctx-pane" id="contextPane" hidden></div>
-  <div class="usage-pane sess-pane" id="sessionsPane" hidden>
-    <div class="sess-tools">
-      <button class="sess-pick" id="sessAgent" type="button" hidden></button>
-      <button class="sess-pick" id="sessModel" type="button" hidden></button>
-      <button class="sess-pick" id="sessFolder" type="button" hidden></button>
-    </div>
-    <p class="usage-note" id="sessScope" data-t>The agents' own sessions, through magpie or not, and calls through magpie that carry a session ID.</p>
-    <section class="stats" id="sessStats"></section>
-    <section class="chart sess-chart" id="sessChart" hidden></section>
-    <div class="sess-grid" id="sessGrid" hidden>
-      <section class="sess-card" id="sessProjects"></section>
-      <section class="sess-card" id="sessModels"></section>
-      <section class="sess-card" id="sessHours"></section>
-      <section class="sess-card" id="sessTop"></section>
-      <section class="sess-card" id="sessShape"></section>
-      <section class="sess-card" id="sessSkills"></section>
-      <section class="sess-card wide" id="sessTools"></section>
-    </div>
-    <div class="row-head" id="sessListHead" hidden>
-      <span class="label" data-t>Latest sessions</span>
-      <span class="grow"></span>
-      <button class="text sess-all" id="sessAll" type="button" data-feature="sessions" data-t>All sessions</button>
-      <input class="sess-filter" id="sessQ" type="search" spellcheck="false" autocomplete="off" placeholder="Search sessions" data-tp>
-    </div>
-    <div class="list sess-list" id="sessList"></div>
-    <p class="usage-note" id="sessNote"></p>
-  </div>
 `,
     mount() { mountUsageFolds(); },
     open() { return loadUsage(true).catch((e) => status(e.message, "err")); },

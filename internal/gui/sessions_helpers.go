@@ -11,15 +11,12 @@ import (
 	"testing"
 
 	"github.com/yetone/magpie/internal/sessions"
-	"github.com/yetone/magpie/internal/usage"
 )
 
 // letGoStats lets go of what the pages' reads kept: a range being read
 // puts it off; it says whether they went.
 func letGoStats() bool {
 	sessions.ForgetKeptRanges()
-	// what every range's gateway sessions are read out of, built for them
-	usage.ForgetGatewaySessions()
 	return true
 }
 

@@ -55,8 +55,8 @@ func TestProbeRowsListedNotCounted(t *testing.T) {
 	if len(test.Error) > 504 || !strings.HasSuffix(test.Error, "…") || !strings.HasPrefix(test.Error, "页") {
 		t.Fatalf("error not clipped at a character: %d bytes", len(test.Error))
 	}
-	if page.Sum.Calls != 1 || page.Sum.Errors != 0 || page.Through.Calls != 1 || page.Direct.Calls != 0 || page.Reported.Calls != 0 {
-		t.Fatalf("sum %+v through %+v direct %+v", page.Sum, page.Through, page.Direct)
+	if page.Sum.Calls != 1 || page.Sum.Errors != 0 {
+		t.Fatalf("sum %+v", page.Sum)
 	}
 	for dim, shares := range page.By {
 		for _, s := range shares {
@@ -73,13 +73,6 @@ func TestProbeRowsListedNotCounted(t *testing.T) {
 	}
 	if !LastSeen("magpie").IsZero() {
 		t.Fatal("a probe is a request from agent magpie")
-	}
-	n := 0
-	for _, calls := range OwnDays(now.Add(-time.Hour)) {
-		n += len(calls)
-	}
-	if n != 1 {
-		t.Fatalf("%d shared calls", n)
 	}
 	if len(spy.rows) != 1 || spy.rows[0].IsProbe() {
 		t.Fatalf("observer saw %+v", spy.rows)

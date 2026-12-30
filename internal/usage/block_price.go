@@ -17,8 +17,8 @@ const swapKnown = 64
 // and endpoint (rowText's ProviderKeyID and Endpoint), which a key's and
 // an API's own price rates are read by.
 const (
-	rowEndpoint    = 12
-	rowProviderKey = 18
+	rowEndpoint    = 10
+	rowProviderKey = 16
 )
 
 // pricedAs is what a gateway call is priced as, the same for every call of
@@ -175,8 +175,8 @@ func newBlockPricerWithWindows(renames provider.Renames, wires map[string]string
 // rowTierSent and rowTierServed are the Texts of a row's service tiers,
 // sent and served (rowText)
 const (
-	rowTierSent   = 31
-	rowTierServed = 32
+	rowTierSent   = 29
+	rowTierServed = 30
 )
 
 // billedAt is the service tier a gateway call is billed at, as its row
@@ -371,13 +371,13 @@ func (b *blockPricer) priceBlock(packed *rowChunk) (*rowChunk, *[]packedRow) {
 		// such a row's time is read here
 		var tier billedAt
 		if t := &c.Shapes[p.Shape]; t[rowTierSent]|t[rowTierServed] != 0 {
-			tier = billedOf(c.Strings[t[rowTierSent]], c.Strings[t[rowTierServed]], c.Strings[t[5]], c.Strings[t[7]], p.Time())
+			tier = billedOf(c.Strings[t[rowTierSent]], c.Strings[t[rowTierServed]], c.Strings[t[3]], c.Strings[t[5]], p.Time())
 		}
 		sk := [4]uint32{p.Shape, to.to, to.own, tier.era}
 		got, ok := shapes[sk]
 		if !ok {
 			t := c.Shapes[p.Shape]
-			k := [11]uint32{t[1], t[5], t[7], t[8], to.to, to.own, t[rowTierSent], t[rowTierServed], tier.era, t[rowProviderKey], t[rowEndpoint]}
+			k := [11]uint32{t[1], t[3], t[5], t[6], to.to, to.own, t[rowTierSent], t[rowTierServed], tier.era, t[rowProviderKey], t[rowEndpoint]}
 			named, ok := names[k]
 			if !ok {
 				a := b.as(c.Strings[k[5]], c.Strings[k[1]], c.Strings[k[2]], c.Strings[k[3]], c.Strings[k[9]], c.Strings[k[10]], tier)

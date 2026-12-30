@@ -47,15 +47,7 @@ type Record struct {
 	// CallerIssuerID is the key CallerKeyID was issued under (an issued,
 	// short-lived key: access.IssueKey), whose limits count this call too.
 	CallerIssuerID string `json:"callerIssuerId,omitempty"`
-	// SessionProvider is the provider ID recorded by the agent. SessionAccount
-	// identifies the session's creator, not the account used for an API request.
-	// Neither field establishes an upstream route from today's configuration.
-	SessionProvider string `json:"session_provider,omitempty"`
-	SessionAccount  string `json:"session_account,omitempty"`
-	// SessionOfficialLogin marks a matched account's explicit official login
-	// metadata, not this call's endpoint or billing authentication.
-	SessionOfficialLogin bool   `json:"session_official_login,omitempty"`
-	Model                string `json:"model"` // the provider's model id
+	Model          string `json:"model"` // the provider's model id
 	// Requested is the model id the agent asked for (a magpie alias, a
 	// routing group, provider/model…), and Served the model the vendor's
 	// reply says answered, when it named one: a ledger to set beside the
@@ -422,7 +414,7 @@ func (r Record) IsRejected() bool { return r.Rejected || r.Provider == "" && r.S
 // page's gateway sessions, what a session was routed to, Codex's sealed
 // answers or remembered model) reads it, since it may be a backfill of
 // calls long past and none of them were magpie's to route.
-func (r Record) IsReported() bool { return r.Source == SourceReported }
+func (r Record) IsReported() bool { return r.Source == "reported" }
 
 // Load streams complete records from the log. Historical request bodies are
 // not retained by a global cache after the caller finishes with this snapshot.
@@ -443,7 +435,7 @@ func Load(since time.Time) []Record {
 				break
 			} // an unfinished line is left for the next read
 			var r Record
-			if json.Unmarshal(b, &r) == nil && !r.IsProbe() && (since.IsZero() || !r.Time.Before(since)) {
+			if json.Unmarshal(b, &r) == nil && !r.IsProbe() && !r.IsReported() && (since.IsZero() || !r.Time.Before(since)) {
 				out = append(out, r)
 			}
 		}

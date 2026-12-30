@@ -16,7 +16,6 @@ package usage
 
 import (
 	"bufio"
-	"bytes"
 	"compress/gzip"
 	"encoding/json"
 	"errors"
@@ -283,46 +282,6 @@ func maybeRotateLedgerLocked(now time.Time) {
 	rotateLedgerLocked(now)
 }
 
-// archivedRecordLine reports whether line is a reported call's line and
-// its rid, as catchUpReported reads it.
-func archivedReportedRID(line []byte) (string, bool) {
-	if !bytes.Contains(line, reportedMark) {
-		return "", false
-	}
-	var r struct {
-		RID    string `json:"rid"`
-		Source string `json:"source"`
-	}
-	if json.Unmarshal(line, &r) != nil || r.Source != SourceReported || r.RID == "" {
-		return "", false
-	}
-	return r.RID, true
-}
-
-// scanArchivedReported adds the reported calls the archive files hold to
-// reported.rids.
-func scanArchivedReported() {
-	for _, p := range archiveFiles() {
-		rc, err := openLedgerFile(p)
-		if err != nil {
-			continue
-		}
-		rd := bufio.NewReaderSize(rc, 64<<10)
-		for {
-			line, rerr := rd.ReadBytes('\n')
-			if len(line) > 0 {
-				if rid, ok := archivedReportedRID(line); ok {
-					reported.rids[rid] = true
-				}
-			}
-			if rerr != nil {
-				break
-			}
-		}
-		rc.Close()
-	}
-}
-
 // archiveBlocks is an archive file's parsed blocks, kept for its size and
 // time: archives are never rewritten, so what was parsed stands.
 type archiveParsed struct {
@@ -436,7 +395,7 @@ func parseArchive(path, stamp string) *archiveParsed {
 		}
 		off += int64(len(b))
 		var r Record
-		if json.Unmarshal(b, &r) == nil {
+		if json.Unmarshal(b, &r) == nil && !r.IsReported() {
 			snap.sawHost(r)
 			if r.IsProbe() {
 				if !quietProbe(r) {

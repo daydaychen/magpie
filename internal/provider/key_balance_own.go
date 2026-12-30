@@ -242,13 +242,6 @@ type ExpiringLeft struct {
 // of this package alone) counts nothing.
 var KeySpent func(keyID string, start time.Time) float64
 
-// KeySpentShared is what package usage counts from the other computers'
-// calls synced here (usage-others) on the key keyID from start on, in USD
-// (#8491). ok is false when a day that could hold calls since start cannot
-// be read: a typed balance is then unknown, not the amount typed less part
-// of the spend. nil (a test of this package alone) counts no synced calls.
-var KeySpentShared func(keyID string, start time.Time) (float64, bool)
-
 // ownNow is the clock a balance typed is counted by: when it was typed,
 // and which refill is the last.
 var ownNow = time.Now
@@ -287,30 +280,16 @@ func (p Provider) OwnBalanceEstimate(keyID string) (BalanceEstimate, bool) {
 		next := r.Next(now)
 		e.Next = &next
 	}
-	sharedUnknown := false
 	spent := func(start time.Time) float64 {
 		if !start.Before(now) {
 			return 0
 		}
-		v := 0.0
 		if KeySpent != nil {
-			v = KeySpent(keyID, start)
+			return KeySpent(keyID, start)
 		}
-		if KeySpentShared != nil {
-			more, ok := KeySpentShared(keyID, start)
-			if !ok {
-				sharedUnknown = true
-			}
-			v += more
-		}
-		return v
+		return 0
 	}
 	e.Spent = spent(e.From)
-	if sharedUnknown {
-		e.SpentUnknown = true
-		e.Left = nil
-		return e, true
-	}
 	// the spend in the balance's currency; false while it can't be told
 	inCur := func(usd float64) (float64, bool) { return usd, true }
 	if cur == "cny" {

@@ -306,7 +306,7 @@ function renderPeriod(loading) {
 // option, so every choice keeps the one handler it has.
 {
   const b = $("#usageRangeMenu");
-  const strips = ["#period", "#sessRange", "#ctxRange"].map((q) => $(q));
+  const strips = ["#period"].map((q) => $(q));
   const shown = () => {
     const box = strips.find((x) => !x.hidden);
     const seg = box && (box.matches(".segs") ? box : box.querySelector(".segs"));
@@ -2330,7 +2330,7 @@ async function bindQuotaCard(from, to) {
 
 let ledger = null; // the page shown: { rows, offset, total, agents, …totals }
 let ledgerWant = ""; // the ledParams it was read with
-let ledOffset = 0, ledPurpose = "", ledAgent = "", ledProvider = "", ledAccount = "", ledCallerKey = "", ledFailed = false, ledRetried = false, ledQuery = "", ledModel = "", ledRoute = 0, ledComputer = "", ledDay = "", ledVia = "";
+let ledOffset = 0, ledPurpose = "", ledAgent = "", ledProvider = "", ledAccount = "", ledCallerKey = "", ledFailed = false, ledRetried = false, ledQuery = "", ledModel = "", ledRoute = 0, ledComputer = "", ledDay = "";
 
 const LED_PAGE = 100;
 // Remember the chart metric; start each app load split by model.
@@ -2361,18 +2361,17 @@ const LED_UNLEND = {
   day: () => { ledDay = ""; },
   purpose: () => { ledPurpose = ""; },
   computer: () => { ledComputer = ""; },
-  via: () => { ledVia = ""; },
 };
 // the reader picked this filter themselves: it stays
 const ledOwn = (k) => ledLent.delete(k);
 
 let ledRouteInfo = null, ledBeforeRoute = null;
 window.openUsageRoute = (route) => {
-  if (!ledBeforeRoute) ledBeforeRoute = { period, ledOffset, ledPurpose, ledAgent, ledProvider, ledAccount, ledCallerKey, ledFailed, ledRetried, ledQuery, ledModel, ledComputer, ledDay, ledVia, lent: [...ledLent] };
+  if (!ledBeforeRoute) ledBeforeRoute = { period, ledOffset, ledPurpose, ledAgent, ledProvider, ledAccount, ledCallerKey, ledFailed, ledRetried, ledQuery, ledModel, ledComputer, ledDay, lent: [...ledLent] };
   ledRoute = route.id;
   ledRouteInfo = route;
   ledReq = null;
-  ledOffset = 0; ledPurpose = ""; ledAgent = ""; ledProvider = ""; ledAccount = ""; ledCallerKey = ""; ledFailed = false; ledRetried = false; ledQuery = ""; ledModel = ""; ledComputer = ""; ledVia = "";
+  ledOffset = 0; ledPurpose = ""; ledAgent = ""; ledProvider = ""; ledAccount = ""; ledCallerKey = ""; ledFailed = false; ledRetried = false; ledQuery = ""; ledModel = ""; ledComputer = "";
   ledDay = "";
   ledLent.clear();
   $("#ledQ").value = "";
@@ -2408,7 +2407,7 @@ window.openUsageMCP = (p) => {
 function ledRouteOff() {
   ledRoute = 0; ledRouteInfo = null;
   if (ledBeforeRoute) {
-    ({ period, ledOffset, ledPurpose = "", ledAgent, ledProvider, ledAccount = "", ledCallerKey, ledFailed, ledRetried = false, ledQuery, ledModel, ledComputer = "", ledDay = "", ledVia = "" } = ledBeforeRoute);
+    ({ period, ledOffset, ledPurpose = "", ledAgent, ledProvider, ledAccount = "", ledCallerKey, ledFailed, ledRetried = false, ledQuery, ledModel, ledComputer = "", ledDay = "" } = ledBeforeRoute);
     ledLent.clear();
     for (const k of ledBeforeRoute.lent || []) ledLent.add(k);
   }
@@ -2446,7 +2445,6 @@ function ledParams(extra) {
   if (ledAccount) q.set("account", ledAccount);
   if (ledComputer) q.set("computer", ledComputer);
   if (ledCallerKey) q.set("callerKey", ledCallerKey);
-  if (ledVia) q.set("via", ledVia);
   if (ledRoute) q.set("route", ledRoute);
   if (ledFailed) q.set("failed", "1");
   if (ledRetried) q.set("retried", "1");
@@ -2603,7 +2601,7 @@ function ledServed(r) {
 const ledProtoOf = (path) => /\/messages\b/.test(path) ? "Anthropic" : /\/responses\b/.test(path) ? "Responses"
   : /\/chat\/completions\b/.test(path) ? "Chat" : /[gG]enerateContent|\/generate\b/.test(path) ? "Gemini" : "";
 function ledProtos(r) {
-  if (!r.ep || r.source === "log") return null;
+  if (!r.ep) return null;
   const [a, b] = String(r.ep).split(" → ");
   const from = ledProtoOf(a), to = b ? ledProtoOf(b) : from;
   if (!to) return null;
@@ -2723,12 +2721,8 @@ function ledTierText(r) {
 
 // ledShown: the account or key a request went out on, by the name it has
 // now (shownOf, app.js): a row keeps the vendor's user, or the key's id
-// and its name then; agy's own call by the sign-in magpie switched it to
-const ledShown = (r) => r.signed_in ? shownOf(r.signed_in.id, r.session_account)
-  : shownOf(r.provider, r.providerAccount, !r.providerAccount && r.providerKeyId, r.providerKeyName);
-// ledLocal: a session file's account, by the name the user gave it in
-// magpie when it is one of magpie's
-const ledLocal = (r) => r.signed_in ? ledShown(r).text : agentShown(r.agent, r.session_account);
+// and its name then
+const ledShown = (r) => shownOf(r.provider, r.providerAccount, !r.providerAccount && r.providerKeyId, r.providerKeyName);
 // ledHost: where it went, its account by that name: chatgpt.com as Work
 function ledHost(r) {
   const a = r.providerAccount, h = r.host || "", i = h.toLowerCase().lastIndexOf(" as ");
@@ -2761,18 +2755,10 @@ function ledDetail(r) {
   else if (r.client_ip) add("Source IP", ledSource(r.client_ip), "led-ip");
   else if (!r.source && !r.computer && !r.via && r.agent !== "magpie") add("Source IP", t("Not recorded"), "muted led-ip");
   add("Requested", r.req_name || r.req, "", r.req_name ? r.req : "");
-  {
-    const local = r.source === "log";
-    // agy's own call on the sign-in magpie switched it to: the account
-    // and provider are magpie's record, not the file's
-    const where = r.signed_in ? t(r.signed_in.name)
-      : local ? (ledLocal(r) || r.session_provider || t("Local session"))
-      : [r.providerName && t(r.providerName), ledHost(r)].filter(Boolean).join(" · ");
-    add("Provider", where);
-  }
+  add("Provider", [r.providerName && t(r.providerName), ledHost(r)].filter(Boolean).join(" · "));
   // the subscription account that answered, or the key it was sent with,
   // by its name now
-  if (r.source !== "log" || r.signed_in) {
+  {
     const s = ledShown(r);
     if (s.text) dl.append(el("dt", "", t("Account")), shownEl("dd", "", s));
   }
@@ -2797,13 +2783,13 @@ function ledDetail(r) {
   if (ledFailed_(r)) {
     add("Status", r.status ? String(r.status) : "—", "bad");
     add("Error type", r.err_type, "bad");
-    add(r.source === "log" ? "Error" : "Upstream said", r.err, "said");
+    add("Upstream said", r.err, "said");
   } else {
     // how it went, here as well as in the row's last column, which a narrow
     // window leaves out of sight (#799)
-    add("Status", r.canceled ? `${r.status} · ${t("canceled")}` : r.status ? String(r.status) : r.source === "log" ? t("Succeeded") : "");
+    add("Status", r.canceled ? `${r.status} · ${t("canceled")}` : r.status ? String(r.status) : "");
   }
-  if (Number.isFinite(r.ms) && r.ms > 0) add("Duration", (r.source === "log" ? "≈" : "") + ledTook(r.ms));
+  if (Number.isFinite(r.ms) && r.ms > 0) add("Duration", ledTook(r.ms));
   // the way it was routed, the one link to Routing a request has
   // (with the Routing page switched off there is nowhere to see it)
   if (r.route_id && !featuresOff.has("routing")) {
@@ -2813,7 +2799,6 @@ function ledDetail(r) {
     dd.append(go);
     dl.append(el("dt", "", t("Routing")), dd);
   }
-  if (r.computerName) add("Computer", r.computerName);
   // the client's own name, for one the user counts as an agent (#1958)
   add("Client", r.client);
   add("Cache hit rate", ledHitText(ledCacheHit(r)), "", ledCacheHit(r) === null ? "" : ledHitTip(r));
@@ -2895,14 +2880,10 @@ function ledDetail(r) {
     add("Vendor's first token", ledTook(Math.max(0, r.ttft_ms - r.sent_ms)));
   }
   if (r.reasoning) add("Reasoning tokens", ledNum(r.reasoning));
-  if (r.session_provider) add("Recorded provider ID", r.session_provider);
-  if (r.session_account && !r.signed_in) add("Session account", ledLocal(r));
-  if (r.source === "log" && r.session_account && r.session_official_login) add("Login method", t("Official login"));
   if (r.pricing_model) add("API price reference", r.pricing_model);
   // with the archive on, a request it has no copy of says so: from before
   // it was on, or not through the gateway
   if (!r.archive && !r.computer && (providers?.gateway?.archive?.on ?? state.settings?.requestArchive)) add("Request archive", t("Not archived"), "muted");
-  if (r.source === "log") add("Data source", t(r.signed_in ? "Read from the agent's session file. The account is the one magpie had signed agy in to when the call was made; the call went straight to Google, not through magpie." : "Read from the agent's session file. The account is shown only when local metadata identifies it; no service provider is inferred."), "muted");
   const detail = el("div", "led-detail");
   const box = el("div", "led-box");
   box.append(dl.childElementCount ? dl : el("span", "faint", t("Nothing more was kept of this request")));
@@ -2947,15 +2928,15 @@ function ledLoadContent(r) {
     const t0 = new Date(r.t).getTime();
     // a call of a session file is at its own time; a request the gateway logged began
     // a little before the file wrote it, and the call is in the span it took
-    const [a, b] = r.source === "log" ? [t0 - 1, t0 + 1] : [t0 - 5e3, t0 + (r.ms || 0) + 30e3];
+    const [a, b] = [t0 - 5e3, t0 + (r.ms || 0) + 30e3];
     // the window can hold the next calls of a quick tool loop too: the one that
     // ended nearest the request's own end is its call
-    const at = r.source === "log" ? t0 : t0 + (r.ms || 0);
+    const at = t0 + (r.ms || 0);
     const session = r.native_session || r.session || "";
     const q = new URLSearchParams({ agent: r.agent, session, from: new Date(a).toISOString(), to: new Date(b).toISOString(), at: new Date(at).toISOString() });
     // a request the gateway logged with no session (agy sends none) is
     // found by its counts, as Usage pairs it with the agent's own step
-    if (!session && r.source !== "log") for (const k of ["in", "out", "cache_read", "cache_write"]) if (r[k]) q.set(k, r[k]);
+    if (!session) for (const k of ["in", "out", "cache_read", "cache_write"]) if (r[k]) q.set(k, r[k]);
     const pending = api("usage/requests/content?" + q).catch(() => ({ found: false, why: "read" })).then((c) => {
       if (!c.found && ledContent.get(key) === pending) ledContent.delete(key);
       return c;
@@ -4098,7 +4079,7 @@ const ledDecode = (r) => {
 // more (usage.CodexWindowMs, CodexBodyTokens); else ledFloor_ tells the
 // least it wrote at over the whole turn
 const LED_CODEX_WINDOW_MS = 1000, LED_CODEX_BODY = 100;
-const ledCodexTurn = (r) => r.source === "log" && r.agent === "codex" && r.ttft_ms > 0;
+const ledCodexTurn = () => false;
 // how fast a reply wrote, in tokens a second: 0 when it can't tell
 const ledRowSpeed = (r) => { const d = ledDecode(r); return d ? d.n / (d.w / 1000) : 0; };
 // the least a reply read from a session file wrote at, in tokens a second:
@@ -4133,18 +4114,9 @@ const LED_FLOOR_AGENTS = new Set(["claude", "claude-desktop", "codex"]);
 const ledWhole_ = (r) => r.out >= 1000 && r.ms >= 1000 && r.out * 1000 <= 10000 * r.ms;
 const ledFloor_ = (r) => {
   if (ledFailed_(r) || r.canceled || ledRowSpeed(r)) return null;
-  if (r.source !== "log") {
-    const n = r.out - (r.reasoning || 0), w = r.ms - r.ttft_ms;
-    if (r.ttft_ms > 0 && r.reasoning > 0 && !(r.first_text_ms > 0) && n >= LED_CODEX_BODY && w >= LED_CODEX_WINDOW_MS && n * 1000 <= 10000 * w && !(r.flow_ms > 0 && r.flow_ms * 4 < w)) return { n, w, answer: true, gateway: true };
-    return ledWhole_(r) ? { n: r.out, w: r.ms, gateway: true } : null;
-  }
-  if (!LED_FLOOR_AGENTS.has(r.agent)) return null;
-  if (ledCodexTurn(r)) {
-    const n = r.out - (r.reasoning || 0), w = r.ms - r.ttft_ms;
-    if (r.reasoning > 0 && n >= LED_CODEX_BODY && w >= LED_CODEX_WINDOW_MS && n * 1000 <= 10000 * w) return { n, w, answer: true };
-    return ledWhole_(r) ? { n: r.out, w: r.ms, turn: true } : null;
-  }
-  return ledWhole_(r) ? { n: r.out, w: r.ms } : null;
+  const n = r.out - (r.reasoning || 0), w = r.ms - r.ttft_ms;
+  if (r.ttft_ms > 0 && r.reasoning > 0 && !(r.first_text_ms > 0) && n >= LED_CODEX_BODY && w >= LED_CODEX_WINDOW_MS && n * 1000 <= 10000 * w && !(r.flow_ms > 0 && r.flow_ms * 4 < w)) return { n, w, answer: true, gateway: true };
+  return ledWhole_(r) ? { n: r.out, w: r.ms, gateway: true } : null;
 };
 // why a row tells no speed of its own, in words for its tooltip, so a dash
 // is never left unexplained: ledDecode's reasons, in its order
@@ -4153,7 +4125,7 @@ const ledNoSpeed_ = (r) => {
   if (r.canceled) return t("A canceled request tells no speed");
   if (!(r.ms > 0)) return t("No duration was recorded to time a speed from");
   if (!(r.out > 0)) return t("No output tokens to time a speed from");
-  if (!(r.ttft_ms > 0)) return r.source === "log" ? t("The session file has no first token to time a speed from") : t("Not streamed: no first token to time a speed from");
+  if (!(r.ttft_ms > 0)) return t("Not streamed: no first token to time a speed from");
   // a reply that reasoned with no sign of when and no text counts none:
   // why is said of its answer, all after its first token
   const s = ledSpan_(r) || { n: r.out - (r.reasoning || 0), start: r.ttft_ms, from: r.ttft_ms, think: r.reasoning || 0 }, n = s.n;
@@ -4375,59 +4347,8 @@ function renderLedger() {
   // lists only its requests, and the total is the way back. Its own numbers
   // are counted with the pick cleared (usage.RequestPage), so all three stay
   // switchable whichever is on.
-  const via = $("#ledVia");
-  const thru = l.through || { calls: 0 }, dir = l.direct || { calls: 0 }, rep = l.reported || { calls: 0 };
-  if (thru.calls + dir.calls + rep.calls > 0) {
-    // the total is the two sources added up, not the page's own totals: those
-    // are the rows the filter keeps, so with one source picked the total cell
-    // would read that one's figures under the whole period's count
-    const all = {};
-    for (const k of ["calls", "errors", "input", "output", "cache_read", "cache_write", "cache_unknown", "cache_unknown_calls", "cost", "timed", "ttft_ms", "decode_ms", "decode_out"]) {
-      all[k] = (thru[k] || 0) + (dir[k] || 0) + (rep[k] || 0);
-    }
-    const tile = (b, label, calls, tot, pick) => {
-      const on = ledVia === pick;
-      b.className = "blk" + (on ? " on" : "");
-      b.type = "button";
-      b.setAttribute("aria-pressed", on ? "true" : "false");
-      b.title = pick ? t("Show only these requests") : t("Show every request again");
-      const v = el("span", "v", fmtN(calls));
-      if (exactN(calls)) v.title = exactN(calls);
-      // the unit, so a bare number isn't read as the tokens below it
-      v.append(el("em", "", t(calls === 1 ? "request" : "requests")));
-      b.replaceChildren(el("span", "k", t(label)), v,
-        el("span", "sub", t("{n} tokens", { n: fmtN(allTokens(tot)) })));
-      b.onclick = () => {
-        const next = ledVia === pick ? "" : pick;
-        if (next === ledVia) return;
-        ledVia = next;
-        ledOwn("via");
-        ledOffset = 0;
-        loadLedger().catch((e) => status(e.message, "err"));
-      };
-      return b;
-    };
-    // the calls apps reported themselves (#1874) are a fourth cell, once
-    // there are some, or while they are the ones picked
-    const n = rep.calls > 0 || ledVia === "reported" ? 4 : 3;
-    // the cells are the same elements from one redraw to the next, so
-    // one being pressed or focused is never swapped out from under a reader
-    let cells = [...via.children];
-    if (cells.length !== n) {
-      cells = cells.slice(0, n);
-      while (cells.length < n) cells.push(el("button"));
-      via.replaceChildren(...cells);
-    }
-    via.style.setProperty("--vias", String(n));
-    tile(cells[0], "all requests", thru.calls + dir.calls + rep.calls, all, "");
-    tile(cells[1], "through magpie", thru.calls, thru, "through");
-    tile(cells[2], "not through magpie", dir.calls, dir, "direct");
-    if (n === 4) tile(cells[3], "reported by apps", rep.calls, rep, "reported");
-    via.hidden = false;
-  } else {
-    via.replaceChildren();
-    via.hidden = true;
-  }
+  $("#ledVia").replaceChildren();
+  $("#ledVia").hidden = true;
   const routeFilter = $("#ledRoute");
   routeFilter.hidden = !ledRoute;
   $("#ledRouteLabel").textContent = ledRouteInfo ? t("Request: {what}", { what: new Date(ledRouteInfo.time).toLocaleString(intlLang()) + " · " + ledRouteInfo.model }) : "";
@@ -4444,7 +4365,7 @@ function renderLedger() {
   const pager = $("#ledPager");
   if (!l.total) {
     wrap.classList.add("none");
-    const filtered = ledPurpose || ledDay || ledRoute || ledAgent || ledProvider || ledAccount || ledComputer || ledCallerKey || ledModel || ledVia || ledFailed || ledRetried || ledQuery.trim();
+    const filtered = ledPurpose || ledDay || ledRoute || ledAgent || ledProvider || ledAccount || ledComputer || ledCallerKey || ledModel || ledFailed || ledRetried || ledQuery.trim();
     const none = noCallsIn(period);
     wrap.replaceChildren(el("div", "led-none", filtered ? t("No requests match these filters.") : t(none, { n: periodHours(period) })));
     if (!filtered) readsNote(wrap.firstChild);
@@ -4504,35 +4425,18 @@ function renderLedger() {
     }
     td(who, "", [r.kind, r.session && t("session {id}", { id: r.session })].filter(Boolean).join(" · "));
     td(r.req_name || r.req || "—", "model" + (r.req ? "" : " faint"), r.req || (probe ? "" : t("Not kept for requests before this version")));
-    const local = r.source === "log";
-    // A session file names the provider it was set up to call, which is
-    // where a call that went straight to a vendor went: nothing stood
-    // between the agent and it. It is the file's own record and not a route
-    // magpie saw, so the id the file carries is shown as it is — never
-    // resolved to a provider's name, which would promote an unknown request
-    // to an official provider — and the row keeps saying it is a local
-    // session. A row whose file names none says only that.
-    const where = local ? (ledLocal(r) || r.session_provider || t("Local session"))
-      : mcp ? [r.providerName && t(r.providerName), r.host].filter(Boolean).join(" · ") || "—"
+    const where = mcp ? [r.providerName && t(r.providerName), r.host].filter(Boolean).join(" · ") || "—"
       : search ? [r.providerName && t(r.providerName), r.host, r.providerKeyName].filter(Boolean).join(" · ") || "—"
       : t(r.providerName) + (r.host ? " · " + ledHost(r) : "");
-    // the provider's logo before its name, as on the Routing page (Jiabubu
-    // on Discord); a session file's record names none for sure, but
-    // agy's own call on the sign-in magpie switched it to is that
-    // provider's (signed_in)
-    const face = r.signed_in || (!local && providers.find((p) => p.id === r.provider));
+    // the provider's logo before its name, as on the Routing page
+    const face = providers.find((p) => p.id === r.provider);
     const line = el("div", "where-line");
     line.append(...(face ? [icon(face.icon || "generic")] : []), el("div", "where-name", where));
-    const wc = td(line, "where", r.signed_in ? t(r.signed_in.name) + " · " + where : where);
+    const wc = td(line, "where", where);
     const badges = el("div", "source-badges");
-    if (local && r.session_account && r.session_official_login) {
-      const badge = el("span", "src official", t("OFFICIAL"));
-      badge.title = t("Official login confirmed for this account by local login metadata. This does not establish the route or authentication used for this request.");
-      badges.append(badge);
-    }
     let access = "";
-    if (!local && r.access === "subscription") access = "Subscription";
-    else if (!local && r.access === "api") access = "API";
+    if (r.access === "subscription") access = "Subscription";
+    else if (r.access === "api") access = "API";
     if (access) {
       const badge = el("span", "src access access-" + r.access, t(access));
       badge.title = t(access);
@@ -4540,22 +4444,6 @@ function renderLedger() {
     }
     const proto = ledProtoBadge(r);
     if (proto) badges.append(proto);
-    // the badge says where the row came from, beside a name that is not
-    // that: a row whose name already says it has nothing to add
-    if (local && (r.session_account || r.session_provider)) {
-      const k = el("span", "src local", t("Local session"));
-      k.title = r.signed_in ? t("Read from the agent's session file. The account is the one magpie had signed agy in to when the call was made; the call went straight to Google, not through magpie.")
-        : r.session_provider
-        ? t("Read from the agent's session file, which names the provider it was set up to call. The name shown is that record, not a route magpie saw.")
-        : t("Read from the agent's session file. The account is shown only when local metadata identifies it; no service provider is inferred.");
-      badges.append(k);
-    }
-    // a call an app reported itself (#1874): it went straight to its vendor
-    if (r.source === "reported") {
-      const k = el("span", "src reported", t("Reported"));
-      k.title = t("Reported by the app that made it, through POST /v1/magpie/usage/requests: the call went straight to its vendor, not through magpie.");
-      badges.append(k);
-    }
     if (probe) {
       const k = el("span", "src probe", window.kindName ? window.kindName(r.kind) : r.kind);
       k.title = probeWhy();
@@ -4588,7 +4476,7 @@ function renderLedger() {
     if (badges.childElementCount) wc.append(badges);
     // the model sent is what the gateway sent the vendor: a session file has none
     // The log names a model, but does not capture the outbound HTTP request.
-    td(r.wire || ledNamed(r, r.model) || "—", "model " + (r.model ? "model-value" : "faint"), r.source === "log" && r.model ? t("Model recorded in the local session log; the outbound HTTP request was not captured.") : r.wire ? r.model + " → " + r.wire : r.model);
+    td(r.wire || ledNamed(r, r.model) || "—", "model " + (r.model ? "model-value" : "faint"), r.wire ? r.model + " → " + r.wire : r.model);
     td(ledServed(r), "model");
     td(r.effort || "—", r.effort ? "" : "faint");
     // Claude Code's in is what its prompt cache didn't hold, often 2 or 4
@@ -4632,7 +4520,7 @@ function renderLedger() {
     }
     // a session file has the times of its lines: a call took about from the line that
     // asked for it to its last; some have none, and are dashes, not 0 ms
-    const timed = r.source === "log";
+    const timed = false;
     const untimed = !Number.isFinite(r.ms) || r.ms <= 0;
     // the wait for its first token, in a column of its own to compare down
     // the list: the duration holds it and the writing after it (#2522).
@@ -4662,7 +4550,7 @@ function renderLedger() {
     const st = el("span", "st");
     // a status when the gateway logged the call; a session file has none,
     // and says only whether it went well
-    let word = r.status ? String(r.status) : r.source === "log" || mcp || search ? (bad ? r.err_type || t("Failed") : t("Succeeded")) : "—";
+    let word = r.status ? String(r.status) : mcp || search ? (bad ? r.err_type || t("Failed") : t("Succeeded")) : "—";
     if (r.status && bad && r.err_type) word += " · " + r.err_type;
     if (r.canceled) word += " · " + t("canceled");
     if (r.handed_on) word += " · " + t("handed on");
@@ -4922,28 +4810,8 @@ let sessTopOpen = ""; // the top session opened to its details
 let sessListOpen = ""; // with the Sessions page switched off, the listed session opened here to its details (#2311)
 const sessFull = new Map(); // a top session's key → the session read whole, or "…" while it is read
 
-// What the Overview counts, said where its figures begin, with a way to
-// the calls it leaves out: the three tabs count differently by design, and
-// a reader comparing them took it for a bug (Langanpaibian on X)
 function renderUsageScope() {
-  const [pre, post] = t("Calls through magpie, and those reported by apps. Agents' own calls are under {link}. Local rejections are excluded from totals.").split("{link}");
-  const go = el("button", "link", t("Requests") + " › " + t("not through magpie"));
-  go.type = "button";
-  go.onclick = openNotThrough;
-  $("#usageScope").replaceChildren(pre, go, post || "");
-}
-// the Requests not through magpie over the same period, the filter lent
-// so it goes once the Requests are left, as a click in their chart's does
-function openNotThrough() {
-  if (ledRoute) ledRouteOff();
-  ledReq = null;
-  ledOffset = 0;
-  ledVia = "direct";
-  ledLent.add("via");
-  usageTab = "requests";
-  ledger = null;
-  $("#usageCost").replaceChildren();
-  loadUsage().catch((e) => status(e.message, "err"));
+  $("#usageScope").textContent = t("Calls through magpie in this period; local rejections are excluded from totals.");
 }
 
 function renderUsageTab() {
@@ -4965,16 +4833,10 @@ function renderUsageTab() {
     seg.append(b);
   }
   slide(seg, "usageTab");
-  const on = usageTab === "sessions";
-  // the Context tab has its own range, in its pane
-  $("#period").hidden = on || usageTab === "context";
-  $("#sessRange").hidden = !on;
-  $("#ctxRange").hidden = usageTab !== "context";
+  $("#period").hidden = false;
   $("#usagePane").hidden = usageTab !== "usage";
   $("#ledgerPane").hidden = usageTab !== "requests";
-  $("#sessionsPane").hidden = !on;
   ledReqShown();
-  $("#contextPane").hidden = usageTab !== "context";
 }
 
 const sessDays = () => SESS_RANGES.find(([id]) => id === sessRange)[2];
@@ -6449,10 +6311,8 @@ if (mode === "window" && params.get("view") === "usage") {
   ledAgent = params.get("agent") || "";
   ledPurpose = params.get("purpose") || "";
   ledComputer = params.get("computer") || "";
-  const v = params.get("via") || "";
-  ledVia = v === "through" || v === "direct" || v === "reported" ? v : "";
   // a way in, not the reader's pick: they go once the Requests are left
-  for (const [k, x] of [["provider", ledProvider], ["agent", ledAgent], ["purpose", ledPurpose], ["computer", ledComputer], ["via", ledVia]]) if (x) ledLent.add(k);
+  for (const [k, x] of [["provider", ledProvider], ["agent", ledAgent], ["purpose", ledPurpose], ["computer", ledComputer]]) if (x) ledLent.add(k);
   const u = new URL(location.href);
   for (const k of ["tab", "provider", "agent", "computer", "card", "purpose", "via", "period"]) u.searchParams.delete(k);
   history.replaceState(null, "", u);

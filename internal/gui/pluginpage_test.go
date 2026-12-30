@@ -207,7 +207,7 @@ func TestPluginPageUsageSummaryMergesModelsBeforeTop20(t *testing.T) {
 	add := func(provider, model string, input, output int) {
 		cost := 0.125
 		usage.Append(usage.Record{Time: at, Agent: "opencode", Provider: provider, Model: model,
-			Input: input, Output: output, Source: usage.SourceReported, OwnCost: &cost, Status: 200})
+			Input: input, Output: output, OwnCost: &cost, Status: 200})
 	}
 	// Each of these rows is smaller than every other model, but together
 	// they have more calls than either model with the same token total.

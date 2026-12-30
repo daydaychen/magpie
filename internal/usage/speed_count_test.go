@@ -3,8 +3,6 @@ package usage
 import (
 	"testing"
 	"time"
-
-	"github.com/yetone/magpie/internal/sessions"
 )
 
 // A group's speed says how many replies it is of, and a group none of whose
@@ -207,7 +205,7 @@ func TestCodexTurnMeasuredOnlyOverASecondAndAHundredTokens(t *testing.T) {
 		t.Fatalf("group: %+v", g)
 	}
 	at := time.Date(2026, 10, 11, 9, 0, 0, 0, time.UTC)
-	_, sum, _, _ := ledgerWith(time.Time{}, Filter{}, nil, []sessions.Call{{Time: at, Agent: "codex", Model: "gpt-6.1-sol", Tokens: sessions.Tokens{Output: 380}, Millis: 7000, TTFT: 6800}})
+	_, sum, _, _ := ledgerRecords(time.Time{}, time.Time{}, Filter{}, []Record{{Time: at, Agent: "codex", Provider: "openai", Model: "gpt-6.1-sol", Output: 380, Millis: 7000, TTFT: 6800, Status: 200}})
 	if sum.DecodeN != 0 || sum.DecodeMs != 0 || sum.Timed != 1 || sum.TTFT != 6800 {
 		t.Fatalf("sum: %+v", sum)
 	}

@@ -9,7 +9,6 @@ import (
 
 	"github.com/yetone/magpie/internal/catalog"
 	"github.com/yetone/magpie/internal/provider"
-	"github.com/yetone/magpie/internal/sessions"
 	stats "github.com/yetone/magpie/internal/usage"
 )
 
@@ -102,63 +101,6 @@ func TestUsageProviderKeys(t *testing.T) {
 }
 
 // magpie usage shows, beside the gateway's calls, those the agents made on
-// their own, read from their session files, as the window's Usage page
-// does (Kumo31 on Discord: Codex used outside magpie wasn't in it).
-func TestUsageShowsCallsNotThroughMagpie(t *testing.T) {
-	groupsHome(t)
-	now := holdUsageClock(t, time.Date(2026, 9, 30, 12, 0, 0, 0, time.Local))
-	stats.Append(stats.Record{Time: now.Add(-time.Minute), Agent: "claude", Provider: "relay", Model: "m", Input: 5, Status: 200})
-	old := stats.LogCalls
-	stats.LogCalls = func(time.Time) []sessions.Call {
-		return []sessions.Call{{Time: now.Add(-2 * time.Minute), Agent: "codex", Session: "c1", Model: "gpt-6-luna", Tokens: sessions.Tokens{Input: 1200, Output: 300}}}
-	}
-	t.Cleanup(func() { stats.LogCalls = old })
-	var b strings.Builder
-	if err := usageTo(&b, []string{"usage", "today"}); err != nil {
-		t.Fatal(err)
-	}
-	out := b.String()
-	gw, own, ok := strings.Cut(out, "not through magpie")
-	if !ok || !strings.Contains(gw, "relay/m") || strings.Contains(gw, "gpt-6-luna") || !strings.Contains(own, "gpt-6-luna") || !strings.Contains(own, "1.5K") {
-		t.Fatal(out)
-	}
-
-	// a call of the agents' own from before this month shows under all
-	stats.LogCalls = func(time.Time) []sessions.Call {
-		return []sessions.Call{{Time: now.AddDate(0, 0, -40), Agent: "codex", Model: "gpt-6-luna", Tokens: sessions.Tokens{Input: 7}}}
-	}
-	b.Reset()
-	if err := usageTo(&b, []string{"usage", "all"}); err != nil || !strings.Contains(b.String(), "not through magpie") || !strings.Contains(b.String(), "gpt-6-luna") {
-		t.Fatal(b.String(), err)
-	}
-}
-
-// magpie usage asked as midnight falls shows the calls through magpie and
-// those not through it of one day, the day it was asked on. Asked apart,
-// the calls not through magpie were the next day's, none yet, and left out.
-func TestUsageAskedAtMidnight(t *testing.T) {
-	groupsHome(t)
-	midnight := time.Date(2026, 10, 1, 0, 0, 0, 0, time.Local)
-	stats.Append(stats.Record{Time: midnight.Add(-time.Minute), Agent: "claude", Provider: "relay", Model: "m", Input: 5, Status: 200})
-	old := stats.LogCalls
-	stats.LogCalls = func(time.Time) []sessions.Call {
-		return []sessions.Call{{Time: midnight.Add(-2 * time.Minute), Agent: "codex", Session: "c1", Model: "gpt-6-luna", Tokens: sessions.Tokens{Input: 1200, Output: 300}}}
-	}
-	t.Cleanup(func() { stats.LogCalls = old })
-	midnightUsageClock(t, midnight)
-	var b strings.Builder
-	if err := usageTo(&b, []string{"usage", "today"}); err != nil {
-		t.Fatal(err)
-	}
-	gw, own, ok := strings.Cut(b.String(), "not through magpie")
-	if !ok || !strings.Contains(gw, "relay/m") || !strings.Contains(own, "gpt-6-luna") {
-		t.Fatal(b.String())
-	}
-}
-
-// magpie usage's headline says how many calls its cost leaves out for
-// having no known price, beside the sum, not only a "+" after it (#1856):
-// a Kimi K3 Auto that nobody prices is never read as costing nothing.
 func TestUsageSaysCallsUnpriced(t *testing.T) {
 	groupsHome(t)
 	day := stats.Today.Since(holdUsageClock(t, time.Date(2026, 9, 30, 12, 0, 0, 0, time.Local)))

@@ -218,7 +218,7 @@ func (a priceAsk) ask() string {
 	if a.Unknown {
 		u = "1"
 	}
-	q := []string{"p", a.ID, a.Model, a.Served, a.SessionProvider, a.Effort, a.Key, u, boolAnswer(a.Agy)}
+	q := []string{"p", a.ID, a.Model, a.Served, "", a.Effort, a.Key, u, boolAnswer(a.Agy)}
 	if a.Endpoint != "" {
 		// an API priced at its own rate; every other ask is as it was
 		q = append(q, a.Endpoint)
@@ -252,7 +252,7 @@ func answerAsk(s settings.Settings, wires map[string]string, q string) (string, 
 	f := strings.Split(q, askSep)
 	switch {
 	case f[0] == "p" && (len(f) == 9 || len(f) == 10):
-		a := priceAsk{ID: f[1], Model: f[2], Served: f[3], SessionProvider: f[4], Effort: f[5], Key: f[6], Unknown: f[7] == "1", Agy: f[8] == "1"}
+		a := priceAsk{ID: f[1], Model: f[2], Served: f[3], Effort: f[5], Key: f[6], Unknown: f[7] == "1", Agy: f[8] == "1"}
 		if len(f) == 10 {
 			a.Endpoint = f[9]
 		}

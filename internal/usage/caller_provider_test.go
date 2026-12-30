@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/yetone/magpie/internal/catalog"
-	"github.com/yetone/magpie/internal/sessions"
 )
 
 func TestProviderAndCallerIdentitiesRemainIndependent(t *testing.T) {
@@ -155,19 +154,14 @@ func TestCallerPageKeepsUnattributedSessionsSeparate(t *testing.T) {
 		recs[i].Time = now.Add(time.Duration(i) * time.Second)
 		Append(recs[i])
 	}
-	logs := []sessions.Call{{Time: now.Add(-time.Second), Agent: "claude", Session: "local", Model: "m", Tokens: sessions.Tokens{Input: 40}}}
-	rows, sum, agents, providers := ledgerWith(time.Time{}, Filter{}, recs, logs)
+	rows, sum, agents, providers := ledgerRecords(time.Time{}, time.Time{}, Filter{}, recs)
 	all := Ledgered{Rows: rows, Sum: sum, Agents: agents, Providers: providers}
-	gateway, local := &rowChunk{}, &rowChunk{Source: sessions.CallSource{Path: "/local"}}
+	gateway := &rowChunk{}
 	for i, row := range rows {
-		if row.Source == "log" {
-			local.add(row, "local-message", int64(i), false)
-		} else {
-			gateway.add(row, "", int64(i), false)
-		}
+		gateway.add(row, "", int64(i), false)
 	}
 	for _, filter := range []Filter{{}, {CallerKey: "desk"}, {CallerKey: "server"}, {CallerKey: "desk", Failed: true}, {CallerKey: "missing"}} {
-		page := buildRequestPage(All, filter, 0, 100, gateway, []*rowChunk{local})
+		page := buildRequestPage(All, filter, 0, 100, gateway, nil)
 		equalPage(t, page, pageFromLedger(All, filter, 0, 100, all))
 		if len(page.CallerKeys) != 2 || page.CallerKeys[0].CallerKeyID != "server" || page.CallerKeys[0].Input != 20 || page.CallerKeys[1].CallerKeyID != "desk" || page.CallerKeys[1].Calls != 1 || page.CallerKeys[1].Input != 10 {
 			t.Fatalf("unattributed sessions or rejections inflated caller groups: %+v", page.CallerKeys)
@@ -197,22 +191,17 @@ func TestCallerKeySplitAndNone(t *testing.T) {
 		recs[i].Time = now.Add(time.Duration(i) * time.Second)
 		Append(recs[i])
 	}
-	logs := []sessions.Call{{Time: now.Add(-time.Second), Agent: "claude", Session: "local", Model: "m", Tokens: sessions.Tokens{Input: 40}}}
-	rows, sum, agents, providers := ledgerWith(time.Time{}, Filter{}, recs, logs)
+	rows, sum, agents, providers := ledgerRecords(time.Time{}, time.Time{}, Filter{}, recs)
 	all := Ledgered{Rows: rows, Sum: sum, Agents: agents, Providers: providers}
-	gateway, local := &rowChunk{}, &rowChunk{Source: sessions.CallSource{Path: "/local"}}
+	gateway := &rowChunk{}
 	for i, row := range rows {
-		if row.Source == "log" {
-			local.add(row, "local-message", int64(i), false)
-		} else {
-			gateway.add(row, "", int64(i), false)
-		}
+		gateway.add(row, "", int64(i), false)
 	}
 	for _, c := range []struct {
 		filter      Filter
 		calls, sent int
-	}{{Filter{}, 4, 85}, {Filter{CallerKey: "desk"}, 2, 15}, {Filter{CallerKey: NoCallerKey}, 2, 70}, {Filter{CallerKey: NoCallerKey, Agent: "codex"}, 1, 30}} {
-		page := buildRequestPage(All, c.filter, 0, 100, gateway, []*rowChunk{local})
+	}{{Filter{}, 3, 45}, {Filter{CallerKey: "desk"}, 2, 15}, {Filter{CallerKey: NoCallerKey}, 1, 30}, {Filter{CallerKey: NoCallerKey, Agent: "codex"}, 1, 30}} {
+		page := buildRequestPage(All, c.filter, 0, 100, gateway, nil)
 		equalPage(t, page, pageFromLedger(All, c.filter, 0, 100, all))
 		if page.Total != c.calls || page.Sum.Input != c.sent {
 			t.Fatalf("%+v: %d calls, %d in; want %d, %d", c.filter, page.Total, page.Sum.Input, c.calls, c.sent)
@@ -226,10 +215,7 @@ func TestCallerKeySplitAndNone(t *testing.T) {
 		for _, s := range page.By["callerKey"] {
 			got[s.ID] = s.Input
 		}
-		want := map[string]int{"desk": 15, NoCallerKey: 70}
-		if c.filter.Agent == "codex" {
-			want = map[string]int{"desk": 15, NoCallerKey: 30}
-		}
+		want := map[string]int{"desk": 15, NoCallerKey: 30}
 		if !maps.Equal(got, want) {
 			t.Fatalf("%+v: split by key = %v, want %v", c.filter, got, want)
 		}

@@ -43,7 +43,7 @@ flowchart TB
     CORE["请求编排核心<br/>解析 → 模型解析/分组/回退 → 账号与 key 选择<br/>脱敏与还原 · 协议转换 · 流式代理"]
     REDACT["Masking / Redact<br/>规则 + 已知值 + AstrLink Guard 本地模型"]
     RT["路由与账号状态<br/>affinity · served · rests · sink · budgets"]
-    USAGE["Usage / 账本<br/>usage.jsonl · sessions · kept-calls"]
+    USAGE["Usage / 账本<br/>usage.jsonl · usage-archive · kept-calls"]
     WEB["Web UI :3430<br/>/magpie/web + /api/*"]
     BUILTIN["内置插件 runtime<br/>plugins.yml · 当前 preset: all"]
     LOCALMCP["本地 MCP 服务<br/>web-search · vision · image · memory · tools"]
@@ -272,5 +272,6 @@ flowchart TB
 2. **脱敏 fail-closed**：强制脱敏的 key 若拿不到可读上下文的 masker，直接拒绝请求，不会明文外发。
 3. **内置插件默认全开**：`plugins.yml` 的 `preset: all`；被用户实际使用的插件即使标为 off 也会保持启用。
 4. **精简 fork 边界**：不包含桌面端/TUI/Library/Artifacts/Sessions 页面/同步分享/自更新/agent 配置改写；保留网关、provider、插件、路由、用量、预算、脱敏、Memory、搜索、图片视频、CLI 与 Web UI。
+5. **用量只统计经过网关的调用**：Usage 只读取 `usage.jsonl` 及其归档；不再扫描 agent 本地会话文件、不做会话与网关调用的配对去重、不做 session 归因（会话账号/日志供应商标识/官方登录）；已移除应用上报调用（reported）、多机同步用量（usage-others）与请求变更流 feed；Usage 页仅保留「概览」「请求」两个标签。
 5. **订阅账号限制**：Claude 订阅账号（`Account.Agent == "claude"`）在本 fork 中不提供转发，需使用 API key provider；Codex 订阅账号走 ChatGPT 后端路径。
 6. **已移除 Magpie Browser 扩展链路**：`/mcp/magpie/browser`、`/v1/magpie/browser`、`/v1/magpie/browser/extension` 已删除（返回 404）；`Key.Browser` / `ScopeBrowser` / `internal/browserext` / `internal/browsermcp` 已移除；`magpie mcp search / vision / memory` 由 `internal/mcprelay` 提供。

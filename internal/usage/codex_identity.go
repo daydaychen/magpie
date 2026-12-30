@@ -2,14 +2,12 @@ package usage
 
 import (
 	"hash/maphash"
-	"maps"
 	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
-	"github.com/yetone/magpie/internal/provider"
 	"github.com/yetone/magpie/internal/sessions"
 )
 
@@ -35,59 +33,17 @@ func codexIdentityRow(row Row, actor string, identities map[string]sessions.Code
 	return row
 }
 
-func codexActor(call sessions.Call) string {
-	if call.Agent == "codex" {
-		return call.ThreadID
-	}
-	return ""
-}
-
-func codexResponseMatches(records []Record, calls []sessions.Call, duplicateCalls map[int]bool) map[int]int {
-	recordIDs := map[string][]int{}
-	for i, record := range records {
-		if record.ResponseID != "" {
-			recordIDs[record.ResponseID] = append(recordIDs[record.ResponseID], i)
-		}
-	}
-	callIDs := map[string][]int{}
-	for i, call := range calls {
-		if call.ResponseID != "" && !duplicateCalls[i] {
-			callIDs[call.ResponseID] = append(callIDs[call.ResponseID], i)
-		}
-	}
-	pairs := map[int]int{}
-	for id, recordRefs := range recordIDs {
-		callRefs := callIDs[id]
-		if len(recordRefs) != 1 || len(callRefs) != 1 {
-			continue
-		}
-		record, call := recordRefs[0], callRefs[0]
-		if records[record].Agent == "codex" && !records[record].IsRejected() && records[record].Source != SourceReported && calls[call].Agent == "codex" {
-			pairs[record] = call
-		}
-	}
-	return pairs
-}
-
 func sameCodexCall(a, b Row) bool {
 	return isCodexRow(a) && isCodexRow(b) && a.ResponseID == b.ResponseID && a.Time.Equal(b.Time) &&
-		a.Model == b.Model && a.Requested == b.Requested && a.Served == b.Served && a.Effort == b.Effort &&
 		a.Input == b.Input && a.Output == b.Output && a.CacheRead == b.CacheRead && a.CacheWrite == b.CacheWrite &&
-		a.CacheWrite1h == b.CacheWrite1h && a.Reasoning == b.Reasoning && a.Millis == b.Millis && a.TTFT == b.TTFT &&
-		a.Error == b.Error && a.ErrType == b.ErrType && a.RequestID == b.RequestID
+		a.Reasoning == b.Reasoning && a.Status == b.Status && a.Error == b.Error && a.ErrType == b.ErrType && a.RequestID == b.RequestID
 }
 
-// codexCompactionOf is what a native Codex call says about compaction: only
-// a call read from a token_usage_record (it has a response_id) can say, as
-// Codex writes that record and a compaction's compaction_response_id together
-// (openai/codex#41912). An older rollout's call, told from token_count alone,
-// never carries the marker, so it is unknown, not "no compaction".
-func codexCompactionOf(call sessions.Call) *bool {
-	if call.Agent != "codex" || call.ResponseID == "" {
-		return nil
+func isCodexRow(row Row) bool {
+	if row.Client != "" {
+		return row.Client == "codex"
 	}
-	compacted := call.Compaction
-	return &compacted
+	return row.Agent == "codex"
 }
 
 func mergeCodexCompactions(values []*bool) *bool {
@@ -110,66 +66,6 @@ func mergeCodexCompactions(values []*bool) *bool {
 	return nil
 }
 
-func isCodexRow(row Row) bool {
-	if row.Client != "" {
-		return row.Client == "codex"
-	}
-	return row.Agent == "codex"
-}
-
-func duplicateCodexCalls(calls []sessions.Call) (map[int]bool, map[int]string, map[int]*bool) {
-	local := map[string][]int{}
-	for i, call := range calls {
-		if call.Agent == "codex" && call.ResponseID != "" {
-			local[call.ResponseID] = append(local[call.ResponseID], i)
-		}
-	}
-	skip, actors, compactions := map[int]bool{}, map[int]string{}, map[int]*bool{}
-	for index, call := range calls {
-		if call.Agent == "codex" {
-			compactions[index] = codexCompactionOf(call)
-		}
-	}
-	for _, indexes := range local {
-		if len(indexes) < 2 {
-			continue
-		}
-		rows := make([]Row, len(indexes))
-		actor := calls[indexes[0]].ThreadID
-		actorConflict := actor == ""
-		identical := true
-		for i, index := range indexes {
-			rows[i] = Row{Record: logRecord(calls[index])}
-			if calls[index].ThreadID != actor {
-				actorConflict = true
-			}
-			if i > 0 && !sameCodexCall(rows[0], rows[i]) {
-				identical = false
-			}
-		}
-		if !identical {
-			for _, index := range indexes {
-				actors[index] = ""
-			}
-			continue
-		}
-		for _, index := range indexes[1:] {
-			skip[index] = true
-		}
-		merged := make([]*bool, len(indexes))
-		for i, index := range indexes {
-			merged[i] = codexCompactionOf(calls[index])
-		}
-		compactions[indexes[0]] = mergeCodexCompactions(merged)
-		if actorConflict {
-			actors[indexes[0]] = ""
-		} else {
-			actors[indexes[0]] = actor
-		}
-	}
-	return skip, actors, compactions
-}
-
 func cloneCodexChunks(chunks []*rowChunk) []*rowChunk {
 	out := make([]*rowChunk, len(chunks))
 	for i, chunk := range chunks {
@@ -183,7 +79,7 @@ func cloneCodexChunks(chunks []*rowChunk) []*rowChunk {
 }
 
 // rowResponseID is rowText's slot of Record.ResponseID.
-const rowResponseID = 25
+const rowResponseID = 23
 
 // responsePick is what codexChunkResponsePairs knows of one response id
 type responsePick struct {
@@ -588,178 +484,6 @@ var effortBehind = true
 
 // effortBuilt, in tests, is told each time CodexModelEffort reads the ledger.
 var effortBuilt func()
-
-// CodexModelEffort reports each Codex thread's own priced ledger consumption.
-// The answer is the kept one, shared by every ask until the next build
-// replaces it: callers read it and copy a thread's slice before keeping it,
-// never write it. A copy of every thread's for each ask was ~230 MB every
-// 80 s of a Sessions page open over a large history (#2278).
-func CodexModelEffort(p Period) map[string][]sessions.ModelEffort {
-	return namedModelEffort(keptCodexModelEffort(p), provider.UsageAlias())
-}
-
-// namedModelEffort maps only the returned view. The ledger and its kept sums
-// retain their original model ids and prices, as session parses do.
-func namedModelEffort(in map[string][]sessions.ModelEffort, alias func(string) string) map[string][]sessions.ModelEffort {
-	if alias == nil {
-		return in
-	}
-	var out map[string][]sessions.ModelEffort
-	for actor, rows := range in {
-		if !slices.ContainsFunc(rows, func(r sessions.ModelEffort) bool { return alias(r.Model) != r.Model }) {
-			continue
-		}
-		if out == nil {
-			out = maps.Clone(in)
-		}
-		sums := effortSums{}
-		for _, row := range rows {
-			row.Model = alias(row.Model)
-			sums.addValue(actor, row)
-		}
-		out[actor] = sums.values()[actor]
-	}
-	if out != nil {
-		return out
-	}
-	return in
-}
-
-func keptCodexModelEffort(p Period) map[string][]sessions.ModelEffort {
-	if LogCalls != nil { // synthetic logs carry no state to key on
-		return codexModelEffort(codexEffortRows(p, localNow(), LogCalls))
-	}
-	derivedUsed() // the kept answers go with the chunks' caches when idle
-	codexEffort.Lock()
-	if e := codexEffort.periods[p]; e != nil && e.have && e.root == requestRoot() && time.Since(e.at) < effortFresh {
-		codexEffort.built++
-		e.used = codexEffort.built
-		value := e.value
-		codexEffort.Unlock()
-		return value // read before the state is: that is most of an unchanged ask's cost
-	}
-	codexEffort.Unlock()
-	now := localNow()
-	st := readRequestState(now)
-	codexEffort.Lock()
-	e := codexEffort.periods[p]
-	if e == nil {
-		e = &effortEntry{}
-		codexEffort.periods[p] = e
-		forgetEffortPeriods(p)
-	}
-	codexEffort.built++
-	e.used = codexEffort.built
-	if e.have && (e.key == st.key || e.building != nil && e.root == st.root) {
-		value := e.value // current, or the last one while the next is built
-		codexEffort.Unlock()
-		return value
-	}
-	if wait := e.building; wait != nil { // the first answer is on its way
-		codexEffort.Unlock()
-		<-wait
-		codexEffort.Lock()
-		value := e.value
-		codexEffort.Unlock()
-		return value
-	}
-	done := make(chan struct{})
-	e.building = done
-	if effortBehind && e.have && e.root == st.root {
-		value := e.value
-		codexEffort.Unlock()
-		go buildEffort(e, st, p, now, done)
-		return value
-	}
-	codexEffort.Unlock()
-	return buildEffort(e, st, p, now, done)
-}
-
-// buildEffort builds p's answer under st into e, and closes done when it
-// is kept.
-func buildEffort(e *effortEntry, st requestState, p Period, now time.Time, done chan struct{}) (value map[string][]sessions.ModelEffort) {
-	began := time.Now()
-	defer func() {
-		codexEffort.Lock()
-		e.building = nil
-		if value != nil {
-			// kept under the state read before the build: a call written
-			// while it ran changes the state, and the next ask builds again
-			e.key, e.root, e.value, e.have, e.at = st.key, st.root, value, true, began
-		}
-		codexEffort.Unlock()
-		close(done)
-	}()
-	codexEffortBuilding.Lock()
-	defer codexEffortBuilding.Unlock()
-	if effortBuilt != nil {
-		effortBuilt()
-	}
-	return codexEffortOfIndex(st, p, now)
-}
-
-// codexEffortRows are the rows of ledgerOfAt(p, Filter{}, now, reader) that
-// carry a Codex thread, in the same order, without the rest of the ledger.
-// A gateway call is told its thread only by the session file's call it is
-// paired with, and a session file's call is matched (and so not a row of
-// its own) only by a gateway call with its request id, its session or its
-// response id: only those gateway calls are kept from the log, each read
-// and let go as the log is visited. Over ~720k gateway calls a build held
-// every one of them three times over (a record, a packed row and a priced
-// row) at the start's peak (#2776).
-func codexEffortRows(p Period, now time.Time, reader func(time.Time) []sessions.Call) []Row {
-	since := p.Since(now)
-	gatewaySince := since
-	if !since.IsZero() {
-		gatewaySince = since.Add(-24 * time.Hour)
-	}
-	logs := reader(since)
-	if len(logs) == 0 {
-		return nil
-	}
-	recs := matchingRecords(gatewaySince, logs)
-	matched, pairs, actors, compactions := gatewayMatchesDetails(recs, logs)
-	// only a gateway call paired with a session file's call has a thread
-	paired := make([]Record, 0, len(pairs))
-	byRecord := make(map[int]int, len(pairs))
-	for i, r := range recs {
-		if call, ok := pairs[i]; ok {
-			byRecord[len(paired)] = call
-			paired = append(paired, r)
-		}
-	}
-	rows, _, _, _ := ledgerMatched(since, p.Until(now), Filter{}, paired, logs, nil, matched, byRecord, actors, compactions)
-	return slices.DeleteFunc(rows, func(r Row) bool { return r.codexActor == "" })
-}
-
-// matchingRecords are the gateway's calls from since on that can be matched
-// to one of logs, in the log's order: the ones with a response id, a request
-// id or a session one of them has (an agy call by its agent, agy's or the
-// app's whose gateway it follows: agy names no session). Any other gateway
-// call leaves gatewayMatchesDetails' answer for logs as it is.
-func matchingRecords(since time.Time, logs []sessions.Call) []Record {
-	responses, requests, sessionIDs := map[string]bool{}, map[string]bool{}, map[string]bool{}
-	agy := false
-	for _, c := range logs {
-		responses[c.ResponseID] = true
-		requests[c.RequestID] = true
-		sessionIDs[c.Session] = true
-		agy = agy || agyLocal(c.Agent)
-	}
-	delete(responses, "")
-	delete(requests, "")
-	delete(sessionIDs, "")
-	var out []Record
-	Visit(since, func(r Record) {
-		if responses[r.ResponseID] || requests[r.RequestID] || sessionIDs[r.NativeSession] || sessionIDs[r.Session] ||
-			agy && agyGateway(ReportedAs(r.Agent)) {
-			out = append(out, r)
-		}
-	})
-	return out
-}
-
-func codexCalls(since time.Time) []sessions.Call { return sessions.AgentCalls(since, "codex") }
 
 // forgetEffortPeriods drops the answers asked for longest ago, keeping p's
 // entry; codexEffort is held.

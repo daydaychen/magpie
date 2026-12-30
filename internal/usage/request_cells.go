@@ -157,7 +157,7 @@ func dayNumber(t time.Time) int32 {
 
 // cellPass is how a page reads a row into its cell.
 type cellPass struct {
-	f, chart, via, computer Filter
+	f, chart, computer      Filter
 	without, withoutDay     [cellDims]Filter
 	unpicked                [cellDims]bool
 	computerUnpicked, names bool
@@ -167,9 +167,8 @@ type cellPass struct {
 }
 
 func newCellPass(p Period, f Filter, now time.Time, names bool) *cellPass {
-	c := &cellPass{f: f, chart: f, via: f, computer: f, names: names, since: p.Since(now), loc: now.Location()}
+	c := &cellPass{f: f, chart: f, computer: f, names: names, since: p.Since(now), loc: now.Location()}
 	c.chart.Day = ""
-	c.via.Through = ""
 	c.computer.Computer, c.computer.Day = "", ""
 	c.computerUnpicked = c.computer == f
 	for i, d := range Dimensions {
@@ -214,7 +213,7 @@ func (pass *cellPass) part(ps *pairedRows, rows *chunkRows, c *rowChunk, r *Row)
 			default:
 				k.source = cellThrough
 			}
-			if pass.via.keepsRow(r) {
+			if pass.f.keepsRow(r) {
 				k.bits |= cellVia
 			}
 			if keep || f.Day != "" && pass.chart.keepsRow(r) {

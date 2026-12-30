@@ -141,7 +141,7 @@ func (c *rowChunk) servedCall(p *packedRow) bool {
 	if p.Flags&4 != 0 || c.text(p, 1) == 0 && p.Status >= 400 {
 		return false
 	}
-	return c.Strings[c.text(p, 16)] != SourceReported
+	return c.Strings[c.text(p, 14)] != SourceReported
 }
 
 // keptMsgKeys are the message keys msgKeysOf keeps of chunks, nil for a

@@ -67,13 +67,13 @@ func hintsOf(chunks []*rowChunk, rows *chunkRows) []*chunkHints {
 			if p.Time().After(h.latest) {
 				h.latest = p.Time()
 			}
-			if id := open.Strings[open.text(p, 11)]; id != "" {
+			if id := open.Strings[open.text(p, 9)]; id != "" {
 				h.ids = append(h.ids, uint32(matchHash(id)))
 			}
 			if p.Tokens[0]+p.Tokens[1]+p.Tokens[2]+p.Tokens[3] == 0 && p.Flags&16 == 0 {
 				continue
 			}
-			session := open.Strings[open.text(p, 13)]
+			session := open.Strings[open.text(p, 11)]
 			if a := open.Strings[open.text(p, 0)]; agyLocal(a) || session == "" && agyGateway(a) {
 				session = agyMatchSession
 			}

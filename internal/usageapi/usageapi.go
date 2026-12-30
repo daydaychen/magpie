@@ -293,16 +293,7 @@ func PeriodOf(s string) usage.Period {
 // by its public auto/<model>, so either id picks the group's calls.
 func FilterOf(q url.Values) usage.Filter {
 	id, _ := strconv.ParseInt(q.Get("route"), 10, 64)
-	return usage.Filter{Day: q.Get("day"), RouteID: id, Model: provider.CanonicalRef(q.Get("model")), Agent: q.Get("agent"), Provider: q.Get("provider"), Purpose: q.Get("purpose"), Account: q.Get("account"), CallerKey: q.Get("callerKey"), Failed: q.Get("failed") == "1", Retried: q.Get("retried") == "1", Query: q.Get("q"), Computer: q.Get("computer"), Through: viaOf(q.Get("via"))}
-}
-
-// viaOf is the source a request's ?via= names, "" for both.
-func viaOf(s string) string {
-	switch s {
-	case usage.SourceGateway, usage.SourceSession, usage.SourceReported:
-		return s
-	}
-	return ""
+	return usage.Filter{Day: q.Get("day"), RouteID: id, Model: provider.CanonicalRef(q.Get("model")), Agent: q.Get("agent"), Provider: q.Get("provider"), Purpose: q.Get("purpose"), Account: q.Get("account"), CallerKey: q.Get("callerKey"), Failed: q.Get("failed") == "1", Retried: q.Get("retried") == "1", Query: q.Get("q"), Computer: q.Get("computer")}
 }
 
 // Row is a usage.Row with the names the page shows it by.
@@ -319,15 +310,9 @@ type Row struct {
 	// (modelNames)
 	ModelName string `json:"model_name,omitempty"`
 	ReqName   string `json:"req_name,omitempty"`
-	// ComputerName is the other computer a call was made on, shared through sync (#542)
-	ComputerName string `json:"computerName,omitempty"`
 	// Canceled: its agent canceled it before it was answered
 	// (usage.Record.Canceled), which the page shows as no failure
 	Canceled bool `json:"canceled,omitempty"`
-	// SignedIn is the provider whose sign-in agy's own call was made on,
-	// when magpie's record of its switches names the account
-	// (SessionAccount) the call was made on (agySignedIn)
-	SignedIn *Named `json:"signed_in,omitempty"`
 }
 
 // ModelSpeed is a usage.ModelSpeed with the name the page shows the model by.
@@ -366,14 +351,6 @@ type Ledger struct {
 	// provider" shows them in what that provider sells in
 	Provider string `json:"provider,omitempty"`
 	usage.Totals
-	// Through and Direct: the rows the gateway served, and the rows read
-	// from the agents' own session files, which it never saw. Totals is
-	// the two together, so the page can show all three (#the usage report).
-	Through usage.Totals `json:"through"`
-	Direct  usage.Totals `json:"direct"`
-	// Reported: the calls a client told magpie of through POST
-	// /v1/magpie/usage/requests (#1874), which went straight to their vendor
-	Reported usage.Totals `json:"reported"`
 	// Agents, Providers and Purposes: those with calls in the period, for the filters
 	Agents    []Named  `json:"agents"`
 	Providers []Named  `json:"providers"`
@@ -381,9 +358,6 @@ type Ledger struct {
 	// Accounts: the subscription accounts that answered calls in the
 	// period, for the Account filter (#557)
 	Accounts []Account `json:"accounts"`
-	// Computers: this one ("this", no name) and the others whose usage
-	// sync brought (#542), for the filter; none while there are none
-	Computers []Share `json:"computers,omitempty"`
 	// Speeds: the models of the rows the filter keeps by the median speed
 	// of their requests and of their wait for the first token (usage.ModelSpeed)
 	Speeds []ModelSpeed `json:"speeds"`
@@ -445,14 +419,13 @@ type namer struct {
 	// pub: a group magpie found is named as agents pick it, auto/<model>;
 	// the ledger keeps group/auto-<slug> (provider.CanonicalRef)
 	pub func(string) string
-	agy agySignIns
 	// models: the names the Providers page shows models by
 	models modelNames
 }
 
 func newNamer() namer {
 	all := provider.All()
-	n := namer{agents: clients(), which: providerFaces(all), access: map[string]string{}, pub: provider.PublicRefs(), agy: readAgySignIns(), models: newModelNames()}
+	n := namer{agents: clients(), which: providerFaces(all), access: map[string]string{}, pub: provider.PublicRefs(), models: newModelNames()}
 	for _, pr := range all {
 		if pr.Account != nil {
 			n.access[pr.ID] = "subscription"
@@ -470,29 +443,20 @@ func (n namer) who(id string) Named {
 	return Named{ID: id, Name: id, Icon: "generic"}
 }
 
-func (n namer) row(r usage.Row, callerLabels, computerNames map[string]string) Row {
+func (n namer) row(r usage.Row, callerLabels map[string]string) Row {
 	a := n.who(r.Agent)
 	lr := Row{Row: r, AgentName: a.Name, Icon: a.Icon, ProviderName: n.which(r.Provider).Name, Canceled: r.Canceled()}
 	if n.pub != nil {
 		lr.Model, lr.Requested = n.pub(r.Model), n.pub(r.Requested)
 	}
 	lr.ModelName, lr.ReqName = n.models.of(r.Provider, r.Model), n.models.asked(r.Requested, r.Provider, r.Model)
-	if r.Source != "log" && r.Source != usage.SourceReported {
-		lr.Access = n.access[r.Provider]
-	}
+	lr.Access = n.access[r.Provider]
 	if r.Priced && r.OwnCost == nil {
 		if model := provider.PricedNameFor(r.Provider, r.Model); model != r.Model {
 			lr.PricingModel = model
 		}
 	}
 	lr.CallerKeyLabel = callerLabels[r.CallerKeyID]
-	if r.Computer != "" {
-		lr.ComputerName = computerNames[r.Computer]
-		if lr.ComputerName == "" {
-			lr.ComputerName = r.Computer
-		}
-	}
-	n.agySignedIn(&lr)
 	return lr
 }
 
@@ -519,7 +483,6 @@ func ledgerOf(p usage.Period, f usage.Filter, offset int, l usage.RequestPage) L
 	names := newNamer()
 	which, who, pub, models := names.which, names.who, names.pub, names.models
 	out := Ledger{Period: p, Rows: make([]Row, 0, len(page)), Offset: offset, Total: l.Total, Totals: l.Sum, Agents: []Named{}, Providers: []Named{}, Accounts: []Account{}}
-	out.Through, out.Direct, out.Reported = l.Through, l.Direct, l.Reported
 	out.Bucket, out.Series = l.Bucket, l.Series
 	out.Purposes = l.Purposes
 	out.BigWrite = l.Big
@@ -532,7 +495,7 @@ func ledgerOf(p usage.Period, f usage.Filter, offset int, l usage.RequestPage) L
 		callerLabels[g.CallerKeyID] = g.Name
 	}
 	for _, r := range page {
-		out.Rows = append(out.Rows, names.row(r, callerLabels, l.Names))
+		out.Rows = append(out.Rows, names.row(r, callerLabels))
 	}
 	for _, id := range l.Agents {
 		out.Agents = append(out.Agents, who(id))
@@ -632,13 +595,6 @@ func ledgerOf(p usage.Period, f usage.Filter, offset int, l usage.RequestPage) L
 		name = picked(s.ModelSpeed, cmp.Or(models.of(s.Provider, s.Model), name))
 		a := which(s.Provider)
 		out.ProviderSpeeds = append(out.ProviderSpeeds, ProviderSpeed{ProviderSpeed: s, Name: name, ProviderName: a.Name, Icon: a.Icon})
-	}
-	for _, s := range l.Computers {
-		ls := Share{Share: s, Name: l.Names[s.ID]}
-		if s.ID != usage.ThisComputer && ls.Name == "" {
-			ls.Name = s.ID
-		}
-		out.Computers = append(out.Computers, ls)
 	}
 	return out
 }

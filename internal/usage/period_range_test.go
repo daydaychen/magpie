@@ -40,9 +40,6 @@ func TestPickedDaysArePeriod(t *testing.T) {
 	if l := LedgerOf(p, Filter{}); len(l.Rows) != 3 {
 		t.Errorf("LedgerOf(%s): %d rows, want 3", p, len(l.Rows))
 	}
-	if d := Direct(p); d.Period != p || !d.Since.Equal(day(10, 1, 0)) {
-		t.Errorf("Direct(%s): period %q since %v", p, d.Period, d.Since)
-	}
 
 	// one day: its hours
 	one, _ := RangeOf("2026-10-09", "2026-10-09")

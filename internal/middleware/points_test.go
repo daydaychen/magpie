@@ -267,9 +267,9 @@ func TestOnUsageRows(t *testing.T) {
 func TestUsageRowAllowList(t *testing.T) {
 	r := usage.Record{Time: time.Now(), Provider: "p", Model: "m", Error: "body text DB_PASSWORD", RequestID: "rid-x",
 		ResponseID: "resp-x", Session: "sess-x", NativeSession: "native-x", Endpoint: "/v1/x", Host: "host-x", Stop: "stop-x",
-		Subagent: "sub-x", SessionAccount: "acct-x"}
+		Subagent: "sub-x"}
 	b, _ := json.Marshal(rowOf(r, nil))
-	for _, s := range []string{"DB_PASSWORD", "rid-x", "resp-x", "sess-x", "native-x", "/v1/x", "host-x", "stop-x", "sub-x", "acct-x"} {
+	for _, s := range []string{"DB_PASSWORD", "rid-x", "resp-x", "sess-x", "native-x", "/v1/x", "host-x", "stop-x", "sub-x"} {
 		if strings.Contains(string(b), s) {
 			t.Fatalf("%s in %s", s, b)
 		}

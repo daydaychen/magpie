@@ -13,7 +13,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/yetone/magpie/internal/sessions"
 	"github.com/yetone/magpie/internal/usage"
 )
 
@@ -207,47 +206,6 @@ func TestUsageLedgerRoutes(t *testing.T) {
 	lines := strings.Split(strings.TrimSpace(string(b)), "\n")
 	if len(lines) != 3 || !strings.HasPrefix(lines[0], "time,agent,requested_model,") || !strings.Contains(lines[2], ",sol,relay,,gpt-6-sol,gpt-6-luna,true,") {
 		t.Fatalf("csv:\n%s", b)
-	}
-}
-
-// Provider/agent facets come from the same snapshot as rows, even with both
-// filters set. Calls without recorded routing are shown as local sessions.
-func TestLedgerSingleSnapshotAndLocalSession(t *testing.T) {
-	sandboxHome(t)
-	now := holdUsageClock(t, time.Date(2026, 9, 30, 12, 0, 0, 0, time.Local))
-	before := usage.LogCalls
-	reads := 0
-	usage.LogCalls = func(time.Time) []sessions.Call {
-		reads++
-		return []sessions.Call{{Time: now, Agent: "claude", Session: "s", Model: "claude-sonnet-5", Tokens: sessions.Tokens{Input: 10, Output: 2}}}
-	}
-	t.Cleanup(func() { usage.LogCalls = before })
-	l := ledgerPage(usage.Today, usage.Filter{Provider: usage.UnknownProvider, Agent: "claude"}, 0, 1)
-	if reads != 1 {
-		t.Fatalf("logs loaded %d times", reads)
-	}
-	if l.Total != 1 || l.Rows[0].ProviderName != "Local session" || len(l.Providers) != 1 || l.Providers[0].Name != "Local session" || l.By["provider"][0].Name != "Local session" {
-		t.Fatalf("local session names %+v", l)
-	}
-	if l.Rows[0].Provider != usage.UnknownProvider || l.Rows[0].Host != "" {
-		t.Fatalf("model must not establish route/account: %+v", l.Rows[0])
-	}
-}
-
-// A model at a provider is named by both, with the provider's icon, so
-// one model's speed at each provider reads apart (inaction on Discord).
-func TestLedgerNamesModelAtProvider(t *testing.T) {
-	sandboxHome(t)
-	now := holdUsageClock(t, time.Date(2026, 9, 30, 12, 0, 0, 0, time.Local))
-	before := usage.LogCalls
-	usage.LogCalls = func(time.Time) []sessions.Call {
-		return []sessions.Call{{Time: now, Agent: "claude", Session: "s", Model: "claude-sonnet-5", Tokens: sessions.Tokens{Input: 10, Output: 2}}}
-	}
-	t.Cleanup(func() { usage.LogCalls = before })
-	l := ledgerPage(usage.Today, usage.Filter{}, 0, 1)
-	at := l.By["modelAt"]
-	if len(at) != 1 || at[0].ID != usage.ModelAtKey(usage.UnknownProvider, "claude-sonnet-5") || at[0].Name != "claude-sonnet-5 · Local session" {
-		t.Fatalf("model at provider %+v", at)
 	}
 }
 
